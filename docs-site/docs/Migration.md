@@ -6,6 +6,52 @@ This guide helps you upgrade between versions of **@devilsdev/rag-pipeline-utils
 
 ## **Version Migration**
 
+### **Upgrading to v4.0.0**
+
+```bash
+npm install @devilsdev/rag-pipeline-utils@^4.0.0
+```
+
+4.0.0 removes what 3.x deprecated. Nothing else changes: the pipeline API, answer checks, plugin contracts, configuration files, CLI commands and Node.js requirement (22 or later) are the same as in 3.x. Most projects need none of the steps below, or only the first.
+
+The fastest way to check is to run your app or tests on the latest 3.x with `--trace-deprecation`. Each of the three changes below printed a one-time `DeprecationWarning` there, with the place your code triggered it. If you see none of these codes, you're ready:
+
+| Warning code on 3.x              | Since | Step |
+| -------------------------------- | ----- | ---- |
+| `RAG_DEP_JSDOM_PEER`             | 3.10  | 1    |
+| `RAG_DEP_AUDIT_LOG_DIR`          | 3.9   | 2    |
+| `RAG_DEP_AUDIT_REPORT_NO_TENANT` | 3.8.2 | 3    |
+
+**1. Install `jsdom` if you load HTML.** jsdom is now an optional peer dependency, so installs that don't read `.html` or `.htm` files are about 13 MB smaller. You need it if you run `rag-pipeline ingest` on a folder with HTML files, or use `HTMLLoader`:
+
+```bash
+npm install jsdom
+```
+
+Any version from 20 works, so a project that already uses jsdom keeps its own copy. Without it, loading an HTML file fails with code `MISSING_DEPENDENCY` and a message that says to install it. `ingest` stops at that file, so a folder with HTML files fails as a whole. With `npx`, include it in the command: `npx -p jsdom -p @devilsdev/rag-pipeline-utils rag-pipeline ingest ./docs`.
+
+**2. Pass `logDir` to `AuditLogger`.** The constructor now throws a `TypeError` without it. 3.x wrote to `.rag-enterprise/audit-logs` in the working directory. To keep your existing logs, point `logDir` at that folder:
+
+```javascript
+const audit = new AuditLogger({
+  logDir: "./.rag-enterprise/audit-logs", // the 3.x default
+});
+```
+
+A new location works too, but `verifyIntegrity()` and `queryLogs()` only read the folder you give them. Move the whole folder (`daily/`, `archived/` and `integrity/`, including `integrity/signing.key` if the logger generated one) so the chain and stored key stay together.
+
+**3. Give `generateComplianceReport()` a tenant.** A report with neither `tenantId` nor `allTenants: true` now throws a `TypeError`. 3.x covered every tenant without saying so. To keep that behaviour, say it explicitly:
+
+```javascript
+// One tenant
+await audit.generateComplianceReport({ standard: "SOC2", tenantId: "acme" });
+
+// Every tenant, as 3.x did when no tenant was given
+await audit.generateComplianceReport({ standard: "SOC2", allTenants: true });
+```
+
+**To roll back**, install the last 3.x release: `npm install @devilsdev/rag-pipeline-utils@^3`. The latest 3.x minor gets security fixes for 30 days after 4.0.0 ships (see [SECURITY.md](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/SECURITY.md#supported-versions)).
+
 ### **Upgrading to v3.0.0**
 
 ```bash

@@ -102,6 +102,20 @@ jobs:
       # failed after publishing some of them can be re-run. Each package
       # needs a trusted publisher on npmjs.com for this workflow, which npm
       # configures once the package exists (its first publish is manual).
+      # A prerelease (4.0.0-rc.1) goes to the "next" dist-tag, so
+      # `npm install` keeps getting the latest stable release; npm 11 refuses
+      # to publish a prerelease without --tag anyway. Every publish below
+      # uses this tag.
+      - name: Choose the npm dist-tag
+        run: |
+          version=$(node -p "require('./package.json').version")
+          case "$version" in
+            *-*) tag=next ;;
+            *) tag=latest ;;
+          esac
+          echo "NPM_TAG=$tag" >> "$GITHUB_ENV"
+          echo "Publishing $version with the npm dist-tag $tag"
+
       - name: Publish the scoped packages (OIDC)
         run: |
           version=$(node -p "require('./package.json').version")
@@ -110,7 +124,7 @@ jobs:
             if npm view "$name@$version" version >/dev/null 2>&1; then
               echo "$name@$version is already on npm"
             else
-              (cd "packages/$dir" && npm publish --access public --provenance --ignore-scripts)
+              (cd "packages/$dir" && npm publish --access public --provenance --ignore-scripts --tag "$NPM_TAG")
             fi
           done
 
@@ -133,7 +147,7 @@ jobs:
           if npm view "@devilsdev/rag-pipeline-utils@$version" version >/dev/null 2>&1; then
             echo "@devilsdev/rag-pipeline-utils@$version is already on npm"
           else
-            npm publish --access public --provenance --ignore-scripts
+            npm publish --access public --provenance --ignore-scripts --tag "$NPM_TAG"
           fi
 
       # The MCP server last: it depends on rag-core, rag-connectors and
@@ -150,7 +164,7 @@ jobs:
           if npm view "$name@$version" version >/dev/null 2>&1; then
             echo "$name@$version is already on npm"
           else
-            (cd packages/rag-mcp-server && npm publish --access public --provenance --ignore-scripts)
+            (cd packages/rag-mcp-server && npm publish --access public --provenance --ignore-scripts --tag "$NPM_TAG")
           fi
 
       # npm create rag-pipeline: plain JavaScript and template files, no
@@ -163,7 +177,7 @@ jobs:
           if npm view "create-rag-pipeline@$version" version >/dev/null 2>&1; then
             echo "create-rag-pipeline@$version is already on npm"
           else
-            (cd packages/create-rag-pipeline && npm publish --access public --provenance --ignore-scripts)
+            (cd packages/create-rag-pipeline && npm publish --access public --provenance --ignore-scripts --tag "$NPM_TAG")
           fi
 
       - name: Summary

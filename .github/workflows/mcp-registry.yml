@@ -54,7 +54,17 @@ jobs:
           if curl -fsS "$url" > /dev/null 2>&1; then
             echo "$name@$version is already in the registry"
             echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          # A prerelease (4.0.0-rc.1) would become the registry's latest
+          # version, so only stable releases are listed
+          case "$version" in
+            *-*)
+              echo "$version is a prerelease: not published to the registry"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+          esac
           # The registry checks the npm package's mcpName, so that version must
           # be on npm. Right after a release it can take a few minutes to
           # appear, so wait up to 10 minutes for it

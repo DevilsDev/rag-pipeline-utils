@@ -187,7 +187,7 @@ rag-pipeline ingest ./docs --rebuild
 ```
 
 - Supported files: `.md`, `.markdown`, `.html`, `.htm`, `.csv`, `.txt`.
-- HTML files are read with jsdom. From 4.0, jsdom is an optional peer dependency: run `npm install jsdom` in your project to keep ingesting `.html` and `.htm` files. Until then, 3.10 and later warn once (`RAG_DEP_JSDOM_PEER`) when an HTML file is read and your project's `package.json` doesn't list jsdom.
+- HTML files are read with jsdom, an optional peer dependency since 4.0: run `npm install jsdom` in your project to ingest `.html` and `.htm` files. Without it, `ingest` stops at the first HTML file with an error that says so (code `MISSING_DEPENDENCY`). With `npx`, add it with `npx -p jsdom -p @devilsdev/rag-pipeline-utils rag-pipeline ingest ./docs`.
 - Chunks are stored as `<source path>#<chunk number>`; ingesting a file again replaces its previous chunks.
 - The index records which embedder built it. Changing the embedder requires `--rebuild`, which discards the index first.
 - With a retriever that embeds text itself, the pipeline needs no embedder: `ingest` stores the chunks' text and computes no vectors, and `query` sends the question's text. See [No embedder](#no-embedder-a-retriever-that-embeds-text).

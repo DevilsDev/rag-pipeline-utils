@@ -14,6 +14,41 @@ page.
 > top-level access restrictions in Qdrant, Pinecone, Weaviate or pgvector,
 > re-ingest them: see [3.8.2](#382---2026-11-09).
 
+## [4.0.0-rc.1] - Unreleased
+
+A release candidate for 4.0.0, published under the `next` npm tag
+(`npm install @devilsdev/rag-pipeline-utils@next`). 4.0.0 removes what 3.x
+deprecated and changes nothing else: the pipeline API, answer checks,
+plugin contracts, configuration files, CLI commands and Node.js
+requirement (22 or later) are the same. If 3.x printed none of the
+deprecation warnings below, nothing needs to change. See
+[Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400).
+
+### Removed
+
+- **Breaking: jsdom is an optional peer dependency.** It is no longer
+  installed with the package, so installs that don't load HTML are about
+  13 MB smaller. Loading a `.html` or `.htm` file (`rag-pipeline ingest`,
+  `HTMLLoader`) needs `npm install jsdom` (any version from 20); without
+  it, it fails with code `MISSING_DEPENDENCY` and says so. Deprecated in
+  3.10 (`RAG_DEP_JSDOM_PEER`).
+- **Breaking: `AuditLogger` requires `logDir`.** Without it, or with an
+  empty or non-string value, the constructor throws a `TypeError`. The
+  default `.rag-enterprise/audit-logs` folder in the working directory is
+  gone; pass it as `logDir` to keep using existing logs. Deprecated in 3.9
+  (`RAG_DEP_AUDIT_LOG_DIR`).
+- **Breaking: `generateComplianceReport()` requires a tenant.** Pass
+  `tenantId`, or `allTenants: true` to cover every tenant; a call with
+  neither throws a `TypeError` instead of silently covering every tenant.
+  Deprecated in 3.8.2 (`RAG_DEP_AUDIT_REPORT_NO_TENANT`).
+
+### Changed
+
+- **Release workflow: prereleases are published under the `next` npm
+  tag,** so `npm install` keeps resolving to the latest stable release.
+  Prereleases are not announced on the promotion channels and are not
+  listed in the MCP Registry.
+
 ## [Unreleased]
 
 ### Deprecated
