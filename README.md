@@ -22,14 +22,13 @@ npm install @devilsdev/rag-pipeline-utils
 
 Node.js 22+. CommonJS, ESM and TypeScript types out of the box.
 
-## New in 3.9
+## New in 3.10
 
-- **Dropped conditions are caught.** An answer that leaves out a condition its source sets, like "with manager approval", now fails the check.
-- **Much faster on long answers.** A 1,000-sentence answer is checked in under half a second.
-- **Cleaner text from PDFs and web pages.** It's normalised before it's compared.
-- **`/edge` without `nodejs_compat` (3.9.1).** Cached pipelines and cost estimates on Cloudflare Workers no longer throw "process.emitWarning is not a function"; the warning goes to `console.warn`.
+- **Notice for 4.0: jsdom becomes optional.** Reading an `.html` file warns once (`RAG_DEP_JSDOM_PEER`) unless your project lists jsdom. Run `npm install jsdom` to keep loading HTML on 4.0.
+- **Dependency updates** for the `ws` and `cross-spawn` advisories.
+- **Still in 3.10, from 3.9:** dropped conditions are caught, long answers are checked in linear time, and text from PDFs and web pages is normalised before it's compared.
 
-[Release notes](https://github.com/DevilsDev/rag-pipeline-utils/releases/tag/v3.9.0) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
+[Release notes](https://github.com/DevilsDev/rag-pipeline-utils/releases/tag/v3.10.0) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
 
 > **Upgrading from 3.8.1 or earlier?** Upgrade to 3.8.2 or later for its security fixes; 3.9.0 is recommended. If you store documents with top-level access restrictions in Qdrant, Pinecone, Weaviate or pgvector, re-ingest them: see [3.8.2](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#382---2026-11-09).
 
