@@ -10,20 +10,21 @@ minor version ships, the previous line receives one more patch window of
 (`@devilsdev/rag-core`, `-connectors`, `-eval` and `-guardrails`), and
 from 3.4.0 `@devilsdev/rag-mcp-server` and from 3.6.0 `create-rag-pipeline`, which are released together with the main package at the same version.
 
-| Version | Supported                                                    |
-| ------- | ------------------------------------------------------------ |
-| 3.9.x   | :white_check_mark:                                           |
-| 3.8.x   | Security fixes for 30 days after the 3.9.0 release, then :x: |
-| 3.7.x   | Security fixes for 30 days after the 3.8.0 release, then :x: |
-| 3.6.x   | Security fixes for 30 days after the 3.7.0 release, then :x: |
-| 3.5.x   | Security fixes for 30 days after the 3.6.0 release, then :x: |
-| 3.4.x   | Security fixes for 30 days after the 3.5.0 release, then :x: |
-| 3.3.x   | Security fixes for 30 days after the 3.4.0 release, then :x: |
-| 3.2.x   | Security fixes for 30 days after the 3.3.0 release, then :x: |
-| 3.1.x   | Security fixes for 30 days after the 3.2.0 release, then :x: |
-| 3.0.x   | Security fixes for 30 days after the 3.1.0 release, then :x: |
-| 2.7.x   | Security fixes for 30 days after the 3.0.0 release, then :x: |
-| < 2.7   | :x:                                                          |
+| Version | Supported                                                     |
+| ------- | ------------------------------------------------------------- |
+| 3.10.x  | :white_check_mark:                                            |
+| 3.9.x   | Security fixes for 30 days after the 3.10.0 release, then :x: |
+| 3.8.x   | Security fixes for 30 days after the 3.9.0 release, then :x:  |
+| 3.7.x   | Security fixes for 30 days after the 3.8.0 release, then :x:  |
+| 3.6.x   | Security fixes for 30 days after the 3.7.0 release, then :x:  |
+| 3.5.x   | Security fixes for 30 days after the 3.6.0 release, then :x:  |
+| 3.4.x   | Security fixes for 30 days after the 3.5.0 release, then :x:  |
+| 3.3.x   | Security fixes for 30 days after the 3.4.0 release, then :x:  |
+| 3.2.x   | Security fixes for 30 days after the 3.3.0 release, then :x:  |
+| 3.1.x   | Security fixes for 30 days after the 3.2.0 release, then :x:  |
+| 3.0.x   | Security fixes for 30 days after the 3.1.0 release, then :x:  |
+| 2.7.x   | Security fixes for 30 days after the 3.0.0 release, then :x:  |
+| < 2.7   | :x:                                                           |
 
 ## Reporting a Vulnerability
 

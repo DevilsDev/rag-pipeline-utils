@@ -14,7 +14,11 @@ page.
 > top-level access restrictions in Qdrant, Pinecone, Weaviate or pgvector,
 > re-ingest them: see [3.8.2](#382---2026-11-09).
 
-## [Unreleased]
+## [3.10.0] - 2026-12-03
+
+A minor release that gives notice of the one 4.0 change most installs can
+see: jsdom becomes an optional peer dependency. Nothing else changes in
+behaviour, and nothing needs to change in your code unless you load HTML.
 
 ### Deprecated
 
@@ -25,6 +29,14 @@ page.
   HTML file now warns once per process (`RAG_DEP_JSDOM_PEER`) unless your
   project's `package.json` already lists jsdom: run `npm install jsdom` to
   keep loading HTML after you upgrade.
+
+### Security
+
+- **Dependencies:** the lockfile moves `ws` to 8.23.1 (GHSA-37g9-w4hg-h9qr,
+  via jsdom and `openai`) and `cross-spawn` to 7.1.2
+  (GHSA-ghv9-86vm-4v8m, via the MCP SDK in `@devilsdev/rag-mcp-server`).
+  Both are within the ranges the packages already allow, so a fresh install
+  gets them; an existing lockfile can run `npm update ws cross-spawn`.
 
 ## [3.9.1] - 2026-11-11
 
