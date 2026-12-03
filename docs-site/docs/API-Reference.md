@@ -812,7 +812,7 @@ Append-only audit logging with HMAC signatures and optional field encryption.
 
 | Option              | Description                                                                                                                                                                                     |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `logDir`            | Directory for log files, created on the first write (default: `.rag-enterprise/audit-logs` in the working directory, deprecated: it warns once and is removed in 4.0)                           |
+| `logDir`            | Required. Directory for log files, created on the first write. Without it the constructor throws a `TypeError` (since 4.0; 3.x defaulted to `.rag-enterprise/audit-logs`, deprecated in 3.9)    |
 | `memoryLimit`       | Events kept per stage (file, chain, webhook) while it fails, for the next flush (default: 10000); older ones are dropped and reported (`events_dropped`, `droppedEvents`)                       |
 | `encryptionKey`     | Encryption key; falls back to the `RAG_AUDIT_ENCRYPTION_KEY` environment variable                                                                                                               |
 | `requireEncryption` | `true` makes a missing key an error; otherwise encryption is disabled with a warning                                                                                                            |
@@ -839,7 +839,7 @@ Before 3.9.0, the constructor created the log folders at once, a directory that 
 import { AuditLogger } from "@devilsdev/rag-pipeline-utils";
 
 const audit = new AuditLogger({
-  logDir: "./audit-logs", // without it: .rag-enterprise/audit-logs, deprecated
+  logDir: "./audit-logs", // required since 4.0
   encryptionKey: process.env.RAG_AUDIT_ENCRYPTION_KEY,
   signingKey: process.env.RAG_AUDIT_SIGNING_KEY,
   requireEncryption: true,

@@ -1,8 +1,8 @@
 /**
  * AuditLogger storage (3.9): the constructor writes nothing, folders are
- * created on the first flush, the default folder warns that it is
- * deprecated, and a directory that can't be written never ends the process
- * (BH-13, BH-14).
+ * created on the first flush, and a directory that can't be written never
+ * ends the process (BH-13, BH-14). Since 4.0 logDir is required: the
+ * default folder deprecated in 3.9 is gone.
  */
 
 const fs = require("fs");
@@ -56,45 +56,38 @@ ${script}`,
 const login = `{ _userId: "u1", _tenantId: "t1", method: "password", success: true }`;
 
 describe("AuditLogger without a logDir", () => {
-  test("uses the deprecated default folder, created on the first write, and warns once", () => {
-    const { result, entries, output } = run(`
-      (async () => {
-        const fs = require("fs");
-        const logger = new AuditLogger({ encryptionKey: "k".repeat(64), realtimeEnabled: false });
-        new AuditLogger({ encryption: false, realtimeEnabled: false });
-        await new Promise((r) => logger.once("audit_system_initialized", r));
-        const before = fs.existsSync(".rag-enterprise");
-        await logger.logAuthentication(${login});
-        await logger._flushLogs();
-        const q = await logger.queryLogs({ tenantId: "t1" });
-        const v = await logger.verifyIntegrity();
-        report({
-          before,
-          after: fs.readdirSync(".rag-enterprise/audit-logs").sort(),
-          found: q.total,
-          verified: v.verified,
-        });
-      })();
+  test.each([
+    ["missing", "{ encryption: false }"],
+    ["undefined", "{ logDir: undefined, encryption: false }"],
+    ["empty", '{ logDir: "", encryption: false }'],
+    ["blank", '{ logDir: "  ", encryption: false }'],
+    ["not a string", "{ logDir: 42, encryption: false }"],
+  ])(
+    "is an error when logDir is %s, and writes nothing (4.0)",
+    (_label, options) => {
+      const { result, entries, output } = run(`
+      try {
+        new AuditLogger(${options});
+        report({ threw: false });
+      } catch (error) {
+        report({ threw: true, name: error.name, message: error.message });
+      }
     `);
-    expect(result).toEqual({
-      before: false,
-      after: ["archived", "daily", "integrity"],
-      found: 1,
-      verified: true,
-    });
-    expect(entries).toEqual([".rag-enterprise", "afile"]);
-    const warnings = output.match(/RAG_DEP_AUDIT_LOG_DIR/g) || [];
-    expect(warnings).toHaveLength(1);
-    expect(output).toMatch(
-      /deprecated and will be removed in 4.0; set the logDir option/,
-    );
-  });
+      expect(result).toMatchObject({ threw: true, name: "TypeError" });
+      expect(result.message).toMatch(
+        /logDir option is required \(since 4\.0\)/,
+      );
+      expect(entries).toEqual(["afile"]);
+      expect(output).not.toMatch(/RAG_DEP_AUDIT_LOG_DIR/);
+    },
+  );
 
-  test("creating one writes nothing to the working directory", () => {
-    const { entries } = run(`
-      new AuditLogger({ encryption: false });
-      setTimeout(() => report({}), 200);
+  test("creating one with a logDir writes nothing to the working directory", () => {
+    const { result, entries } = run(`
+      new AuditLogger({ logDir: "logs", encryption: false });
+      setTimeout(() => report({ ok: true }), 200);
     `);
+    expect(result).toEqual({ ok: true });
     expect(entries).toEqual(["afile"]);
   });
 });

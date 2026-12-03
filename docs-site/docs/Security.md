@@ -558,7 +558,7 @@ if (!result.verified) throw new Error(result.error);
 import { AuditLogger } from "@devilsdev/rag-pipeline-utils";
 
 const audit = new AuditLogger({
-  logDir: "./audit-logs", // without it: .rag-enterprise/audit-logs, deprecated
+  logDir: "./audit-logs", // required since 4.0
   encryptionKey: process.env.RAG_AUDIT_ENCRYPTION_KEY, // or set the env var
   requireEncryption: true, // a missing key is an error instead of a warning
   signingKey: process.env.RAG_AUDIT_SIGNING_KEY, // stable HMAC key across restarts
@@ -591,7 +591,7 @@ Since 3.8.2:
 - **One writer per `logDir`**: two loggers writing to the same directory show up as `secondWriter` (duplicate or interleaved sequences), which makes `verified` false.
 - **Unreadable lines** are reported, not thrown: `verifyIntegrity()` lists them as `unparseable` breaks, and `queryLogs()` skips them and returns their count as `skippedLines`.
 - **The signing key** comes from `signingKey`, else `RAG_AUDIT_SIGNING_KEY`, else a key generated once and stored in `logDir/integrity/signing.key` (owner-only permissions on Linux and macOS; Windows ignores them), so records still verify after a restart. A key stored with the logs only detects accidental damage and casual edits, not changes by someone who can read the log folder: set `RAG_AUDIT_SIGNING_KEY` or `signingKey` for that, and treat `signing.key` as a secret if you copy the logs elsewhere. Without a configured key, a one-time `RAG_AUDIT_NO_SIGNING_KEY` process warning says so. Switching from the stored key to `signingKey` or `RAG_AUDIT_SIGNING_KEY` makes the records written before the switch count as `otherKey`, so `verifyIntegrity()` reports `verified: false` for them. If `signing.key` exists but can't be used, it is left untouched and the logger uses a per-process key, with a warning.
-- **Tenant filters**: `queryLogs()`, `verifyIntegrity()` and `generateComplianceReport()` throw a `TypeError` for a `tenantId` that is present but `null`, `undefined` or not a string, and don't fall back to `_tenantId` when `tenantId` is present; `tenantId: ""` is the tenant `""`. A compliance report without a `tenantId` still covers every tenant, with a one-time deprecation warning; pass `allTenants: true` to do that explicitly. A tenant will be required in 4.0.
+- **Tenant filters**: `queryLogs()`, `verifyIntegrity()` and `generateComplianceReport()` throw a `TypeError` for a `tenantId` that is present but `null`, `undefined` or not a string, and don't fall back to `_tenantId` when `tenantId` is present; `tenantId: ""` is the tenant `""`. `generateComplianceReport()` needs a tenant: pass `tenantId`, or `allTenants: true` to cover every tenant. Since 4.0, a report with neither throws a `TypeError` (3.8.2 to 3.9.x covered every tenant with a one-time deprecation warning).
 
 ### **Security Logging** (application code)
 

@@ -15,7 +15,6 @@ const https = require('https');
 const { EventEmitter } = require('events');
 // eslint-disable-line global-require
 const { logger } = require('../utils/logger');
-const { warnOnce } = require('../utils/deprecate');
 
 // Records written by 3.8.2 and later carry a sequence, a link to the previous
 // record and a keyed hash over the whole record (integrityVersion 3). Version 2
@@ -30,7 +29,6 @@ const SIGNING_KEY_ENV = 'RAG_AUDIT_SIGNING_KEY';
 const SIGNING_KEY_FILE = 'signing.key';
 const SIGNING_KEY_BYTES = 64;
 const NO_SIGNING_KEY_WARNING_CODE = 'RAG_AUDIT_NO_SIGNING_KEY';
-const REPORT_TENANT_WARNING_CODE = 'RAG_DEP_AUDIT_REPORT_NO_TENANT';
 const FAR_FUTURE = new Date('9999-12-31T00:00:00Z');
 
 // Report summary counter for each event category
@@ -224,19 +222,18 @@ class AuditLogger extends EventEmitter {
     };
 
     // Defaults after the spread, so an explicit undefined still gets them
-    if (!this._config.logDir) {
-      // Deprecated in 3.9, removed in 4.0: the folder is created on the
-      // first write, not here (BH-13)
-      this._config.logDir = path.join(
-        process.cwd(),
-        '.rag-enterprise',
-        'audit-logs',
-      );
-      warnOnce(
-        'RAG_DEP_AUDIT_LOG_DIR',
-        'AuditLogger: no logDir option, so logs go to .rag-enterprise/audit-logs ' +
-          'in the working directory. This default folder is deprecated and will ' +
-          'be removed in 4.0; set the logDir option.',
+    // Required since 4.0: the default .rag-enterprise/audit-logs folder in
+    // the working directory, deprecated in 3.9, is gone. The folder is
+    // created on the first write, not here (BH-13).
+    if (
+      typeof this._config.logDir !== 'string' ||
+      this._config.logDir.trim() === ''
+    ) {
+      throw new TypeError(
+        'AuditLogger: the logDir option is required (since 4.0). Pass the ' +
+          'folder for the audit logs, for example ' +
+          'new AuditLogger({ logDir: "./audit-logs" }); 3.x defaulted to ' +
+          '.rag-enterprise/audit-logs in the working directory.',
       );
     }
     if (
@@ -1140,7 +1137,7 @@ class AuditLogger extends EventEmitter {
   /**
    * Generate compliance report
    */
-  async generateComplianceReport(_options) {
+  async generateComplianceReport(_options = {}) {
     const {
       standard, // GDPR, HIPAA, SOC2, PCI-DSS
       startDate,
@@ -1161,12 +1158,15 @@ class AuditLogger extends EventEmitter {
       );
     }
     const _tenantId = this._resolveTenantFilter(_options);
-    if (!allTenants && _tenantId === undefined) warnOnce(
-        REPORT_TENANT_WARNING_CODE,
-        'AuditLogger.generateComplianceReport() called without a tenantId covers ' +
-          'all tenants. Pass tenantId to scope the report, or allTenants: true to ' +
-          'cover all tenants explicitly; a tenant will be required in 4.0.',
+    // Required since 4.0 (deprecated in 3.8.2): a report that names no
+    // tenant used to cover every tenant silently.
+    if (!allTenants && _tenantId === undefined) {
+      throw new TypeError(
+        'AuditLogger.generateComplianceReport() needs a tenant (since 4.0): ' +
+          'pass tenantId to scope the report, or allTenants: true to cover ' +
+          'every tenant.',
       );
+    }
 
     const query = { startDate, endDate, limit: 10000 };
     if (_tenantId !== undefined) query.tenantId = _tenantId;

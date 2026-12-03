@@ -14,6 +14,7 @@ const auditLoggingPath = path.resolve(
   "../../../src/enterprise/audit-logging.js",
 );
 
+// Deprecated in 3.8.2; since 4.0 a report without a tenant throws instead.
 const WARNING_CODE = "RAG_DEP_AUDIT_REPORT_NO_TENANT";
 
 let dir;
@@ -137,19 +138,17 @@ describe("generateComplianceReport() tenant scope", () => {
     expect(warningsFor(emit)).toHaveLength(0);
   });
 
-  test("a report that names no tenant still covers all tenants and warns once", async () => {
-    const emit = jest
-      .spyOn(process, "emitWarning")
-      .mockImplementation(() => {});
-    const first = await logger.generateComplianceReport({ standard: "SOC2" });
-    const second = await logger.generateComplianceReport({ standard: "SOC2" });
-
-    expect(first.metadata.totalEvents).toBe(3);
-    expect(second.metadata.totalEvents).toBe(3);
-    const warnings = warningsFor(emit);
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0][1].type).toBe("DeprecationWarning");
-    expect(String(warnings[0][0])).toMatch(/allTenants/);
+  test.each([
+    ["no options", undefined],
+    ["options without a tenant", { standard: "SOC2" }],
+    ["allTenants: false", { standard: "SOC2", allTenants: false }],
+  ])("a report with %s is an error (4.0)", async (_label, options) => {
+    await expect(logger.generateComplianceReport(options)).rejects.toThrow(
+      /needs a tenant \(since 4\.0\).*allTenants: true/,
+    );
+    await expect(logger.generateComplianceReport(options)).rejects.toThrow(
+      TypeError,
+    );
   });
 
   test("allTenants: true covers all tenants without a warning", async () => {
