@@ -22,14 +22,15 @@ npm install @devilsdev/rag-pipeline-utils
 
 Node.js 22+. CommonJS, ESM and TypeScript types out of the box.
 
-## New in 3.9
+## New in 4.0
 
-- **Dropped conditions are caught.** An answer that leaves out a condition its source sets, like "with manager approval", now fails the check.
-- **Much faster on long answers.** A 1,000-sentence answer is checked in under half a second.
-- **Cleaner text from PDFs and web pages.** It's normalised before it's compared.
-- **`/edge` without `nodejs_compat` (3.9.1).** Cached pipelines and cost estimates on Cloudflare Workers no longer throw "process.emitWarning is not a function"; the warning goes to `console.warn`.
+4.0 removes what 3.x deprecated and changes nothing else. If 3.x printed no `RAG_DEP_*` warnings, upgrade as is.
 
-[Release notes](https://github.com/DevilsDev/rag-pipeline-utils/releases/tag/v3.9.0) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
+- **Smaller install.** jsdom is an optional peer: run `npm install jsdom` only if you load `.html` files.
+- **`AuditLogger` needs a `logDir`.** The default folder in the working directory is gone.
+- **Compliance reports name their scope.** Pass `tenantId`, or `allTenants: true` for every tenant.
+
+[Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
 
 > **Upgrading from 3.8.1 or earlier?** Upgrade to 3.8.2 or later for its security fixes; 3.9.0 is recommended. If you store documents with top-level access restrictions in Qdrant, Pinecone, Weaviate or pgvector, re-ingest them: see [3.8.2](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#382---2026-11-09).
 
