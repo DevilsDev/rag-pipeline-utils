@@ -20,6 +20,8 @@ npm install @devilsdev/rag-pipeline-utils
 
 This CLI command loads a file or directory (`.md`, `.markdown`, `.html`,
 `.htm`, `.csv`, `.txt`), embeds the chunks, and stores them in the index.
+HTML files need jsdom, an optional peer dependency since 4.0
+(`npm install jsdom`).
 
 ```bash
 npx rag-pipeline init --no-interactive

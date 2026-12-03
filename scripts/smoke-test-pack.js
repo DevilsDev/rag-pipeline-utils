@@ -11,7 +11,7 @@
  * Usage: node scripts/smoke-test-pack.js [--keep]
  */
 
-const { execFileSync } = require("child_process");
+const { execFileSync, spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -34,7 +34,6 @@ function run(cmd, args, cwd) {
 
 /** Run node with args; return stdout and stderr (throws on non-zero exit). */
 function runCapture(args, cwd) {
-  const { spawnSync } = require("child_process");
   const result = spawnSync(process.execPath, args, { cwd, encoding: "utf8" });
   if (result.status !== 0) {
     const error = new Error(result.stderr || `exit ${result.status}`);
@@ -362,6 +361,22 @@ const results = [
       "<p>Remote work is allowed.</p>",
     );
     run(process.execPath, [binPath, "init", "--no-interactive"], consumerDir);
+    // jsdom is an optional peer since 4.0 and isn't installed here: an HTML
+    // file fails the ingest with the install command, and the rest works
+    // once it is gone.
+    const html = spawnSync(process.execPath, [binPath, "ingest", "docs"], {
+      cwd: consumerDir,
+      encoding: "utf8",
+    });
+    if (
+      html.status === 0 ||
+      !/npm install jsdom/.test(html.stdout + html.stderr)
+    ) {
+      throw new Error(
+        `ingesting HTML without jsdom did not ask for it:\n${html.stdout}${html.stderr}`,
+      );
+    }
+    fs.rmSync(path.join(docsDir, "notes.html"));
     run(process.execPath, [binPath, "ingest", "docs"], consumerDir);
     const out = run(
       process.execPath,

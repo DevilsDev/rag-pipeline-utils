@@ -155,7 +155,7 @@ npm install -g @devilsdev/rag-pipeline-utils openai
 # Write .ragrc.json in the current directory (OpenAI embeddings and LLM)
 rag-pipeline init --no-interactive --template openai
 
-# Ingest documents (.md, .html, .csv, .txt)
+# Ingest documents (.md, .csv, .txt; .html needs `npm install jsdom`)
 rag-pipeline ingest ./docs
 
 # Query your knowledge base

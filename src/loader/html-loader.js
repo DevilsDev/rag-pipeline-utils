@@ -3,44 +3,22 @@
  */
 
 const fs = require('fs/promises');
-const { readFileSync } = require('fs');
 const path = require('path');
-const { warnOnce } = require('../utils/deprecate');
-// jsdom (about 100 packages) loads when an HTML file is read, not on import.
-const loadJsdom = () => require('jsdom'); // eslint-disable-line global-require
+const { missingPeer } = require('../utils/optional-peer');
 
-/**
- * Whether the project in the working directory lists jsdom itself, so it
- * keeps loading HTML when jsdom stops being installed with this package.
- * @returns {boolean}
- */
-function projectListsJsdom() {
+const JSDOM_HINT =
+  'HTMLLoader: loading .html and .htm files needs jsdom, an optional peer ' +
+  'dependency since 4.0. Run `npm install jsdom` in your project.';
+
+// jsdom (about 100 packages) is an optional peer since 4.0 and loads when an
+// HTML file is read, not on import. The require is inside its own try, so
+// bundlers include jsdom when it is installed and leave it out otherwise.
+function loadJsdom() {
   try {
-    const pkg = JSON.parse(
-      readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'),
-    );
-    return ['dependencies', 'devDependencies', 'optionalDependencies'].some(
-      (field) => pkg && pkg[field] && Object.hasOwn(pkg[field], 'jsdom'),
-    );
-  } catch {
-    return false;
+    return require('jsdom'); // eslint-disable-line global-require
+  } catch (error) {
+    throw missingPeer(error, 'jsdom', JSDOM_HINT);
   }
-}
-
-/**
- * Deprecated in 3.10, changes in 4.0: jsdom becomes an optional peer
- * dependency, so loading HTML needs `npm install jsdom`. Warns once per
- * process, the first time an HTML file is read, unless the project already
- * lists jsdom in its own package.json.
- */
-function warnJsdomPeer() {
-  if (projectListsJsdom()) return;
-  warnOnce(
-    'RAG_DEP_JSDOM_PEER',
-    'HTMLLoader: loading .html files uses jsdom, which is installed with this ' +
-      'package today. From 4.0 jsdom is an optional peer dependency: run ' +
-      '`npm install jsdom` to keep loading HTML after you upgrade.',
-  );
 }
 
 /**
@@ -52,11 +30,12 @@ class HTMLLoader {
    * Load and extract text from an HTML file
    * @param {string} filePath - Path to .html file
    * @returns {Promise<Array<{ chunk(): string[] }>>}
+   * @throws {Error} code MISSING_DEPENDENCY when the optional `jsdom` peer
+   *   dependency is not installed
    */
   async load(filePath) {
     const absPath = path.resolve(filePath);
     const raw = await fs.readFile(absPath, 'utf-8');
-    warnJsdomPeer();
     const { JSDOM } = loadJsdom();
     const dom = new JSDOM(raw);
     let text = dom.window.document.body.textContent || '';
