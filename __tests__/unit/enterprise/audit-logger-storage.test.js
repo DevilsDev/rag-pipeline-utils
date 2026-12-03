@@ -337,3 +337,18 @@ describe("AuditLogger with a listener that throws", () => {
     });
   });
 });
+
+describe("AuditLogger logDir validation, in process", () => {
+  // The child-process cases above check that nothing is written; this one
+  // runs in the test process, so the check is measured for coverage too.
+  test.each([[{}], [{ logDir: "" }], [{ logDir: 42 }], [undefined]])(
+    "new AuditLogger(%p) throws a TypeError naming logDir",
+    (options) => {
+      const { AuditLogger } = require(auditLoggingPath);
+      expect(() => new AuditLogger(options)).toThrow(TypeError);
+      expect(() => new AuditLogger(options)).toThrow(
+        /logDir option is required \(since 4\.0\)/,
+      );
+    },
+  );
+});
