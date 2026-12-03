@@ -45,7 +45,7 @@ From the command line, `rag-pipeline eval <dataset>` scores a `.json` or `.jsonl
 The CLI's built-in `auto` loader (`rag-pipeline ingest <path>`) reads:
 
 - `.md`, `.markdown`
-- `.html`, `.htm`
+- `.html`, `.htm` (from 4.0, needs `npm install jsdom`)
 - `.csv`
 - `.txt`
 - Whole directories of these files

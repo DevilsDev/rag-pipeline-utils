@@ -14,6 +14,18 @@ page.
 > top-level access restrictions in Qdrant, Pinecone, Weaviate or pgvector,
 > re-ingest them: see [3.8.2](#382---2026-11-09).
 
+## [Unreleased]
+
+### Deprecated
+
+- **jsdom installed with the package.** HTML loading (`.html` and `.htm`
+  in `rag-pipeline ingest` and `HTMLLoader`) uses jsdom, which this package
+  installs today. In 4.0 it becomes an optional peer dependency, so the
+  install drops about 13 MB for projects that don't load HTML. Reading an
+  HTML file now warns once per process (`RAG_DEP_JSDOM_PEER`) unless your
+  project's `package.json` already lists jsdom: run `npm install jsdom` to
+  keep loading HTML after you upgrade.
+
 ## [3.9.1] - 2026-11-11
 
 A patch release: `/edge` on Cloudflare Workers without `nodejs_compat` no
