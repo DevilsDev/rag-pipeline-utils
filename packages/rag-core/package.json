@@ -1,6 +1,6 @@
 {
   "name": "@devilsdev/rag-core",
-  "version": "4.0.0-rc.1",
+  "version": "4.0.0",
   "description": "createRagPipeline and its building blocks: retrieval, reranking, caching, cost tracking and model routing.",
   "keywords": [
     "rag",

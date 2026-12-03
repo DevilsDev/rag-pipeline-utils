@@ -9,20 +9,23 @@ Older history (pre-2.4.0) is preserved in the
 [GitHub releases](https://github.com/DevilsDev/rag-pipeline-utils/releases)
 page.
 
-> **Upgrading from 3.8.1 or earlier?** Upgrade to 3.8.2 or later for its
-> security fixes; 3.9.0 is recommended. If you store documents with
-> top-level access restrictions in Qdrant, Pinecone, Weaviate or pgvector,
-> re-ingest them: see [3.8.2](#382---2026-11-09).
+> **Upgrading from 3.x?** 4.0.0 removes only what 3.x deprecated: see
+> [4.0.0](#400---2026-12-03). **From 3.8.1 or earlier,** also re-ingest
+> documents with top-level access restrictions in Qdrant, Pinecone,
+> Weaviate or pgvector: see [3.8.2](#382---2026-11-09).
 
-## [4.0.0-rc.1] - Unreleased
+## [4.0.0] - 2026-12-03
 
-A release candidate for 4.0.0, published under the `next` npm tag
-(`npm install @devilsdev/rag-pipeline-utils@next`). 4.0.0 removes what 3.x
-deprecated and changes nothing else: the pipeline API, answer checks,
-plugin contracts, configuration files, CLI commands and Node.js
-requirement (22 or later) are the same. If 3.x printed none of the
-deprecation warnings below, nothing needs to change. See
+A major release that removes what 3.x deprecated and changes nothing
+else: the pipeline API, answer checks, plugin contracts, configuration
+files, CLI commands and Node.js requirement (22 or later) are the same. If
+3.x printed none of the deprecation warnings below, nothing needs to
+change. See
 [Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400).
+The scoped packages, `@devilsdev/rag-mcp-server` and `create-rag-pipeline`
+are released at 4.0.0 too. 3.10.x gets security fixes until 2027-01-02.
+Unchanged from 4.0.0-rc.1, which was published under the `next` npm tag
+for testing.
 
 ### Removed
 
