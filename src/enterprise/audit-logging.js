@@ -1137,7 +1137,14 @@ class AuditLogger extends EventEmitter {
   /**
    * Generate compliance report
    */
-  async generateComplianceReport(_options = {}) {
+  async generateComplianceReport(_options) {
+    if (!_options || typeof _options !== 'object') {
+      throw new TypeError(
+        'AuditLogger.generateComplianceReport() needs a tenant (since 4.0): ' +
+          'pass tenantId to scope the report, or allTenants: true to cover ' +
+          'every tenant.',
+      );
+    }
     const {
       standard, // GDPR, HIPAA, SOC2, PCI-DSS
       startDate,
