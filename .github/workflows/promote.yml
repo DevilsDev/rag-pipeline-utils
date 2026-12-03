@@ -32,6 +32,8 @@ concurrency:
 jobs:
   publish:
     name: Publish posts
+    # A prerelease (such as 4.0.0-rc.1) is for testers, not an announcement
+    if: github.event_name != 'release' || !github.event.release.prerelease
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
