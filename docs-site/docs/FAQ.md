@@ -48,9 +48,11 @@ The CLI's built-in `auto` loader (`rag-pipeline ingest <path>`) reads:
 - `.html`, `.htm` (needs `npm install jsdom` since 4.0)
 - `.csv`
 - `.txt`
+- `.pdf` (coming in 4.1.0; needs `npm install unpdf`), one page at a time, each chunk keeping its page
+- `.docx` (coming in 4.1.0; needs `npm install mammoth`)
 - Whole directories of these files
 
-PDF and other formats are not read by `ingest`. Extract the text yourself, then chunk, embed and store it from your own code. A loader plugin does not do this: the pipeline calls `load()` with no arguments before each run and does not use what it returns, and `ingest` does not use a configured loader.
+Other formats, such as `.doc`, `.pptx` and scanned PDFs without a text layer, are not read by `ingest`. Extract the text yourself, then chunk, embed and store it from your own code. A loader plugin does not do this: the pipeline calls `load()` with no arguments before each run and does not use what it returns, and `ingest` does not use a configured loader.
 
 ---
 
