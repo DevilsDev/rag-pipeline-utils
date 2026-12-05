@@ -215,8 +215,9 @@ describe.each([
 
       const done = start();
 
-      // local, openai, ollama, cohere, custom: four steps down to "custom".
+      // local, transformers, openai, ollama, cohere, custom: five steps down to "custom".
       await terminal.ask("Embedder:", [
+        KEY.down,
         KEY.down,
         KEY.down,
         KEY.down,

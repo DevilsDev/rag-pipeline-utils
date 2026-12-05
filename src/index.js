@@ -152,6 +152,9 @@ const { StreamRouter } = require('./streaming/stream-router');
 const { BaseConnector } = require('./connectors/base-connector');
 const { OllamaConnector } = require('./connectors/ollama-connector');
 const { LocalEmbedder } = require('./connectors/local-embedder');
+const {
+  TransformersEmbedder,
+} = require('./connectors/transformers-embedder');
 const { MemoryRetriever } = require('./connectors/memory-retriever');
 const { PgVectorRetriever } = require('./retrieval/pgvector-retriever');
 const { QdrantRetriever } = require('./retrieval/qdrant-retriever');
@@ -340,6 +343,7 @@ module.exports = {
   BaseConnector,
   OllamaConnector,
   LocalEmbedder,
+  TransformersEmbedder,
   MemoryRetriever,
   PgVectorRetriever,
   QdrantRetriever,

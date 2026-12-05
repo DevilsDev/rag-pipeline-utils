@@ -49,10 +49,14 @@
     "axios": "^1.21.0"
   },
   "peerDependencies": {
+    "@huggingface/transformers": ">=3.0.0",
     "openai": ">=4.93.0",
     "pg": ">=8.11.0"
   },
   "peerDependenciesMeta": {
+    "@huggingface/transformers": {
+      "optional": true
+    },
     "openai": {
       "optional": true
     },
