@@ -8,7 +8,7 @@ Deploy RAG Pipeline Utils on AWS using ECS, EKS, or Lambda with production-grade
 
 :::note What you deploy
 
-`@devilsdev/rag-pipeline-utils` is a library plus a CLI; it does not ship a production HTTP server. These guides deploy **your own** Node.js service or function that calls `createRagPipeline`. Dockerfiles, `/health` endpoints and image names such as `rag-pipeline-utils:3.0.0` refer to your application image built against version 3.0.0 of the package, which needs Node.js 22 or later. If your service uses `OpenAIConnector`, add `openai` to its dependencies (`npm install openai`): since 3.0.0 it is an optional peer dependency, and without it the connector rejects with `MISSING_DEPENDENCY`. `rag-pipeline serve` / `DevServer` is meant for local use: it binds to `127.0.0.1` by default and has no authentication, so do not expose it directly.
+`@devilsdev/rag-pipeline-utils` is a library plus a CLI; it does not ship a production HTTP server. These guides deploy **your own** Node.js service or function that calls `createRagPipeline`. Dockerfiles, `/health` endpoints and image names such as `my-rag-app:1.0.0` refer to your application image and its own version, built against the current release of the package, which needs Node.js 22 or later. If your service uses `OpenAIConnector`, add `openai` to its dependencies (`npm install openai`): since 3.0.0 it is an optional peer dependency, and without it the connector rejects with `MISSING_DEPENDENCY`. Likewise add `jsdom` if your service loads `.html` files (an optional peer since 4.0). `rag-pipeline serve` / `DevServer` is meant for local use: it binds to `127.0.0.1` by default and has no authentication, so do not expose it directly.
 
 :::
 
@@ -47,10 +47,10 @@ aws ecr get-login-password --region us-east-1 | \
   123456789012.dkr.ecr.us-east-1.amazonaws.com
 
 # Tag and push image
-docker tag rag-pipeline-utils:3.0.0 \
-  123456789012.dkr.ecr.us-east-1.amazonaws.com/rag-pipeline-utils:3.0.0
+docker tag my-rag-app:1.0.0 \
+  123456789012.dkr.ecr.us-east-1.amazonaws.com/my-rag-app:1.0.0
 
-docker push 123456789012.dkr.ecr.us-east-1.amazonaws.com/rag-pipeline-utils:3.0.0
+docker push 123456789012.dkr.ecr.us-east-1.amazonaws.com/my-rag-app:1.0.0
 ```
 
 ### ECS Task Definition
@@ -67,7 +67,7 @@ docker push 123456789012.dkr.ecr.us-east-1.amazonaws.com/rag-pipeline-utils:3.0.
   "containerDefinitions": [
     {
       "name": "rag-app",
-      "image": "123456789012.dkr.ecr.us-east-1.amazonaws.com/rag-pipeline-utils:3.0.0",
+      "image": "123456789012.dkr.ecr.us-east-1.amazonaws.com/my-rag-app:1.0.0",
       "essential": true,
       "portMappings": [
         {

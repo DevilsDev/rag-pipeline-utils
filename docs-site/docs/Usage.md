@@ -9,24 +9,22 @@ This guide covers how to use **@devilsdev/rag-pipeline-utils** programmatically 
 ### **NPM Installation**
 
 ```bash
-# Install as a project dependency
 npm install @devilsdev/rag-pipeline-utils
-
-# Or install globally for CLI usage
-npm install -g @devilsdev/rag-pipeline-utils
-
-# Using Yarn
-yarn add @devilsdev/rag-pipeline-utils
-
-# Using pnpm
-pnpm add @devilsdev/rag-pipeline-utils
 ```
 
-To use `OpenAIConnector`, also install the OpenAI SDK: `npm install openai`. It is an optional peer dependency (since 3.0.0), like `pg` for `PgVectorRetriever`.
+yarn and pnpm work the same way. Some components need an extra package, installed only if you use them:
+
+| Package  | Needed for                                   |
+| -------- | -------------------------------------------- |
+| `openai` | `OpenAIConnector`                            |
+| `pg`     | `PgVectorRetriever`                          |
+| `jsdom`  | Loading `.html` and `.htm` files (since 4.0) |
+
+Without them, the component fails with an error that names the package to install. For the CLI alone, `npx rag-pipeline` runs it from your project.
 
 ### **System Requirements**
 
-- **Node.js**: >= 22 (2.x runs on Node.js 18 and later)
+- **Node.js**: 22 or later
 - **Memory**: depends on corpus size; the in-memory and file-based retrievers keep the index in memory while running
 - **Storage**: varies with the vector store and document size
 

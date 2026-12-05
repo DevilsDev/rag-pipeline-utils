@@ -8,7 +8,7 @@ Deploy RAG Pipeline Utils in production using Docker containers with optimized c
 
 :::note What you deploy
 
-`@devilsdev/rag-pipeline-utils` is a library plus a CLI; it does not ship a production HTTP server. These guides deploy **your own** Node.js service or function that calls `createRagPipeline`. Dockerfiles, `/health` endpoints and image names such as `rag-pipeline-utils:3.0.0` refer to your application image built against version 3.0.0 of the package, which needs Node.js 22 or later. If your service uses `OpenAIConnector`, add `openai` to its dependencies (`npm install openai`): since 3.0.0 it is an optional peer dependency, and without it the connector rejects with `MISSING_DEPENDENCY`. `rag-pipeline serve` / `DevServer` is meant for local use: it binds to `127.0.0.1` by default and has no authentication, so do not expose it directly.
+`@devilsdev/rag-pipeline-utils` is a library plus a CLI; it does not ship a production HTTP server. These guides deploy **your own** Node.js service or function that calls `createRagPipeline`. Dockerfiles, `/health` endpoints and image names such as `my-rag-app:1.0.0` refer to your application image and its own version, built against the current release of the package, which needs Node.js 22 or later. If your service uses `OpenAIConnector`, add `openai` to its dependencies (`npm install openai`): since 3.0.0 it is an optional peer dependency, and without it the connector rejects with `MISSING_DEPENDENCY`. Likewise add `jsdom` if your service loads `.html` files (an optional peer since 4.0). `rag-pipeline serve` / `DevServer` is meant for local use: it binds to `127.0.0.1` by default and has no authentication, so do not expose it directly.
 
 :::
 
@@ -147,7 +147,7 @@ CMD ["node", "dist/index.js"]
 **Build optimized image:**
 
 ```bash
-docker build -t rag-pipeline-utils:3.0.0 -f Dockerfile.production .
+docker build -t my-rag-app:1.0.0 -f Dockerfile.production .
 ```
 
 ## Docker Compose Setup
@@ -163,7 +163,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.production
-    image: rag-pipeline-utils:3.0.0
+    image: my-rag-app:1.0.0
     container_name: rag-pipeline-app
     restart: unless-stopped
     ports:
@@ -222,7 +222,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.production
-    image: rag-pipeline-utils:3.0.0
+    image: my-rag-app:1.0.0
     container_name: rag-app
     restart: unless-stopped
     ports:
@@ -376,7 +376,7 @@ version: "3.8"
 
 services:
   rag-app:
-    image: rag-pipeline-utils:3.0.0
+    image: my-rag-app:1.0.0
     secrets:
       - openai_api_key
       - jwt_secret
@@ -469,10 +469,10 @@ services:
 
 ```bash
 # Scan image for vulnerabilities
-docker scout cves rag-pipeline-utils:3.0.0
+docker scout cves my-rag-app:1.0.0
 
 # Use Trivy for comprehensive scanning
-trivy image rag-pipeline-utils:3.0.0
+trivy image my-rag-app:1.0.0
 ```
 
 ## Monitoring and Logging
@@ -518,24 +518,24 @@ scrape_configs:
 ```bash
 # Build production image
 docker build \
-  -t rag-pipeline-utils:3.0.0 \
+  -t my-rag-app:1.0.0 \
   -f Dockerfile.production \
   --build-arg NODE_ENV=production \
   .
 
 # Tag for registry
-docker tag rag-pipeline-utils:3.0.0 your-registry.com/rag-pipeline-utils:3.0.0
+docker tag my-rag-app:1.0.0 your-registry.com/my-rag-app:1.0.0
 ```
 
 ### 2. Push to Registry
 
 ```bash
 # Push to Docker Hub
-docker push your-registry.com/rag-pipeline-utils:3.0.0
+docker push your-registry.com/my-rag-app:1.0.0
 
 # Or use private registry
 docker login your-registry.com
-docker push your-registry.com/rag-pipeline-utils:3.0.0
+docker push your-registry.com/my-rag-app:1.0.0
 ```
 
 ### 3. Deploy to Production
