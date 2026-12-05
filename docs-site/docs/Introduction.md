@@ -122,7 +122,7 @@ See [Starter templates](./Starter-Templates.md).
 - **`createRagPipeline`**: embed, retrieve, filter, rerank and generate with any components that implement the stage contracts
 - **Connectors**: OpenAI, Anthropic, Cohere and Ollama, any AI SDK model (`createAiSdkAdapter`), and an offline TF-IDF `LocalEmbedder`
 - **Retrieval**: hybrid BM25 and vector search with reciprocal rank fusion, scoring, embedding and cascade rerankers, GraphRAG, and agentic RAG (query planning, iterative retrieval, self-critique)
-- **Chunking**: sentence, fixed-size, recursive, semantic and structure-aware
+- **Chunking**: sentence, fixed-size, recursive, semantic, structure-aware and Markdown by heading
 
 ### Production behaviour
 

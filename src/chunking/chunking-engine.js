@@ -6,6 +6,7 @@ const { fixedSizeChunk } = require('./strategies/fixed-size');
 const { recursiveChunk } = require('./strategies/recursive');
 const { semanticChunk } = require('./strategies/semantic');
 const { structureAwareChunk } = require('./strategies/structure-aware');
+const { markdownChunk } = require('./strategies/markdown');
 
 /**
  * Default configuration for the chunking engine.
@@ -49,6 +50,7 @@ class ChunkingEngine extends EventEmitter {
     this._strategies.set('recursive', recursiveChunk);
     this._strategies.set('semantic', semanticChunk);
     this._strategies.set('structure-aware', structureAwareChunk);
+    this._strategies.set('markdown', markdownChunk);
   }
 
   /**
