@@ -89,6 +89,12 @@ const {
   groundingMiddleware,
   GroundingBlockedError,
 } = require('./adapters/ai-sdk-middleware');
+const {
+  createPromptfooAssertion,
+  createEvaliteScorer,
+  createVitestEvalsJudge,
+  createBraintrustScorer,
+} = require('./adapters/eval-tools');
 const { MemoryCache } = require('./cache/memory-cache');
 const { RedisCache } = require('./cache/redis-cache');
 const {
@@ -153,6 +159,9 @@ const { StreamRouter } = require('./streaming/stream-router');
 const { BaseConnector } = require('./connectors/base-connector');
 const { OllamaConnector } = require('./connectors/ollama-connector');
 const { LocalEmbedder } = require('./connectors/local-embedder');
+const {
+  TransformersEmbedder,
+} = require('./connectors/transformers-embedder');
 const { MemoryRetriever } = require('./connectors/memory-retriever');
 const { PgVectorRetriever } = require('./retrieval/pgvector-retriever');
 const { QdrantRetriever } = require('./retrieval/qdrant-retriever');
@@ -280,6 +289,10 @@ module.exports = {
   createAiSdkAdapter,
   createMastraScorer,
   createMastraGuardrails,
+  createPromptfooAssertion,
+  createEvaliteScorer,
+  createVitestEvalsJudge,
+  createBraintrustScorer,
   groundingMiddleware,
   GroundingBlockedError,
   MemoryCache,
@@ -342,6 +355,7 @@ module.exports = {
   BaseConnector,
   OllamaConnector,
   LocalEmbedder,
+  TransformersEmbedder,
   MemoryRetriever,
   PgVectorRetriever,
   QdrantRetriever,
