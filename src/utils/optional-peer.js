@@ -55,12 +55,23 @@ function missingPeer(error, name, hint) {
 }
 
 function isMissing(error, name) {
-  if (!error || error.code !== 'MODULE_NOT_FOUND') return false;
+  if (!error) return false;
   const message = String(error.message || '');
-  return (
-    message.startsWith(`Cannot find module '${name}'`) ||
-    message.startsWith(`Cannot find module "${name}"`)
-  );
+  // require(): MODULE_NOT_FOUND; import() of an ESM-only package:
+  // ERR_MODULE_NOT_FOUND, "Cannot find package 'name' imported from ...".
+  if (error.code === 'MODULE_NOT_FOUND') {
+    return (
+      message.startsWith(`Cannot find module '${name}'`) ||
+      message.startsWith(`Cannot find module "${name}"`)
+    );
+  }
+  if (error.code === 'ERR_MODULE_NOT_FOUND') {
+    return (
+      message.startsWith(`Cannot find package '${name}'`) ||
+      message.startsWith(`Cannot find package "${name}"`)
+    );
+  }
+  return false;
 }
 
 module.exports = { loadOptionalPeer, missingPeer };
