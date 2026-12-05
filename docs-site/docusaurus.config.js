@@ -221,8 +221,9 @@ const config = {
           title: "Learn",
           items: [
             { label: "Introduction", to: "/docs/Introduction" },
-            { label: "Tutorials", to: "/docs/Tutorials" },
-            { label: "Use cases", to: "/docs/Use-Cases" },
+            { label: "Starter templates", to: "/docs/Starter-Templates" },
+            { label: "Integrations", to: "/docs/Integrations" },
+            { label: "Testing RAG", to: "/docs/Testing-RAG-TypeScript" },
             { label: "Comparison", to: "/docs/Comparison" },
           ],
         },
@@ -234,6 +235,7 @@ const config = {
             { label: "Plugins", to: "/docs/Plugins" },
             { label: "Migration", to: "/docs/Migration" },
             { label: "Config builder", to: "/docs/Config-Builder" },
+            { label: "Experimental modules", to: "/docs/Experimental" },
             {
               // Plain-text docs for AI coding assistants (llmstxt.org).
               label: "llms.txt",
@@ -247,7 +249,7 @@ const config = {
             { label: "Guardrails", to: "/docs/Concepts-Guardrails" },
             { label: "Evaluation", to: "/docs/Evaluation" },
             { label: "Security", to: "/docs/Security" },
-            { label: "Experimental modules", to: "/docs/Experimental" },
+            { label: "Observability", to: "/docs/Observability" },
           ],
         },
         {
