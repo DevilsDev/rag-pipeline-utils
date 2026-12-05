@@ -1,0 +1,108 @@
+"use strict";
+
+// jest.setup.js resets modules after every test, so load per test.
+let runEvaluation;
+let validateDataset;
+let evaluationVerdict;
+let EVALUATION_METRICS;
+
+beforeEach(() => {
+  ({
+    runEvaluation,
+    EVALUATION_METRICS,
+  } = require("../../../src/evaluate/compare"));
+  ({ validateDataset } = require("../../../src/evaluate/dataset"));
+  ({ evaluationVerdict } = require("../../../src/evaluate/report"));
+});
+
+const SOURCE = {
+  id: "vacation",
+  content: "Full-time employees receive twenty days of paid vacation per year.",
+};
+
+/** A pipeline that answers each question from a fixed table. */
+const pipelineAnswering = (answers) => ({
+  run: async ({ query }) => ({
+    success: true,
+    query,
+    answer: answers[query],
+    results: [SOURCE],
+  }),
+});
+
+const DATASET = [
+  {
+    id: "vacation",
+    prompt: "How many vacation days do I get?",
+    expectAbstain: false,
+  },
+  {
+    id: "parental",
+    prompt: "How long is parental leave?",
+    expectAbstain: true,
+  },
+  { id: "plain", prompt: "Who approves vacation?" },
+];
+
+describe("expectAbstain", () => {
+  it("is validated as a boolean", () => {
+    expect(validateDataset(DATASET).valid).toBe(true);
+    const report = validateDataset([{ prompt: "x", expectAbstain: "yes" }]);
+    expect(report.valid).toBe(false);
+    expect(report.errors[0]).toMatchObject({
+      field: "expectAbstain",
+      message: 'Case 1: "expectAbstain" must be true or false',
+    });
+  });
+
+  it("scores abstention 1 when the answer abstains exactly when expected", async () => {
+    const report = await runEvaluation(
+      DATASET,
+      pipelineAnswering({
+        "How many vacation days do I get?":
+          "Full-time employees receive twenty days of paid vacation per year.",
+        "How long is parental leave?":
+          "The handbook doesn't say how long parental leave is.",
+        "Who approves vacation?": "I don't know.",
+      }),
+    );
+    const [vacation, parental, plain] = report.cases;
+    expect(vacation).toMatchObject({
+      expectAbstain: false,
+      abstained: false,
+      scores: expect.objectContaining({ abstention: 1 }),
+    });
+    expect(parental).toMatchObject({
+      expectAbstain: true,
+      abstained: true,
+      scores: expect.objectContaining({ abstention: 1 }),
+    });
+    // No expectAbstain: not scored, and no extra fields.
+    expect(plain.scores.abstention).toBeUndefined();
+    expect(plain).not.toHaveProperty("expectAbstain");
+    expect(plain).not.toHaveProperty("abstained");
+    expect(report.summary.metrics.abstention).toEqual({ mean: 1, count: 2 });
+  });
+
+  it("scores 0 for a made-up answer and for an unneeded abstention", async () => {
+    const report = await runEvaluation(
+      DATASET.slice(0, 2),
+      pipelineAnswering({
+        "How many vacation days do I get?": "I'm not sure.",
+        "How long is parental leave?": "Parental leave is sixteen weeks.",
+      }),
+    );
+    expect(report.cases.map((c) => c.scores.abstention)).toEqual([0, 0]);
+    expect(report.summary.metrics.abstention).toEqual({ mean: 0, count: 2 });
+
+    const verdict = evaluationVerdict({ report, min: { abstention: 1 } });
+    expect(verdict.passed).toBe(false);
+    expect(verdict.thresholds).toEqual([
+      { metric: "abstention", min: 1, actual: 0, passed: false },
+    ]);
+  });
+
+  it("is one of the evaluation metrics", () => {
+    expect(EVALUATION_METRICS).toContain("abstention");
+  });
+});

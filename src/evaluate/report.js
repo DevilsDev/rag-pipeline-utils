@@ -17,6 +17,7 @@ const LABELS = {
   groundedness: 'Groundedness',
   citationCoverage: 'Citation coverage',
   sourceRecall: 'Source recall',
+  abstention: 'Abstention',
 };
 
 /** Marks the comment so the Action can find and update it. */

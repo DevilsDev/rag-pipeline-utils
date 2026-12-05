@@ -73,6 +73,14 @@ page.
   and `/edge`. See
   [Chunking Markdown](https://devilsdev.github.io/rag-pipeline-utils/docs/Concepts-Core#chunking-markdown-along-its-headings).
 
+- **`expectAbstain` in evaluation datasets.** A case can say that the right
+  answer is "I don't know" (`"expectAbstain": true`) or that the answer must
+  not abstain (`false`). `runEvaluation`, `compareConfigurations`,
+  `rag-pipeline eval` and the rag-eval Action score it as the `abstention`
+  metric with the `checkAbstention` check, so `--min abstention=1` fails a run
+  whose pipeline answers a question the documents can't answer. See
+  [Run a test set](https://devilsdev.github.io/rag-pipeline-utils/docs/Evaluation#run-a-test-set-and-compare-configurations).
+
 ### Changed
 
 - `rag-pipeline ingest` (and `MarkdownLoader`) chunk `.md` files along
