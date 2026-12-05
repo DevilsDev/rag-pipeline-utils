@@ -30,6 +30,14 @@ page.
   `MISSING_DEPENDENCY` and says what to install. Scanned pages without a
   text layer give no text: run OCR first. `PDFLoader` and `DOCXLoader` are
   in `src/loader`.
+- **checkAnswer inside the eval tools you already run.**
+  `createPromptfooAssertion` (a promptfoo JavaScript assertion; sources
+  from `vars.context`), `createEvaliteScorer`, `createVitestEvalsJudge` and
+  `createBraintrustScorer` (the autoevals shape; sources from `context`)
+  score groundedness with no model calls and report the unsupported
+  sentences. All four take `sources`, `getSources`, `name`, `judge` and
+  `conditionCheck`, and are in `@devilsdev/rag-eval` too. See
+  [Eval tools](https://devilsdev.github.io/rag-pipeline-utils/docs/Integrations#eval-tools-promptfoo-evalite-vitest-evals-and-braintrust).
 
 ## [4.0.0] - 2026-12-03
 
