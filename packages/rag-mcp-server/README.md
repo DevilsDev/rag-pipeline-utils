@@ -61,7 +61,7 @@ Both tools are read-only. Passage text is content from your files, and the tool 
 
 ## Files
 
-Markdown (`.md`, `.markdown`), HTML (`.html`, `.htm`, visible text only), CSV (`.csv`, one passage per row) and text (`.txt`) files, in the folder and its subfolders, handled the way the library's loaders handle them; prose is split into sentence chunks of up to 500 characters. Other files, `node_modules` and `.git` are skipped. The index lives in memory and is rebuilt each time the server starts, so restart the client's server after changing the documents.
+Markdown (`.md`, `.markdown`), HTML (`.html`, `.htm`, visible text only), CSV (`.csv`, one passage per row), text (`.txt`), PDF (`.pdf`, one page at a time; search results give each passage's `page`; scanned pages without a text layer give no text) and Word (`.docx`) files, in the folder and its subfolders, handled the way the library's loaders handle them; prose is split into sentence chunks of up to 500 characters. Other files, `node_modules` and `.git` are skipped. The index lives in memory and is rebuilt each time the server starts, so restart the client's server after changing the documents.
 
 ## Options
 

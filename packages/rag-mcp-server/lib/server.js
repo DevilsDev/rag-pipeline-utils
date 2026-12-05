@@ -77,7 +77,7 @@ Options:
  * @returns {Promise<{size: number, files: number, search: Function}>}
  */
 async function buildIndex(folder, { log = () => {} } = {}) {
-  const passages = readPassages(folder, { onWarning: log });
+  const passages = await readPassages(folder, { onWarning: log });
   const embedder = new LocalEmbedder();
   const retriever = new MemoryRetriever();
   if (passages.length) {
@@ -87,7 +87,9 @@ async function buildIndex(folder, { log = () => {} } = {}) {
         id: p.id,
         vector: embedder.embed(p.text),
         content: p.text,
-        metadata: { source: p.source },
+        metadata: p.page
+          ? { source: p.source, page: p.page }
+          : { source: p.source },
       })),
     );
   }
@@ -101,6 +103,7 @@ async function buildIndex(folder, { log = () => {} } = {}) {
       .map((r) => ({
         id: r.id,
         source: r.metadata.source,
+        ...(r.metadata.page ? { page: r.metadata.page } : {}),
         score: Number(r.score.toFixed(4)),
         text: r.content,
       }));
@@ -116,6 +119,10 @@ async function buildIndex(folder, { log = () => {} } = {}) {
 const passageShape = {
   id: z.string().describe("Passage id: <source>#<chunk number>"),
   source: z.string().describe("File the passage comes from"),
+  page: z
+    .number()
+    .optional()
+    .describe("Page of a PDF the passage comes from, counted from 1"),
   score: z.number().describe("Similarity to the query, 0 to 1"),
   text: z
     .string()
@@ -343,7 +350,9 @@ function createServer(
         docs = found.map((p) => ({
           id: p.id,
           content: p.text,
-          metadata: { source: p.source },
+          metadata: p.page
+            ? { source: p.source, page: p.page }
+            : { source: p.source },
         }));
       }
       const tooLarge = checkSize(answer, docs, {
