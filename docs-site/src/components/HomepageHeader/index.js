@@ -1,5 +1,5 @@
 /**
- * Homepage hero. The tagline and version come from the root package.json
+ * Homepage hero. The version comes from the root package.json
  * through docusaurus.config.js, so nothing here needs a release bump.
  */
 
@@ -41,10 +41,15 @@ export default function HomepageHeader() {
             </div>
 
             <h1 className={styles.title}>
-              RAG for Node.js that{" "}
-              <span className={styles.accent}>shows its sources</span>
+              RAG for Node.js that tells you when your LLM is{" "}
+              <span className={styles.accent}>making things up</span>
             </h1>
-            <p className={styles.tagline}>{siteConfig.tagline}</p>
+            <p className={styles.tagline}>
+              Every sentence of an answer is checked against its sources,
+              numbers, &ldquo;not&rdquo;s and conditions included, with no extra
+              model calls. Use it on answers from LangChain, Mastra, the AI SDK
+              or LlamaIndex, or let it build the pipeline too.
+            </p>
 
             <InstallCommand />
 
@@ -57,9 +62,9 @@ export default function HomepageHeader() {
               </Link>
               <Link
                 className={`button button--lg ${styles.ghost}`}
-                to="#quick-start"
+                to="#check-an-answer"
               >
-                Quick start
+                Check an answer
               </Link>
               <Link
                 className={`button button--lg ${styles.ghost}`}
