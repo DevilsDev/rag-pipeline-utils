@@ -14,7 +14,15 @@ page.
 > documents with top-level access restrictions in Qdrant, Pinecone,
 > Weaviate or pgvector: see [3.8.2](#382---2026-11-09).
 
-## [Unreleased]
+## [4.1.0] - 2026-12-05
+
+A minor release with no breaking changes: PDF and Word files, Markdown
+chunked along its headings, semantic embeddings with no API key, a check
+for "I don't know" answers, and `checkAnswer` inside promptfoo, Evalite,
+vitest-evals and Braintrust. The new file parsers and the embedding model
+are optional peer dependencies, so installs that don't use them are no
+larger. The scoped packages, `@devilsdev/rag-mcp-server` and
+`create-rag-pipeline` are released at 4.1.0 too.
 
 ### Added
 
@@ -72,7 +80,6 @@ page.
   `ChunkingEngine`. Exported from the main entry, `@devilsdev/rag-core`
   and `/edge`. See
   [Chunking Markdown](https://devilsdev.github.io/rag-pipeline-utils/docs/Concepts-Core#chunking-markdown-along-its-headings).
-
 - **PDF and Word files in `@devilsdev/rag-mcp-server`.** The MCP server
   reads `.pdf` and `.docx` files like `rag-pipeline ingest`, with no extra
   install: `unpdf` and `mammoth` are dependencies of the server.

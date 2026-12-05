@@ -98,7 +98,7 @@ With a judge, `grounded`, `groundedness` and `unsupported` combine both checks. 
 
 ### "I don't know": abstentions
 
-> **Coming in 4.1.0.**
+> **New in 4.1.0.**
 
 An answer that says the sources don't hold the answer ("I don't know", "The handbook doesn't say") makes no claim, so it isn't a hallucination. What matters is whether abstaining was right. Every `checkAnswer` result has an `abstention` report, and `checkAbstention()` gives the same report on its own:
 
@@ -424,14 +424,14 @@ A JSON array of cases is enough. The loop above reads `prompt` and `expected`; a
 ]
 ```
 
-| Field           | Required | Meaning                                                                                                                                                                |
-| --------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `prompt`        | Yes      | The question. `question` is accepted too                                                                                                                               |
-| `expected`      | No       | The reference answer, used for context recall, BLEU/ROUGE and semantic similarity. `referenceAnswer` works too                                                         |
-| `sourceIds`     | No       | Ids of the documents that should be retrieved for this question, matching a result's `id` or its `metadata.source`                                                     |
-| `id`            | No       | A stable id for the case; defaults to `case-1`, `case-2` and so on                                                                                                     |
-| `tags`          | No       | Strings for grouping results                                                                                                                                           |
-| `expectAbstain` | No       | `true` when the right answer is "I don't know" because the documents don't hold it; `false` when the answer must not abstain. Scored by `abstention` (coming in 4.1.0) |
+| Field           | Required | Meaning                                                                                                                                                             |
+| --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prompt`        | Yes      | The question. `question` is accepted too                                                                                                                            |
+| `expected`      | No       | The reference answer, used for context recall, BLEU/ROUGE and semantic similarity. `referenceAnswer` works too                                                      |
+| `sourceIds`     | No       | Ids of the documents that should be retrieved for this question, matching a result's `id` or its `metadata.source`                                                  |
+| `id`            | No       | A stable id for the case; defaults to `case-1`, `case-2` and so on                                                                                                  |
+| `tags`          | No       | Strings for grouping results                                                                                                                                        |
+| `expectAbstain` | No       | `true` when the right answer is "I don't know" because the documents don't hold it; `false` when the answer must not abstain. Scored by `abstention` (new in 4.1.0) |
 
 The file can also be an object, `{ "cases": [...] }`, which leaves room for fields of your own such as a version.
 
@@ -547,16 +547,16 @@ console.log(report.cases[0].scores.sourceRecall); // 1
 
 Each case records the scores it has:
 
-| Score              | Meaning                                                                                                                       |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `faithfulness`     | Share of the answer's sentences supported by the retrieved documents                                                          |
-| `relevance`        | How well the answer addresses the question                                                                                    |
-| `contextPrecision` | Share of retrieved documents relevant to the question                                                                         |
-| `contextRecall`    | How much of the `expected` answer the retrieved documents support; needs `expected`                                           |
-| `groundedness`     | The weighted combination of the above                                                                                         |
-| `citationCoverage` | Share of the answer's sentences with a supporting citation                                                                    |
-| `sourceRecall`     | Share of the case's `sourceIds` that were retrieved; needs `sourceIds`                                                        |
-| `abstention`       | Share of cases whose answer abstained, or didn't, as the case's `expectAbstain` says; needs `expectAbstain` (coming in 4.1.0) |
+| Score              | Meaning                                                                                                                    |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `faithfulness`     | Share of the answer's sentences supported by the retrieved documents                                                       |
+| `relevance`        | How well the answer addresses the question                                                                                 |
+| `contextPrecision` | Share of retrieved documents relevant to the question                                                                      |
+| `contextRecall`    | How much of the `expected` answer the retrieved documents support; needs `expected`                                        |
+| `groundedness`     | The weighted combination of the above                                                                                      |
+| `citationCoverage` | Share of the answer's sentences with a supporting citation                                                                 |
+| `sourceRecall`     | Share of the case's `sourceIds` that were retrieved; needs `sourceIds`                                                     |
+| `abstention`       | Share of cases whose answer abstained, or didn't, as the case's `expectAbstain` says; needs `expectAbstain` (new in 4.1.0) |
 
 `abstention` uses the same check as [`checkAbstention`](#i-dont-know-abstentions): a case with `expectAbstain: true` scores 1 when the answer says the documents don't hold the answer, and a case with `expectAbstain: false` scores 1 when it doesn't. Add a few questions your documents can't answer, so a pipeline that starts making things up fails the run, and gate it with `--min abstention=1`. Each such case in the report also records `expectAbstain` and `abstained`.
 
