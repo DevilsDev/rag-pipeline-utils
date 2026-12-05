@@ -14,6 +14,31 @@ page.
 > documents with top-level access restrictions in Qdrant, Pinecone,
 > Weaviate or pgvector: see [3.8.2](#382---2026-11-09).
 
+## [Unreleased]
+
+### Added
+
+- **Markdown chunked along its headings.** `chunkMarkdown()` splits
+  Markdown at its headings and starts each chunk with the headings above
+  it, so a chunk read on its own still says what it is about; each result
+  also lists those headings. Code blocks and tables stay whole when they
+  fit, and a longer table is cut between rows with its header row
+  repeated. The same chunking is the `markdown` strategy of
+  `ChunkingEngine`. Exported from the main entry, `@devilsdev/rag-core`
+  and `/edge`. See
+  [Chunking Markdown](https://devilsdev.github.io/rag-pipeline-utils/docs/Concepts-Core#chunking-markdown-along-its-headings).
+
+### Changed
+
+- `rag-pipeline ingest` (and `MarkdownLoader`) chunk `.md` files along
+  their headings, in chunks of up to 1000 characters, instead of
+  rendering them to plain text and cutting at sentences in chunks of up
+  to 500. Chunks keep their Markdown, so tables and code read as such.
+  Files already in an index keep their old chunks until you ingest them
+  again.
+- `marked` is no longer a dependency of the main package: Markdown is
+  chunked from its source.
+
 ## [4.0.0] - 2026-12-03
 
 A major release that removes what 3.x deprecated and changes nothing

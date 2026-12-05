@@ -35,14 +35,15 @@ describe("ChunkingEngine", () => {
       expect(config.chunkOverlap).toBe(50);
     });
 
-    test("lists all 5 built-in strategies", () => {
+    test("lists all 6 built-in strategies", () => {
       const strategies = engine.listStrategies();
-      expect(strategies).toHaveLength(5);
+      expect(strategies).toHaveLength(6);
       expect(strategies).toContain("sentence");
       expect(strategies).toContain("fixed-size");
       expect(strategies).toContain("recursive");
       expect(strategies).toContain("semantic");
       expect(strategies).toContain("structure-aware");
+      expect(strategies).toContain("markdown");
     });
   });
 

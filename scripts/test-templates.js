@@ -253,7 +253,8 @@ const QUESTION = "How many vacation days do I get?";
 const CHECKS = {
   async next(dir) {
     must("next build", sh(NPX, ["next", "build"], dir, envFor("next")));
-    const port = 3200 + Math.floor(Math.random() * 500);
+    // 3200-3599: Next.js refuses some ports (3659 among them) as reserved.
+    const port = 3200 + Math.floor(Math.random() * 400);
     const server = await serve(
       NPX,
       ["next", "start", "-p", String(port)],

@@ -59,6 +59,43 @@ const result = await pipeline.run({ query: "What does X do?" });
 That's it. No evaluation, no guardrails, no GraphRAG — just retrieval
 and generation. Add layers as needed.
 
+## Chunking Markdown along its headings
+
+> **Coming in 4.1.0.**
+
+`chunkMarkdown()` splits Markdown at its headings, so a chunk never mixes two sections, and starts each chunk with the headings above it. A chunk retrieved on its own still says what it is about: "Tell your manager on the first day" arrives as part of `# Leave policy` / `## Sick leave`. Each result also lists those headings, for citations or filters.
+
+```js
+import { chunkMarkdown } from "@devilsdev/rag-pipeline-utils";
+
+const chunks = chunkMarkdown(
+  [
+    "# Leave policy",
+    "",
+    "## Vacation",
+    "",
+    "| Country | Days |",
+    "| ------- | ---- |",
+    "| Canada  | 20   |",
+    "",
+    "## Sick leave",
+    "",
+    "Tell your manager on the first day.",
+  ].join("\n"),
+  { chunkSize: 1000 },
+);
+
+chunks[1].text; // "# Leave policy\n## Sick leave\n\nTell your manager on the first day."
+chunks[1].headings; // ["Leave policy", "Sick leave"]
+```
+
+- Fenced code blocks and tables stay whole when they fit. A longer table is cut between rows and every piece repeats the header row; a longer code block is cut between lines and every piece keeps its fences. Text is cut at paragraph, line, sentence and word breaks.
+- `chunkSize` (default 1000 characters) includes the headings. When the headings would take more than half of it, only the nearest heading is repeated.
+- A `#` line inside a code block is not a heading, setext headings (underlined with `===` or `---`) are, and YAML front matter is dropped.
+- Options: `includeHeadings: false` keeps the headings out of the text (they stay in `headings`), and `decodeEntities: true` turns `&amp;` and the like into characters outside code.
+- The same chunking is the `markdown` strategy of `ChunkingEngine`, which returns the texts: `new ChunkingEngine({ strategy: "markdown" })`.
+- `rag-pipeline ingest` chunks `.md` and `.markdown` files this way, with chunks of up to 1000 characters.
+
 ## When to extend rag-core
 
 You're operating in **rag-core** territory when you:

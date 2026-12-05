@@ -281,7 +281,6 @@
     "csv-parse": "^7.0.3",
     "fast-glob": "^3.3.3",
     "jsonwebtoken": "9.0.2",
-    "marked": "15.0.12",
     "pino": "^9.6.0"
   },
   "peerDependencies": {
