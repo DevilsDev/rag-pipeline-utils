@@ -66,10 +66,11 @@
         "name": {
           "type": "string",
           "minLength": 1,
-          "description": "Built-in names: loader \"auto\"; embedder \"local\", \"openai\", \"ollama\", \"cohere\"; retriever \"file-store\", \"memory\"; llm \"openai\", \"anthropic\", \"ollama\", \"router\" (cost-aware routing over other llms); reranker \"scoring\". Any other name must be declared under \"plugins\" or registered on pluginRegistry.",
+          "description": "Built-in names: loader \"auto\"; embedder \"local\", \"transformers\", \"openai\", \"ollama\", \"cohere\"; retriever \"file-store\", \"memory\"; llm \"openai\", \"anthropic\", \"ollama\", \"router\" (cost-aware routing over other llms); reranker \"scoring\". Any other name must be declared under \"plugins\" or registered on pluginRegistry.",
           "examples": [
             "auto",
             "local",
+            "transformers",
             "openai",
             "ollama",
             "cohere",

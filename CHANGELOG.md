@@ -38,6 +38,19 @@ page.
   sentences. All four take `sources`, `getSources`, `name`, `judge` and
   `conditionCheck`, and are in `@devilsdev/rag-eval` too. See
   [Eval tools](https://devilsdev.github.io/rag-pipeline-utils/docs/Integrations#eval-tools-promptfoo-evalite-vitest-evals-and-braintrust).
+- **`TransformersEmbedder`: semantic search with no API key.** Sentence
+  embeddings computed on your machine with transformers.js; nothing leaves
+  it once the model is downloaded (the default, `Xenova/all-MiniLM-L6-v2`,
+  is about 23 MB and cached after the first run). Unlike the TF-IDF
+  `LocalEmbedder` it matches meaning, not only shared words, and needs no
+  training on your documents, so it works with any vector store. It has
+  `embed()`, `embedQuery()` and `embedBatch()`, and takes `model`, `dtype`,
+  `queryPrefix` / `documentPrefix` (for e5 and bge models), `cacheDir` and
+  `localFilesOnly`. In `.ragrc.json` and `rag-pipeline init` its name is
+  `transformers`. `@huggingface/transformers` is an optional peer
+  dependency: `npm install @huggingface/transformers`. After changing the
+  model, re-index with `rag-pipeline ingest --rebuild`: the index records
+  the embedder's name, not its model.
 
 ## [4.0.0] - 2026-12-03
 
