@@ -10,6 +10,9 @@ const { AnthropicConnector } = require('../connectors/anthropic-connector');
 const { CohereConnector } = require('../connectors/cohere-connector');
 const { OllamaConnector } = require('../connectors/ollama-connector');
 const { LocalEmbedder } = require('../connectors/local-embedder');
+const {
+  TransformersEmbedder,
+} = require('../connectors/transformers-embedder');
 const { QdrantRetriever } = require('../retrieval/qdrant-retriever');
 const { PineconeRetriever } = require('../retrieval/pinecone-retriever');
 const { PgVectorRetriever } = require('../retrieval/pgvector-retriever');
@@ -22,6 +25,7 @@ module.exports = {
   CohereConnector,
   OllamaConnector,
   LocalEmbedder,
+  TransformersEmbedder,
   QdrantRetriever,
   PineconeRetriever,
   PgVectorRetriever,

@@ -25,6 +25,11 @@ const BUILT_INS = {
       new (require("../connectors/ollama-connector").OllamaConnector)(cfg),
     cohere: (cfg) =>
       new (require("../connectors/cohere-connector").CohereConnector)(cfg),
+    // Sentence embeddings on this machine; needs @huggingface/transformers.
+    transformers: (cfg) =>
+      new (require("../connectors/transformers-embedder").TransformersEmbedder)(
+        cfg,
+      ),
   },
   retriever: {
     "file-store": (cfg, configDir) =>
