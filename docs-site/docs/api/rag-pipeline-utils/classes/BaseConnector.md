@@ -16,6 +16,7 @@ Provides connection lifecycle, health checking, and retry logic.
 
 - [`OllamaConnector`](OllamaConnector.md)
 - [`LocalEmbedder`](LocalEmbedder.md)
+- [`TransformersEmbedder`](TransformersEmbedder.md)
 - [`MemoryRetriever`](MemoryRetriever.md)
 - [`OpenAIConnector`](OpenAIConnector.md)
 - [`AnthropicConnector`](AnthropicConnector.md)

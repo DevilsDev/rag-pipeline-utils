@@ -38,6 +38,7 @@ const { computeGroundedness } = require('../evaluate/groundedness');
 const { PipelineEvaluator } = require('../evaluate/pipeline-evaluator');
 const { evaluateRagDataset } = require('../evaluate/evaluator');
 const { checkAnswer, normalizeSources } = require('../grounding/check-answer');
+const { checkAbstention } = require('../grounding/abstention');
 const {
   fromAnthropicCitations,
   fromOpenAIFileCitations,
@@ -49,6 +50,12 @@ const {
   buildIDFWeights,
 } = require('../citation/source-mapper');
 const { detectHallucinations } = require('../citation/hallucination-detector');
+const {
+  createPromptfooAssertion,
+  createEvaliteScorer,
+  createVitestEvalsJudge,
+  createBraintrustScorer,
+} = require('../adapters/eval-tools');
 
 module.exports = {
   evaluateRagDataset,
@@ -75,6 +82,7 @@ module.exports = {
   computeGroundedness,
   PipelineEvaluator,
   checkAnswer,
+  checkAbstention,
   fromAnthropicCitations,
   fromOpenAIFileCitations,
   verifyCitations,
@@ -83,4 +91,8 @@ module.exports = {
   mapSentenceToSources,
   buildIDFWeights,
   detectHallucinations,
+  createPromptfooAssertion,
+  createEvaliteScorer,
+  createVitestEvalsJudge,
+  createBraintrustScorer,
 };

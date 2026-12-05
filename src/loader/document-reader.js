@@ -6,6 +6,8 @@ const fg = require('fast-glob');
 const { MarkdownLoader } = require('./markdown-loader.js');
 const { HTMLLoader } = require('./html-loader.js');
 const { CSVLoader } = require('./csv-loader.js');
+const { PDFLoader } = require('./pdf-loader.js');
+const { DOCXLoader } = require('./docx-loader.js');
 
 const textLoader = {
   async load(filePath) {
@@ -32,9 +34,18 @@ const LOADERS_BY_EXTENSION = {
   '.htm': new HTMLLoader(),
   '.csv': new CSVLoader(),
   '.txt': textLoader,
+  '.pdf': new PDFLoader(),
+  '.docx': new DOCXLoader(),
 };
 
 const SUPPORTED_EXTENSIONS = Object.keys(LOADERS_BY_EXTENSION);
+
+// File types added in 4.1 whose parser is an optional peer. A folder read
+// before 4.1 skipped these files, so a folder read without the peer skips
+// them again, with one warning per type, instead of failing. A single file
+// of that type still fails with MISSING_DEPENDENCY.
+const SKIPPED_WITHOUT_PEER = new Set(['.pdf', '.docx']);
+const SKIPPED_PEER_WARNING = 'RAG_SKIPPED_MISSING_PEER';
 
 /**
  * Read a file or every supported file under a directory and return its
@@ -44,7 +55,8 @@ const SUPPORTED_EXTENSIONS = Object.keys(LOADERS_BY_EXTENSION);
  * @param {string} inputPath - File or directory
  * @param {object} [options]
  * @param {string} [options.baseDir=process.cwd()] - Sources are reported relative to this
- * @returns {Promise<Array<{source: string, chunks: string[]}>>}
+ * @returns {Promise<Array<{source: string, chunks: string[], pages?: number[]}>>}
+ *   `pages` is set for files with pages (PDF): the page of each chunk, from 1
  */
 async function readDocuments(inputPath, options = {}) {
   const baseDir = path.resolve(options.baseDir || process.cwd());
@@ -54,7 +66,8 @@ async function readDocuments(inputPath, options = {}) {
   }
 
   let files;
-  if (fs.statSync(absolute).isDirectory()) {
+  const isDirectory = fs.statSync(absolute).isDirectory();
+  if (isDirectory) {
     const pattern = `**/*{${SUPPORTED_EXTENSIONS.join(',')}}`;
     files = (
       await fg(pattern, {
@@ -75,15 +88,50 @@ async function readDocuments(inputPath, options = {}) {
   }
 
   const documents = [];
+  const skipped = new Map();
   for (const file of files) {
-    const loader = LOADERS_BY_EXTENSION[path.extname(file).toLowerCase()];
-    const loaded = await loader.load(file);
-    const chunks = loaded
-      .flatMap((doc) => doc.chunk())
-      .map((chunk) => String(chunk).trim())
-      .filter(Boolean);
+    const ext = path.extname(file).toLowerCase();
+    if (skipped.has(ext)) {
+      skipped.get(ext).count += 1;
+      continue;
+    }
+    const loader = LOADERS_BY_EXTENSION[ext];
+    let loaded;
+    try {
+      loaded = await loader.load(file);
+    } catch (error) {
+      if (
+        isDirectory &&
+        error.code === 'MISSING_DEPENDENCY' &&
+        SKIPPED_WITHOUT_PEER.has(ext)
+      ) {
+        skipped.set(ext, { count: 1, message: error.message });
+        continue;
+      }
+      throw error;
+    }
+    const chunks = [];
+    const pages = [];
+    for (const doc of loaded) {
+      for (const chunk of doc.chunk()) {
+        const text = String(chunk).trim();
+        if (!text) continue;
+        chunks.push(text);
+        pages.push(doc.metadata?.page);
+      }
+    }
     const source = path.relative(baseDir, file).split(path.sep).join('/');
-    documents.push({ source, chunks });
+    documents.push(
+      pages.some((page) => page !== undefined)
+        ? { source, chunks, pages }
+        : { source, chunks },
+    );
+  }
+  for (const [ext, { count, message }] of skipped) {
+    process.emitWarning(
+      `Skipped ${count} ${ext} file(s). ${message}`,
+      { code: SKIPPED_PEER_WARNING },
+    );
   }
   return documents;
 }

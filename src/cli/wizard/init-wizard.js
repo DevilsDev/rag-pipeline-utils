@@ -72,6 +72,10 @@ const CUSTOM_CHOICE = {
 const STAGE_CHOICES = {
   embedder: [
     { name: "local (TF-IDF, offline, no API key)", value: "local" },
+    {
+      name: "transformers (semantic, on this machine, no API key; npm install @huggingface/transformers)",
+      value: "transformers",
+    },
     { name: "openai (OPENAI_API_KEY)", value: "openai" },
     { name: "ollama (local Ollama server)", value: "ollama" },
     { name: "cohere (COHERE_API_KEY)", value: "cohere" },
@@ -449,6 +453,16 @@ async function testConnections(config, options) {
         ok: true,
         skipped: true,
         message: "local embedder runs offline; nothing to test",
+      });
+      continue;
+    }
+    if (stage === "embedder" && entry.name === "transformers") {
+      results.push({
+        stage,
+        ok: true,
+        skipped: true,
+        message:
+          "transformers embedder runs on this machine; its model downloads on the first ingest",
       });
       continue;
     }

@@ -96,6 +96,39 @@ The deterministic check stays in charge:
 
 With a judge, `grounded`, `groundedness` and `unsupported` combine both checks. `citations` and the `evaluation` scores (faithfulness and the rest) stay lexical, so a judged answer can be grounded with a faithfulness below 1. The AI SDK middleware takes the same `judge` option ([Integrations](./Integrations#judge-paraphrases)). `PipelineEvaluator`, the CLI, the test matchers and the Mastra scorers make no model calls.
 
+### "I don't know": abstentions
+
+> **Coming in 4.1.0.**
+
+An answer that says the sources don't hold the answer ("I don't know", "The handbook doesn't say") makes no claim, so it isn't a hallucination. What matters is whether abstaining was right. Every `checkAnswer` result has an `abstention` report, and `checkAbstention()` gives the same report on its own:
+
+```js
+import { checkAbstention } from "@devilsdev/rag-pipeline-utils";
+
+const check = checkAbstention({
+  question: "How long is parental leave?",
+  answer: "The handbook doesn't say how long parental leave is.",
+  sources: [
+    "Full-time employees receive twenty days of paid vacation per year.",
+  ],
+});
+
+check.abstained; // true
+check.verdict; // "correct_abstention"
+```
+
+| `verdict`             | Meaning                                                                           |
+| --------------------- | --------------------------------------------------------------------------------- |
+| `answered`            | The answer makes claims and the sources cover the question.                       |
+| `correct_abstention`  | The answer abstains and the sources don't cover the question.                     |
+| `unneeded_abstention` | The answer abstains, but the sources seem to cover the question: a missed answer. |
+| `should_abstain`      | The answer makes claims though the sources don't cover the question.              |
+| `abstained`           | The answer abstains; without a `question` there is no coverage to judge it by.    |
+
+`coverage` is the share of the question's content words found in the sources, and the sources cover the question when it reaches `minCoverage` (default 0.5). It is a word-level signal: a source can use every word of the question and still not answer it. `partial` is true when some sentences abstain and others make claims, and `sentences` lists the abstaining ones.
+
+By default `checkAnswer` still counts an abstaining sentence as unsupported, as before 4.1. Pass `allowAbstention: true` to leave such sentences out: they are not in `unsupported`, `groundedness` counts only the other sentences, and an answer that only abstains is grounded. The claims in a partly abstaining answer are still checked.
+
 ---
 
 ## **PipelineEvaluator**

@@ -123,6 +123,12 @@ async function embedAndStore({
   return vectors;
 }
 
+/** Chunk metadata: its source file, its index, and its page when it has one. */
+function chunkMetadata(source, chunk, pages) {
+  const page = pages?.[chunk];
+  return page === undefined ? { source, chunk } : { source, chunk, page };
+}
+
 /**
  * Load documents from a file or directory, embed their chunks and store them.
  * Re-ingesting a source replaces its previous chunks.
@@ -160,11 +166,11 @@ async function ingest({ config, configDir, inputPath, rebuild = false }) {
   const documents = await readDocuments(inputPath, { baseDir: configDir });
   for (const { source } of documents) await store.removeBySource?.(source);
 
-  let entries = documents.flatMap(({ source, chunks }) =>
+  let entries = documents.flatMap(({ source, chunks, pages }) =>
     chunks.map((content, i) => ({
       id: `${source}#${i}`,
       content,
-      metadata: { source, chunk: i },
+      metadata: chunkMetadata(source, i, pages),
     })),
   );
 
@@ -201,11 +207,11 @@ async function ingestText({ store, configDir, inputPath, rebuild }) {
   if (rebuild) await store.clear?.();
   const documents = await readDocuments(inputPath, { baseDir: configDir });
   for (const { source } of documents) await store.removeBySource?.(source);
-  const entries = documents.flatMap(({ source, chunks }) =>
+  const entries = documents.flatMap(({ source, chunks, pages }) =>
     chunks.map((content, i) => ({
       id: `${source}#${i}`,
       content,
-      metadata: { source, chunk: i },
+      metadata: chunkMetadata(source, i, pages),
     })),
   );
   if (entries.length > 0) await store.store(entries);

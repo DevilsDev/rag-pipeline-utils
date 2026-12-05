@@ -71,6 +71,7 @@ const { chunkMarkdown } = require('./chunking/strategies/markdown');
 // Citation & Grounding
 const { CitationTracker } = require('./citation/citation-tracker');
 const { checkAnswer, normalizeSources } = require('./grounding/check-answer');
+const { checkAbstention } = require('./grounding/abstention');
 const {
   fromAnthropicCitations,
   fromOpenAIFileCitations,
@@ -89,6 +90,12 @@ const {
   groundingMiddleware,
   GroundingBlockedError,
 } = require('./adapters/ai-sdk-middleware');
+const {
+  createPromptfooAssertion,
+  createEvaliteScorer,
+  createVitestEvalsJudge,
+  createBraintrustScorer,
+} = require('./adapters/eval-tools');
 const { MemoryCache } = require('./cache/memory-cache');
 const { RedisCache } = require('./cache/redis-cache');
 const {
@@ -153,6 +160,9 @@ const { StreamRouter } = require('./streaming/stream-router');
 const { BaseConnector } = require('./connectors/base-connector');
 const { OllamaConnector } = require('./connectors/ollama-connector');
 const { LocalEmbedder } = require('./connectors/local-embedder');
+const {
+  TransformersEmbedder,
+} = require('./connectors/transformers-embedder');
 const { MemoryRetriever } = require('./connectors/memory-retriever');
 const { PgVectorRetriever } = require('./retrieval/pgvector-retriever');
 const { QdrantRetriever } = require('./retrieval/qdrant-retriever');
@@ -271,6 +281,7 @@ module.exports = {
   // Citation & Grounding
   CitationTracker,
   checkAnswer,
+  checkAbstention,
   fromAnthropicCitations,
   fromOpenAIFileCitations,
   verifyCitations,
@@ -280,6 +291,10 @@ module.exports = {
   createAiSdkAdapter,
   createMastraScorer,
   createMastraGuardrails,
+  createPromptfooAssertion,
+  createEvaliteScorer,
+  createVitestEvalsJudge,
+  createBraintrustScorer,
   groundingMiddleware,
   GroundingBlockedError,
   MemoryCache,
@@ -342,6 +357,7 @@ module.exports = {
   BaseConnector,
   OllamaConnector,
   LocalEmbedder,
+  TransformersEmbedder,
   MemoryRetriever,
   PgVectorRetriever,
   QdrantRetriever,
