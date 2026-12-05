@@ -14,6 +14,19 @@ page.
 > documents with top-level access restrictions in Qdrant, Pinecone,
 > Weaviate or pgvector: see [3.8.2](#382---2026-11-09).
 
+## [Unreleased]
+
+### Added
+
+- **checkAnswer inside the eval tools you already run.**
+  `createPromptfooAssertion` (a promptfoo JavaScript assertion; sources
+  from `vars.context`), `createEvaliteScorer`, `createVitestEvalsJudge` and
+  `createBraintrustScorer` (the autoevals shape; sources from `context`)
+  score groundedness with no model calls and report the unsupported
+  sentences. All four take `sources`, `getSources`, `name`, `judge` and
+  `conditionCheck`, and are in `@devilsdev/rag-eval` too. See
+  [Eval tools](https://devilsdev.github.io/rag-pipeline-utils/docs/Integrations#eval-tools-promptfoo-evalite-vitest-evals-and-braintrust).
+
 ## [4.0.0] - 2026-12-03
 
 A major release that removes what 3.x deprecated and changes nothing

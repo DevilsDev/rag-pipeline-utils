@@ -11,6 +11,7 @@ You don't have to switch frameworks to use this library. These pieces work with 
 
 - **`groundingMiddleware`** adds retrieval, answer checks and guardrails to any Vercel AI SDK model.
 - **`createMastraScorer`** and **`createMastraGuardrails`** bring the metrics and guardrails to Mastra agents.
+- **`createPromptfooAssertion`**, **`createEvaliteScorer`**, **`createVitestEvalsJudge`** and **`createBraintrustScorer`** score groundedness inside the eval tool you already run (coming in 4.1.0; see [Eval tools](#eval-tools-promptfoo-evalite-vitest-evals-and-braintrust)).
 - **`checkAnswer`** checks an answer from any framework against its sources: per-sentence citations, groundedness, unsupported sentences and evaluation scores.
 - **`verifyCitations`** checks the citations Claude or OpenAI file search returned: whether each cited passage supports its claim (3.5.0; see [Verify the citations a model returns](./Evaluation.md#verify-the-citations-a-model-returns)).
 - **`createAiSdkAdapter`** turns Vercel AI SDK models into an embedder and an LLM for `createRagPipeline()`.
@@ -307,6 +308,84 @@ const agent = new Agent({
 Both checks are pattern-based by default, unlike Mastra's `PromptInjectionDetector` and `PIIDetector`, which call a model: they are free and fast, and catch less. Use whichever fits, or both. From 3.5.0, `injection: { detectors }` and `piiDetectors` add a model or service of your own; with any detector configured, the processor's hooks return promises, which Mastra awaits.
 
 Tested against `@mastra/core` 1.81.
+
+## Eval tools: promptfoo, Evalite, vitest-evals and Braintrust
+
+> **Coming in 4.1.0.** These adapters are on `main` and ship in the next release.
+
+Each adapter runs `checkAnswer` on a test case's answer and its sources and reports groundedness: the share of answer sentences the sources support, with numbers, negation and conditions checked. It makes no model calls unless you pass `judge`, so a run costs nothing and gives the same score every time. The unsupported sentences come back in the result, so a failing case says which sentence is wrong.
+
+All four take the same options: `sources` (fixed sources for every case), `getSources(args)` (sources from the arguments the tool passes), `name`, `judge` and `conditionCheck`, as in `checkAnswer`. Sources can be strings, `{ id, content }`, LangChain Documents or LlamaIndex nodes. The adapters are also in `@devilsdev/rag-eval`.
+
+### promptfoo
+
+The assertion reads the sources from the test's `vars.context` (or `vars.sources`): an array, a JSON array or one passage. It passes when every sentence is supported; set `minGroundedness` to accept a share.
+
+```js no-run
+// groundedness.cjs
+const { createPromptfooAssertion } = require("@devilsdev/rag-pipeline-utils");
+module.exports = createPromptfooAssertion();
+```
+
+```yaml
+# promptfooconfig.yaml
+tests:
+  - vars:
+      query: How many vacation days do full-time employees get?
+      context:
+        - Full-time employees receive twenty days of paid vacation per year.
+    assert:
+      - type: javascript
+        value: file://groundedness.cjs
+        config:
+          minGroundedness: 0.8 # optional; default 1
+```
+
+### Evalite
+
+Put the sources in each data item's `input` (or `expected`) as `sources`, or pass `getSources`.
+
+```ts
+import { evalite } from "evalite";
+import { createEvaliteScorer } from "@devilsdev/rag-pipeline-utils";
+
+evalite("Support bot", {
+  data: [{ input: { question: "How many vacation days?", sources: handbook } }],
+  task: (input) => answer(input.question),
+  scorers: [createEvaliteScorer()],
+});
+```
+
+### vitest-evals
+
+The judge reads `sources` passed to it, then the input's `sources`, then the results of the run's tool calls.
+
+```ts
+import { createVitestEvalsJudge } from "@devilsdev/rag-pipeline-utils";
+
+const groundedness = createVitestEvalsJudge();
+
+await expect(answer).toSatisfyJudge(groundedness, {
+  input: "How many vacation days?",
+  sources: handbook,
+  threshold: 1,
+});
+```
+
+### Braintrust
+
+The scorer has the shape of the autoevals scorers and reads the sources from `context`, like autoevals' `Faithfulness`, then `metadata.sources`.
+
+```ts
+import { Eval } from "braintrust";
+import { createBraintrustScorer } from "@devilsdev/rag-pipeline-utils";
+
+Eval("Support bot", {
+  data: () => cases, // [{ input, metadata: { sources } }]
+  task: (input) => answer(input),
+  scores: [createBraintrustScorer()],
+});
+```
 
 ## MCP server for Claude and other MCP clients
 
