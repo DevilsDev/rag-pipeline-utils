@@ -276,3 +276,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* New in 4.0 */
+
+.release {
+  padding: 3.5rem 0;
+}
+
+.release ul {
+  margin: 0.75rem 0 0;
+  color: var(--ifm-color-content-secondary);
+}
