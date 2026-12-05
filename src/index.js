@@ -88,6 +88,12 @@ const {
   groundingMiddleware,
   GroundingBlockedError,
 } = require('./adapters/ai-sdk-middleware');
+const {
+  createPromptfooAssertion,
+  createEvaliteScorer,
+  createVitestEvalsJudge,
+  createBraintrustScorer,
+} = require('./adapters/eval-tools');
 const { MemoryCache } = require('./cache/memory-cache');
 const { RedisCache } = require('./cache/redis-cache');
 const {
@@ -278,6 +284,10 @@ module.exports = {
   createAiSdkAdapter,
   createMastraScorer,
   createMastraGuardrails,
+  createPromptfooAssertion,
+  createEvaliteScorer,
+  createVitestEvalsJudge,
+  createBraintrustScorer,
   groundingMiddleware,
   GroundingBlockedError,
   MemoryCache,
