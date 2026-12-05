@@ -1,97 +1,146 @@
 ---
 sidebar_position: 1
+description: RAG for Node.js that tells you when your LLM is making things up. Check any answer against its sources with checkAnswer, or build the whole pipeline with createRagPipeline.
 ---
 
 # Introduction
 
-Welcome to **@devilsdev/rag-pipeline-utils**, a modular Node.js toolkit for building Retrieval-Augmented Generation (RAG) systems. It provides composable pipelines with pluggable components, streaming, cancellation, citations, guardrails and built-in evaluation.
+**@devilsdev/rag-pipeline-utils is RAG for Node.js that tells you when your LLM is making things up.**
 
----
+It checks every sentence of an answer against the sources it was given, numbers, "not"s and conditions included, with no extra model calls. The answer can come from this library or from LangChain, Mastra, the AI SDK or LlamaIndex. If you want one, it also builds the pipeline: loaders, embedders, vector stores, rerankers, LLM connectors, citations, evaluation and guardrails.
 
-## What is RAG?
-
-Retrieval-Augmented Generation (RAG) is a powerful AI architecture that combines information retrieval with large language models to enhance text generation with factual, contextual grounding. Unlike traditional LLMs that rely solely on training data, RAG systems dynamically retrieve relevant information to inform responses.
-
-### The RAG Process
-
-1. **Document Ingestion**: Load and chunk documents into manageable pieces
-2. **Embedding Generation**: Convert text chunks into vector representations
-3. **Vector Storage**: Store embeddings in a searchable vector database
-4. **Query Processing**: Convert user queries into vector representations
-5. **Retrieval**: Find the most relevant document chunks using similarity search
-6. **Context Augmentation**: Combine retrieved context with the original query
-7. **Generation**: Use an LLM to generate responses informed by the retrieved context
-
-### Real-World Applications
-
-- **Knowledge Base Q&A**: Answer questions from internal documentation
-- **Customer Support**: Provide accurate responses from support articles
-- **Research Assistance**: Synthesize information from academic papers
-- **Code Documentation**: Generate explanations from codebases
-- **Legal Document Analysis**: Extract insights from legal texts
-
----
-
-## Why Choose @devilsdev/rag-pipeline-utils?
-
-### **Composable Pipeline**
-
-- **`createRagPipeline`**: embed, retrieve, filter, rerank and generate with any components that implement the stage contracts
-- **Cancellation**: `options.signal` (an `AbortSignal`) and `options.timeout` cancel work in every built-in connector and reranker
-- **Streaming**: token streams, with citations and evaluation delivered in the final chunk
-- **Provider connectors**: OpenAI, Anthropic, Cohere and Ollama, plus an offline TF-IDF `LocalEmbedder`, `MemoryRetriever` and the persistent `FileVectorStore`
-
-### **Quality and Safety**
-
-- **Evaluation**: faithfulness, answer relevance, context precision, context recall (with a reference answer) and groundedness via `PipelineEvaluator`
-- **Citations**: per-sentence source attribution and hallucination detection, including a numeric-consistency check
-- **Guardrails**: pre-retrieval injection detection, retrieval filtering (ACL, relevance, freshness, optional injection scan) and post-generation checks
-- **Reranking**: scoring, embedding and cascade rerankers, plus Cohere's rerank API via `CohereConnector`
-
-### **Developer Experience**
-
-- **CLI**: `init`, `ingest`, `query`, `run`, `eval`, `generate-dataset`, `serve`, `validate`, `doctor`, `info`, `config`, `hub` and `ai`
-- **Configuration Schema**: validated `.ragrc.json`
-- **Hot Reload**: `HotReloadManager` and `DevServer` for local development
-- **TypeScript**: declarations for every runtime export
-
-### **Observability**
-
-- **Structured logging** (pino), in-process metrics and `ExecutionTracer` run traces
-- **Cost tracking**: `CostCalculator`, `CostTracker`, `TokenBudget` with pricing provenance (`PRICING_METADATA`)
-- **Audit logging**: `AuditLogger` with optional field encryption and HMAC integrity checks
-- **Dashboards**: self-contained HTML reports from `MetricsAggregator` and `DashboardGenerator`
-
-### **Experimental Modules**
-
-Multi-modal processing, federated learning, adaptive retrieval, model training, SSO, multi-tenancy, data governance, plugin sandboxing and plugin certification classes are simulated or incomplete. They are exported from `@devilsdev/rag-pipeline-utils/experimental`. See [Experimental modules](./Experimental.md).
-
----
-
-## Core Architecture
-
-The toolkit follows a modular, plugin-based architecture where each component has a specific responsibility:
-
-```mermaid
-graph TD
-    A[Document Input] --> B[Loader Plugin]
-    B --> C[Text Chunks]
-    C --> D[Embedder Plugin]
-    D --> E[Vector Embeddings]
-    E --> F[Retriever Plugin]
-    F --> G[Vector Store]
-
-    H[User Query] --> I[Query Embedder]
-    I --> J[Query Vector]
-    J --> F
-    F --> K[Retrieved Context]
-    K --> L[Reranker Plugin]
-    L --> M[Ranked Context]
-    M --> N[LLM Plugin]
-    N --> O[Generated Response]
+```bash
+npm install @devilsdev/rag-pipeline-utils
 ```
 
-### Core Components
+Node.js 22 or later. CommonJS, ESM and TypeScript types out of the box. If you only need the answer checks, `npm install @devilsdev/rag-eval` installs them alone (about 6 MB; see [Packages](./Packages.md)).
+
+---
+
+## Check an answer
+
+Pass an answer and the sources it was given:
+
+```javascript
+const { checkAnswer } = require("@devilsdev/rag-pipeline-utils");
+
+const check = await checkAnswer({
+  answer:
+    "Full-time employees receive thirty days of paid vacation per year. " +
+    "Remote work is allowed two days per week.",
+  sources: [
+    {
+      pageContent:
+        "Full-time employees receive twenty days of paid vacation per year.",
+    },
+    {
+      pageContent:
+        "Remote work is allowed two days per week with manager approval.",
+    },
+  ],
+});
+
+console.log(check.grounded); // false
+console.log(check.unsupported.length); // 2
+```
+
+Both sentences are caught. The first states the wrong number. The second drops the "with manager approval" its source requires, so it claims more than the source says. This runs locally, with no API key and nothing sent anywhere. Sources can be LangChain or LlamaIndex documents, plain strings or `{ id, content }` objects. To catch paraphrases, pass a `judge` and your LLM is asked about the sentences that failed on wording alone (see [Evaluation](./Evaluation.md#paraphrases-the-optional-llm-judge)).
+
+Next steps:
+
+- **Already using a framework?** [Integrations](./Integrations.md) covers the AI SDK middleware, Mastra scorers and guardrails, LangChain and the MCP server.
+- **Want this in CI?** [Testing RAG in TypeScript](./Testing-RAG-TypeScript.md) adds typed matchers such as `toBeGroundedIn`, and a test set that fails the build when scores drop.
+
+---
+
+## Build a pipeline
+
+No API key is needed for this one either. It uses the built-in TF-IDF `LocalEmbedder` and an in-memory store. Swap in `OpenAIConnector`, `AnthropicConnector`, `OllamaConnector` or any AI SDK model when you're ready.
+
+```javascript
+const {
+  createRagPipeline,
+  LocalEmbedder,
+  MemoryRetriever,
+} = require("@devilsdev/rag-pipeline-utils");
+
+const docs = [
+  {
+    id: "vacation",
+    content:
+      "Full-time employees receive twenty days of paid vacation per year.",
+  },
+  {
+    id: "remote",
+    content: "Remote work is allowed two days per week with manager approval.",
+  },
+];
+
+// Fit the offline embedder to your corpus and index the documents.
+const embedder = new LocalEmbedder();
+embedder.train(docs.map((doc) => doc.content));
+
+const retriever = new MemoryRetriever();
+await retriever.store(
+  docs.map((doc) => ({ ...doc, vector: embedder.embed(doc.content) })),
+);
+
+const pipeline = createRagPipeline({ embedder, retriever /*, llm */ });
+const result = await pipeline.run({
+  query: "How many vacation days do I get?",
+});
+
+console.log(result.results[0].id); // "vacation"
+console.log(result.answer); // null
+```
+
+Without an `llm` the pipeline is retrieval-only and `answer` is `null`. With one, `run({ query, options: { citations: true, evaluate: true } })` also returns per-sentence citations and groundedness, faithfulness and relevance scores. See [Usage](./Usage.md) for the full walkthrough.
+
+## Start from a template
+
+`npm create rag-pipeline` scaffolds a working app that answers from a folder of documents and checks every answer: Next.js with the AI SDK, a Mastra agent, or a Cloudflare Worker.
+
+```bash
+npm create rag-pipeline@latest my-app -- --template next
+```
+
+See [Starter templates](./Starter-Templates.md).
+
+---
+
+## What's in the box
+
+### Answers you can check
+
+- **`checkAnswer`**: sentence-level grounding for answers from any framework, with numeric, unit, negation and dropped-condition checks and an optional LLM judge
+- **Citations**: per-sentence source attribution and hallucination reports (`CitationTracker`, `options.citations`)
+- **Evaluation**: faithfulness, answer relevance, context precision, context recall and groundedness via `PipelineEvaluator`, the `compute*` functions and `rag-pipeline eval` in CI
+- **Guardrails**: prompt-injection detection before retrieval, ACL, relevance and freshness filtering before generation, and PII and groundedness checks after (`GuardrailsPipeline`)
+
+### The pipeline
+
+- **`createRagPipeline`**: embed, retrieve, filter, rerank and generate with any components that implement the stage contracts
+- **Connectors**: OpenAI, Anthropic, Cohere and Ollama, any AI SDK model (`createAiSdkAdapter`), and an offline TF-IDF `LocalEmbedder`
+- **Retrieval**: hybrid BM25 and vector search with reciprocal rank fusion, scoring, embedding and cascade rerankers, GraphRAG, and agentic RAG (query planning, iterative retrieval, self-critique)
+- **Chunking**: sentence, fixed-size, recursive, semantic and structure-aware
+
+### Production behaviour
+
+- **Cancellation**: `options.signal` (an `AbortSignal`) and `options.timeout` reach every built-in connector and reranker
+- **Streaming**: token streams, with citations and evaluation delivered in the final chunk
+- **Caching, cost and tracing**: pipeline cache, `CostTracker` and `TokenBudget` with pricing provenance, `ExecutionTracer`, metrics and OpenTelemetry spans
+- **Audit logging**: `AuditLogger` with optional field encryption and HMAC integrity checks
+- **Runtimes**: Node.js, Cloudflare Workers, and Vercel Edge, Deno and Netlify through the `/edge` entry
+
+### Tools
+
+- **CLI**: build a local index from Markdown, HTML, CSV and text files, query it, serve it, evaluate test sets and diagnose configuration (`doctor`)
+- **MCP**: `MCPServer` and [`@devilsdev/rag-mcp-server`](./Integrations.md#mcp-server-for-claude-and-other-mcp-clients) serve a search tool to Claude and other MCP clients
+- **Plugins**: write your own component as a plain object with its stage's method, or install one with `rag-pipeline hub`
+
+---
+
+## Core components
 
 Each stage is a plugin that implements one contract method: loader `load()`, embedder `embed()` (optionally `embedQuery()`), retriever `store()` and `retrieve()`, llm `generate()` (optionally `generateStream()`), reranker `rerank()`. Built-in implementations:
 
@@ -105,48 +154,11 @@ Each stage is a plugin that implements one contract method: loader `load()`, emb
 
 Qdrant (`QdrantRetriever`), Pinecone (`PineconeRetriever`), Weaviate (`WeaviateRetriever`, 3.7.0) and PostgreSQL with pgvector (`PgVectorRetriever`, needs `npm install pg`) are built in. Connect other vector databases (Chroma and others) with a custom retriever plugin (see [Plugins](./Plugins.md)).
 
+PostgreSQL with pgvector needs `npm install pg`, and `OpenAIConnector` needs `npm install openai`. Connect other vector databases (Chroma and others) with a custom retriever plugin (see [Plugins](./Plugins.md)). The [Architecture](./Architecture.md) page shows how the pieces fit together.
+
 ---
 
-## Quick Start Example
-
-This example runs fully offline with the TF-IDF `LocalEmbedder`. Swap in `OpenAIConnector`, `AnthropicConnector` or `OllamaConnector` for real embeddings and generation.
-
-```javascript
-const {
-  createRagPipeline,
-  LocalEmbedder,
-  MemoryRetriever,
-} = require("@devilsdev/rag-pipeline-utils");
-
-const docs = [
-  {
-    id: "1",
-    content: "Plugins implement one stage method, such as generate().",
-  },
-  { id: "2", content: "Register plugins on pluginRegistry with metadata." },
-];
-
-// Index the documents
-const embedder = new LocalEmbedder();
-embedder.train(docs);
-const retriever = new MemoryRetriever();
-await retriever.store(
-  docs.map((d) => ({ ...d, vector: embedder.embed(d.content) })),
-);
-
-// Pass the embedder so each query is embedded before retrieval
-const pipeline = createRagPipeline({ embedder, retriever /*, llm */ });
-
-const response = await pipeline.run({
-  query: "How do I implement custom plugins?",
-});
-
-console.log("Success:", response.success);
-console.log("Results:", response.results.length);
-console.log("Answer:", response.answer); // null without an llm
-```
-
-### CLI Usage
+## Command line
 
 ```bash
 # Install globally, with the OpenAI SDK the openai template uses
@@ -173,58 +185,25 @@ Evaluate a test set from the command line with `rag-pipeline eval <dataset>`
 
 ---
 
-## Project Status & Roadmap
+## New in 4.0
 
-### **Supported Features**
+4.0 removes what 3.x deprecated and changes nothing else. If 3.x printed no `RAG_DEP_*` warnings, upgrade as is.
 
-- **Core pipeline**: `createRagPipeline` with cancellation, timeouts and streaming
-- **Provider connectors**: OpenAI, Anthropic, Cohere and Ollama, plus `LocalEmbedder`
-- **Storage**: `MemoryRetriever` and the JSON-file `FileVectorStore`
-- **Citation & Grounding**: source attribution, hallucination detection, numeric consistency
-- **Evaluation**: `PipelineEvaluator` and the `compute*` metric functions
-- **3-Layer Guardrails**: pre-retrieval, retrieval and post-generation guards via `GuardrailsPipeline`
-- **Hybrid Retrieval (BM25 + RRF)**: combined sparse and dense retrieval with reciprocal rank fusion
-- **Agentic RAG**: `QueryPlanner`, `IterativeRetriever`, `SelfCritiqueChecker`, `AgenticPipeline`
-- **GraphRAG**: knowledge graph construction and graph-based retrieval
-- **Streaming Embeddings**: `StreamingEmbedder` and `createEmbeddingStream` for large corpora
-- **Cost Management**: token and cost tracking with documented pricing provenance
-- **Dashboards**: HTML and text reports from collected metrics
-- **MCP Integration**: `MCPServer` and `MCPToolBuilder` build tool definitions and handle tool calls; the [MCP server example](https://github.com/DevilsDev/rag-pipeline-utils/tree/main/examples/mcp-server) serves a search tool to Claude and other MCP clients, and [`@devilsdev/rag-mcp-server`](./Integrations.md#mcp-server-for-claude-and-other-mcp-clients) (3.4.0) is the installable version
-- **Developer Tools**: CLI with a local index, `doctor` diagnostics, plugin install and certification checks, and a local HTTP dev server
+- **Smaller install**: jsdom is an optional peer dependency. Run `npm install jsdom` only if you load `.html` files.
+- **`AuditLogger` needs a `logDir`**: the default folder in the working directory is gone.
+- **Compliance reports name their scope**: pass `tenantId`, or `allTenants: true` for every tenant.
 
-### **Experimental**
+See [Upgrading to v4.0.0](./Migration.md#upgrading-to-v400).
 
-SSO, multi-tenancy, data governance, model training, federated learning, multi-modal processing, adaptive retrieval, plugin sandboxing and `PluginCertification` are simulated or incomplete and live in the `/experimental` entry. Do not rely on them for authentication, tenant isolation, compliance or plugin isolation. See [Experimental modules](./Experimental.md).
+## Experimental modules
+
+SSO, multi-tenancy, data governance, plugin sandboxing and plugin certification classes are simulated or incomplete. They are exported from `@devilsdev/rag-pipeline-utils/experimental`. See [Experimental modules](./Experimental.md).
 
 ---
 
-## Community & Support
+## Community and support
 
-- **GitHub Repository**: [DevilsDev/rag-pipeline-utils](https://github.com/DevilsDev/rag-pipeline-utils)
-- **Documentation**: [https://devilsdev.github.io/rag-pipeline-utils](https://devilsdev.github.io/rag-pipeline-utils)
-- **NPM Package**: [@devilsdev/rag-pipeline-utils](https://www.npmjs.com/package/@devilsdev/rag-pipeline-utils)
-- **Issues & Bug Reports**: [GitHub Issues](https://github.com/DevilsDev/rag-pipeline-utils/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/DevilsDev/rag-pipeline-utils/discussions)
-
-### Contributing
-
-We welcome contributions! See our [Contributing Guide](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/docs/CONTRIBUTING.md) for details on:
-
-- Setting up the development environment
-- Running tests and linting
-- Submitting pull requests
-- Creating new plugins
-- Writing documentation
-
----
-
-_Ready to build powerful RAG applications? Continue to the [Architecture](./Architecture.md) guide to understand the system design, or jump to [Usage](./Usage.md) for hands-on examples._
-
-- Compatible with Node.js `>=22` (2.x runs on Node.js 18 and later)
-- Published to npm as `@devilsdev/rag-pipeline-utils`
-
----
-
-Let’s get started!
-
-Next → [Usage](./Usage.md)
+- **Source and issues**: [GitHub](https://github.com/DevilsDev/rag-pipeline-utils) and [GitHub Issues](https://github.com/DevilsDev/rag-pipeline-utils/issues)
+- **Questions**: [GitHub Discussions](https://github.com/DevilsDev/rag-pipeline-utils/discussions)
+- **Package**: [@devilsdev/rag-pipeline-utils on npm](https://www.npmjs.com/package/@devilsdev/rag-pipeline-utils)
+- **Contributing**: see the [Contributing Guide](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/docs/CONTRIBUTING.md) for the development setup, tests, plugins and pull requests

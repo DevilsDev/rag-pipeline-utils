@@ -43,7 +43,7 @@ a.chip:hover {
 
 .title {
   margin: 0 0 1.1rem;
-  font-size: clamp(2.25rem, 4.5vw, 3.5rem);
+  font-size: clamp(2rem, 4vw, 3.1rem);
   line-height: 1.08;
   letter-spacing: -0.035em;
   color: var(--rag-inverse-strong);
