@@ -4,49 +4,6 @@ This guide outlines the internal architecture of @devilsdev/rag-pipeline-utils: 
 
 ---
 
-## Core Design Philosophy
-
-### **SOLID Principles Implementation**
-
-- **Single Responsibility Principle (SRP)**: Each component handles one specific domain concern
-
-  - Loaders only handle document ingestion
-  - Embedders only convert text to vectors
-  - Retrievers only manage vector storage and search
-  - LLMs only generate responses
-
-- **Open/Closed Principle (OCP)**: System is open for extension but closed for modification
-
-  - New plugins can be added without changing core code
-  - Plugin contracts (`contracts/*.json`) define the required methods per stage
-  - Cross-cutting behaviour wraps the pipeline (for example `GuardrailsPipeline`, `CostTracker.wrap()`, `ExecutionTracer.trace()`) instead of changing it
-
-- **Liskov Substitution Principle (LSP)**: Any plugin can be replaced with another of the same type
-
-  - An OpenAI embedder can be swapped for the Cohere or local TF-IDF embedder
-  - Retrievers (`MemoryRetriever`, `FileVectorStore`, `HybridRetriever`, `GraphRetriever`, `PgVectorRetriever`, `QdrantRetriever`, custom stores) are interchangeable as long as they implement `retrieve()`
-
-- **Interface Segregation Principle (ISP)**: Plugins only implement the methods of their stage
-
-  - Loaders don't depend on LLM interfaces
-  - Embedders don't need retriever methods
-
-- **Dependency Inversion Principle (DIP)**: The pipeline depends on stage contracts, not implementations
-  - Components are passed in as instances or resolved by name from a registry
-  - Configuration (`.ragrc.json`) drives which components the CLI builds
-  - Easy testing with mock implementations
-
-### **Additional Architectural Principles**
-
-- **Plugin-Based Architecture**: Every stage is a replaceable component
-- **Cancellable by design**: Every run has an `AbortSignal` that reaches every component call
-- **Streaming support**: `run({ options: { stream: true } })` returns an async iterable of tokens
-- **Configuration-Driven CLI**: `.ragrc.json` pipeline entries resolve to built-in components or custom plugin modules
-- **Fail-Fast Validation**: Plugin contracts and configuration are validated early with detailed error messages
-- **Results, not exceptions**: `run()` resolves `{ success: false, error }` on failure, timeout or abort
-
----
-
 ## System Architecture Overview
 
 ### **High-Level Component Diagram**
@@ -74,10 +31,13 @@ graph TB
     end
 
     subgraph "Quality and Observability"
+        Check[checkAnswer]
         Citations[CitationTracker]
         Evaluator[PipelineEvaluator]
         Tracing[ExecutionTracer / metrics]
     end
+
+    Other["Answers from LangChain, Mastra, AI SDK, LlamaIndex"]
 
     CLI --> Factory
     API --> Factory
@@ -95,7 +55,25 @@ graph TB
     Factory --> Citations
     Factory --> Evaluator
     Tracing --> Factory
+    Other --> Check
+    API --> Check
+    Check --> Citations
+    Check --> Evaluator
 ```
+
+`checkAnswer` sits outside the pipeline on purpose: it takes an answer and the sources it was given, from this library or any other, and runs the same `CitationTracker` and `PipelineEvaluator` checks the pipeline uses.
+
+### **Entry points and packages**
+
+| Import                                       | What it is for                                                                                                                      |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `@devilsdev/rag-pipeline-utils`              | Everything supported: the pipeline, connectors, checks, guardrails, loaders, configuration and observability                        |
+| `@devilsdev/rag-pipeline-utils/testing`      | Test helpers: `createTestPipeline`, `HashEmbedder`, `EchoLLM`, fixtures, contract tests and the `toBeGroundedIn` family of matchers |
+| `@devilsdev/rag-pipeline-utils/edge`         | The library without Node.js modules, for Vercel Edge, Cloudflare Workers without `nodejs_compat`, Deno and Netlify Edge             |
+| `@devilsdev/rag-pipeline-utils/experimental` | Simulated or incomplete modules, not covered by SemVer (see [Experimental modules](#experimental-modules))                          |
+| `rag-pipeline` (bin)                         | The CLI                                                                                                                             |
+
+The same code is also published as four smaller packages that share the same objects: `@devilsdev/rag-core` (the pipeline and contracts), `rag-connectors`, `rag-eval` (`checkAnswer`, citations, metrics) and `rag-guardrails`. See [Packages](./Packages.md). `@devilsdev/rag-mcp-server` serves a pipeline to MCP clients, and `create-rag-pipeline` scaffolds the starter templates.
 
 ### **Data Flow Architecture**
 
@@ -205,6 +183,31 @@ Run options also include `timeout` (ms, resolves `{ success: false, error: 'Exec
 
 ---
 
+## Design principles
+
+The library follows the SOLID principles. Each one shows up as something you can do with it:
+
+- **Single responsibility: each stage has one contract method.** A loader loads, an embedder embeds, a retriever stores and retrieves, an LLM generates. The [contract table](#plugin-contract-system) is the whole interface.
+- **Open for extension, closed for modification: add behaviour by wrapping.** There is no middleware stack to edit. `GuardrailsPipeline`, `CostTracker.wrap()` and `ExecutionTracer.trace()` each wrap a pipeline and return something with the same `run()`.
+- **Substitution: swap a component without touching the rest.** Moving from the in-memory store to Qdrant changes one line:
+
+  ```diff
+  - const retriever = new MemoryRetriever();
+  + const retriever = new QdrantRetriever({ url: process.env.QDRANT_URL });
+    const pipeline = createRagPipeline({ embedder, retriever, llm });
+  ```
+
+- **Interface segregation: a component implements only its stage.** A custom embedder is an object with `metadata` and `embed()`. It never sees retriever or LLM methods.
+- **Dependency inversion: everything depends on the contracts, not on each other.** The pipeline takes instances or names resolved from `pluginRegistry`, and `.ragrc.json` chooses them for the CLI. `checkAnswer` doesn't depend on the pipeline at all, which is why it works on answers from any framework. In tests, `@devilsdev/rag-pipeline-utils/testing` swaps in `HashEmbedder` and `EchoLLM` the same way.
+
+A few more rules hold everywhere:
+
+- **Cancellable by design**: every run has an `AbortSignal` that reaches every component call.
+- **Results, not exceptions**: `run()` resolves `{ success: false, error }` on failure, timeout or abort.
+- **Fail fast**: plugin contracts and configuration are validated when they're registered or loaded, with error messages that name what's missing.
+
+---
+
 ## Cross-cutting Concerns
 
 There is no middleware stack. Cross-cutting behaviour is added by wrapping the pipeline or the components:
@@ -247,7 +250,7 @@ Built-in LLM connectors put retrieved context in the user message as delimited, 
 
 ## Experimental Modules
 
-Some classes are simulations or incomplete: `ModelTrainingOrchestrator`, `FederatedLearningCoordinator`, `MultiModalProcessor`, `AdaptiveRetrievalEngine`, the SSO providers (`SSOManager`, `SAMLProvider`, `OAuth2Provider`, `OIDCProvider`, `ActiveDirectoryProvider`), `TenantManager`, `ResourceMonitor`, `DataGovernanceManager` / `DataGovernance`, `PluginSandbox` and `PluginCertification`. Since 2.5.0 they are exported from `@devilsdev/rag-pipeline-utils/experimental`. Since 3.0.0 the main entry no longer exports them. They are not part of the architecture described on this page; see [Experimental](./Experimental.md) for what each one really does.
+Some classes are simulations or incomplete: `ModelTrainingOrchestrator`, `FederatedLearningCoordinator`, `MultiModalProcessor`, `AdaptiveRetrievalEngine`, the SSO providers (`SSOManager`, `SAMLProvider`, `OAuth2Provider`, `OIDCProvider`, `ActiveDirectoryProvider`), `TenantManager`, `ResourceMonitor`, `DataGovernanceManager` / `DataGovernance`, `PluginSandbox` and `PluginCertification`. They are exported only from `@devilsdev/rag-pipeline-utils/experimental`, not from the main entry. They are not part of the architecture described on this page; see [Experimental](./Experimental.md) for what each one really does.
 
 ---
 
@@ -265,7 +268,7 @@ Some classes are simulations or incomplete: `ModelTrainingOrchestrator`, `Federa
 
 ## Pipeline Flow
 
-The flow below describes 3.0.0. Hybrid retrieval, reranking, citations, evaluation, guardrails and agentic RAG were added in 2.4.0; cancellation, the pre-generation retrieval guard and retrieval-only runs in 2.5.0; the pipeline cache in 2.6.0.
+The ingestion and query paths end to end, with the guardrails in place:
 
 ```
 Ingestion:  Documents → Loader (chunks) → Embedder → Retriever.store() (e.g. FileVectorStore)

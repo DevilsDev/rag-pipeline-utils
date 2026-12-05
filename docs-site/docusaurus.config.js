@@ -106,9 +106,9 @@ const config = {
         ],
         includeUnmatchedLast: true,
         rootContent:
-          "Composable RAG for Node.js 22 and later. Install with `npm install @devilsdev/rag-pipeline-utils`; add `openai` to use `OpenAIConnector` and `pg` for `PgVectorRetriever` (optional peer dependencies). The package is CommonJS and ESM with TypeScript types; classes under `@devilsdev/rag-pipeline-utils/experimental` are simulated or incomplete and not for production.",
+          "RAG for Node.js 22 and later that tells you when your LLM is making things up: `checkAnswer({ answer, sources })` checks every sentence of an answer from any framework (LangChain, Mastra, the AI SDK, LlamaIndex) against its sources, numbers, negation and conditions included, with no model calls by default, and `createRagPipeline` builds the pipeline if you want one. Install with `npm install @devilsdev/rag-pipeline-utils`, or `@devilsdev/rag-eval` for the checks alone; add `openai` to use `OpenAIConnector`, `pg` for `PgVectorRetriever` and `jsdom` to load HTML (optional peer dependencies). The package is CommonJS and ESM with TypeScript types; classes under `@devilsdev/rag-pipeline-utils/experimental` are simulated or incomplete and not for production.",
         fullRootContent:
-          "Composable RAG for Node.js 22 and later. Install with `npm install @devilsdev/rag-pipeline-utils`; add `openai` to use `OpenAIConnector` and `pg` for `PgVectorRetriever` (optional peer dependencies). The package is CommonJS and ESM with TypeScript types; classes under `@devilsdev/rag-pipeline-utils/experimental` are simulated or incomplete and not for production.",
+          "RAG for Node.js 22 and later that tells you when your LLM is making things up: `checkAnswer({ answer, sources })` checks every sentence of an answer from any framework (LangChain, Mastra, the AI SDK, LlamaIndex) against its sources, numbers, negation and conditions included, with no model calls by default, and `createRagPipeline` builds the pipeline if you want one. Install with `npm install @devilsdev/rag-pipeline-utils`, or `@devilsdev/rag-eval` for the checks alone; add `openai` to use `OpenAIConnector`, `pg` for `PgVectorRetriever` and `jsdom` to load HTML (optional peer dependencies). The package is CommonJS and ESM with TypeScript types; classes under `@devilsdev/rag-pipeline-utils/experimental` are simulated or incomplete and not for production.",
       },
     ],
   ],
@@ -221,8 +221,9 @@ const config = {
           title: "Learn",
           items: [
             { label: "Introduction", to: "/docs/Introduction" },
-            { label: "Tutorials", to: "/docs/Tutorials" },
-            { label: "Use cases", to: "/docs/Use-Cases" },
+            { label: "Starter templates", to: "/docs/Starter-Templates" },
+            { label: "Integrations", to: "/docs/Integrations" },
+            { label: "Testing RAG", to: "/docs/Testing-RAG-TypeScript" },
             { label: "Comparison", to: "/docs/Comparison" },
           ],
         },
@@ -234,6 +235,7 @@ const config = {
             { label: "Plugins", to: "/docs/Plugins" },
             { label: "Migration", to: "/docs/Migration" },
             { label: "Config builder", to: "/docs/Config-Builder" },
+            { label: "Experimental modules", to: "/docs/Experimental" },
             {
               // Plain-text docs for AI coding assistants (llmstxt.org).
               label: "llms.txt",
@@ -247,7 +249,7 @@ const config = {
             { label: "Guardrails", to: "/docs/Concepts-Guardrails" },
             { label: "Evaluation", to: "/docs/Evaluation" },
             { label: "Security", to: "/docs/Security" },
-            { label: "Experimental modules", to: "/docs/Experimental" },
+            { label: "Observability", to: "/docs/Observability" },
           ],
         },
         {

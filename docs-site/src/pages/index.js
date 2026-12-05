@@ -8,6 +8,38 @@ import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import HomepageHeader from "@site/src/components/HomepageHeader";
 import styles from "./index.module.css";
 
+// Same example as the README "Catch the made-up bits". It runs in the test
+// suite (__tests__/docs/site-homepage.test.js); keep the two in sync.
+const CHECK_ANSWER = `import { checkAnswer } from "@devilsdev/rag-pipeline-utils";
+
+const check = await checkAnswer({
+  answer:
+    "Full-time employees receive thirty days of paid vacation per year. " +
+    "Remote work is allowed two days per week.",
+  sources: [
+    {
+      pageContent:
+        "Full-time employees receive twenty days of paid vacation per year.",
+    },
+    {
+      pageContent:
+        "Remote work is allowed two days per week with manager approval.",
+    },
+  ],
+});
+
+console.log(check.grounded); // false
+console.log(check.unsupported); // both sentences`;
+
+const STACKBLITZ =
+  "https://stackblitz.com/github/DevilsDev/rag-pipeline-utils/tree/main/examples/use-cases?file=check-your-answer.js";
+
+const NEW_IN_4 = [
+  "jsdom is an optional peer: run npm install jsdom only if you load .html files.",
+  "AuditLogger needs a logDir. The default folder in the working directory is gone.",
+  "Compliance reports name their scope: pass tenantId, or allTenants: true.",
+];
+
 // Same example as the README "Quick start". It runs in the test suite
 // (__tests__/docs/site-homepage.test.js); keep the two in sync.
 const QUICK_START = `import {
@@ -95,9 +127,87 @@ const TOOLBOX = [
 
 const PROVIDERS = ["OpenAI", "Anthropic", "Cohere", "Ollama", "Offline TF-IDF"];
 
+function CheckAnswer() {
+  // The hero links here; register the id so the anchor check sees it.
+  useBrokenLinks().collectAnchor("check-an-answer");
+  return (
+    <section id="check-an-answer" className={styles.section}>
+      <div className="container">
+        <div className={`${styles.split} ${styles.splitTop}`}>
+          <div className={styles.sticky}>
+            <p className={styles.eyebrow}>Check any answer</p>
+            <h2>Catch the made-up bits</h2>
+            <p>
+              Bring an answer from anywhere, with the sources it was given.{" "}
+              <code>checkAnswer</code> flags the sentence with the wrong number
+              and the one that dropped &ldquo;with manager approval&rdquo;. It
+              runs locally, with no API key and nothing sent anywhere.
+            </p>
+            <p>
+              Worried about paraphrases? Add <code>judge</code> and your LLM is
+              asked about the sentences that failed on wording alone, and
+              nothing else.
+            </p>
+            <p>
+              Only need the check? <code>npm install @devilsdev/rag-eval</code>{" "}
+              is about 6 MB and works next to LangChain, Mastra, the AI SDK or
+              LlamaIndex.
+            </p>
+            <div className={styles.inlineActions}>
+              <Link className="button button--primary" href={STACKBLITZ}>
+                Try it on StackBlitz
+              </Link>
+              <Link
+                className="button button--secondary"
+                to="/docs/Testing-RAG-TypeScript"
+              >
+                Test RAG in CI
+              </Link>
+            </div>
+          </div>
+          <div className={styles.codeCol}>
+            <CodeBlock language="js" title="check-your-answer.mjs">
+              {CHECK_ANSWER}
+            </CodeBlock>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function NewIn4() {
+  return (
+    <section className={`${styles.section} ${styles.release}`}>
+      <div className="container">
+        <div className={styles.compare}>
+          <div>
+            <p className={styles.eyebrow}>New in 4.0</p>
+            <h2>Removes what 3.x deprecated, and nothing else</h2>
+            <p>
+              If 3.x printed no <code>RAG_DEP_*</code> warnings, upgrade as is.
+            </p>
+            <ul>
+              {NEW_IN_4.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+          <Link
+            className="button button--secondary button--lg"
+            to="/docs/Migration#upgrading-to-v400"
+          >
+            Upgrading to 4.0
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Pillars() {
   return (
-    <section className={styles.section}>
+    <section className={`${styles.section} ${styles.alt}`}>
       <div className="container">
         <div className={styles.sectionHead}>
           <p className={styles.eyebrow}>Why rag-pipeline-utils</p>
@@ -209,7 +319,7 @@ function QuickStart() {
 
 function Toolbox() {
   return (
-    <section className={`${styles.section} ${styles.alt}`}>
+    <section className={styles.section}>
       <div className="container">
         <div className={styles.sectionHead}>
           <p className={styles.eyebrow}>Also in the box</p>
@@ -230,7 +340,7 @@ function Toolbox() {
 
 function Compare() {
   return (
-    <section className={styles.section}>
+    <section className={`${styles.section} ${styles.alt}`}>
       <div className="container">
         <div className={styles.compare}>
           <div>
@@ -287,14 +397,19 @@ function CallToAction() {
 export default function Home() {
   const { siteConfig } = useDocusaurusContext();
   return (
-    <Layout title="Composable RAG for Node.js" description={siteConfig.tagline}>
+    <Layout
+      title="RAG for Node.js that catches made-up answers"
+      description={siteConfig.tagline}
+    >
       <HomepageHeader />
       <main>
+        <CheckAnswer />
         <Pillars />
-        <CliDemo />
         <QuickStart />
+        <CliDemo />
         <Toolbox />
         <Compare />
+        <NewIn4 />
         <CallToAction />
       </main>
     </Layout>

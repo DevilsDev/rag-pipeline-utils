@@ -4,9 +4,10 @@ import example from "@site/src/data/heroExample.json";
 import styles from "./styles.module.css";
 
 /**
- * Shows what citations and groundedness look like on a real answer.
- * The scores in heroExample.json are CitationTracker's actual output for
- * these strings; __tests__/docs/site-homepage.test.js recomputes them.
+ * Shows what checkAnswer reports for a grounded answer, a wrong number and
+ * a dropped condition. The scores in heroExample.json are checkAnswer's
+ * actual output for these strings; __tests__/docs/site-homepage.test.js
+ * recomputes them.
  */
 export default function GroundingDemo() {
   const [index, setIndex] = useState(0);
@@ -14,10 +15,7 @@ export default function GroundingDemo() {
   const grounded = answer.groundedness >= 0.5;
 
   return (
-    <figure
-      className={styles.card}
-      aria-label="Citation and groundedness example"
-    >
+    <figure className={styles.card} aria-label="checkAnswer example">
       <div className={styles.header}>
         <span className={styles.dots} aria-hidden="true">
           <i />
@@ -25,7 +23,7 @@ export default function GroundingDemo() {
           <i />
         </span>
         <span className={styles.file}>
-          pipeline.run({"{ query, options: { citations: true } }"})
+          checkAnswer({"{ answer, sources }"})
         </span>
       </div>
 
@@ -68,11 +66,7 @@ export default function GroundingDemo() {
           <span className={styles.score}>
             groundedness {answer.groundedness.toFixed(2)}
           </span>
-          <span>
-            {grounded
-              ? `Every sentence is supported by ${answer.citedSources.join(", ")}`
-              : "Not supported: the number does not appear in any source"}
-          </span>
+          <span>{answer.reason}</span>
         </div>
 
         <ul className={styles.sources}>
