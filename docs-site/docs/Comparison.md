@@ -16,7 +16,9 @@ Mastra and the Vercel AI SDK, are as often used **together with** this
 library as instead of it, so the page says how they combine too.
 
 > **Currency**: this comparison reflects each project as of
-> **November 2026** (this library 3.9.0; Mastra `@mastra/core` 1.82, AI SDK 7.0). The
+> **November 2026** (this library 3.9.0; Mastra `@mastra/core` 1.82, AI SDK 7.0).
+> This library's 4.0.0 (December 2026) removed only deprecated options, so
+> every point below still holds for it. The
 > JS AI ecosystem moves fast; if you read this months later, check the
 > points where each project has likely improved.
 
