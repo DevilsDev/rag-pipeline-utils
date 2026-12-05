@@ -129,6 +129,7 @@ RAG Pipeline Utils - TypeScript Definitions
 - [checkConditionConsistency](functions/checkConditionConsistency.md)
 - [checkNumericConsistency](functions/checkNumericConsistency.md)
 - [checkPolarityConsistency](functions/checkPolarityConsistency.md)
+- [chunkMarkdown](functions/chunkMarkdown.md)
 - [classifyQuery](functions/classifyQuery.md)
 - [compareConfigurations](functions/compareConfigurations.md)
 - [computeAnswerRelevance](functions/computeAnswerRelevance.md)
