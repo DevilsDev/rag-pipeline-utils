@@ -70,6 +70,7 @@ const { ChunkingEngine } = require('./chunking/chunking-engine');
 // Citation & Grounding
 const { CitationTracker } = require('./citation/citation-tracker');
 const { checkAnswer, normalizeSources } = require('./grounding/check-answer');
+const { checkAbstention } = require('./grounding/abstention');
 const {
   fromAnthropicCitations,
   fromOpenAIFileCitations,
@@ -269,6 +270,7 @@ module.exports = {
   // Citation & Grounding
   CitationTracker,
   checkAnswer,
+  checkAbstention,
   fromAnthropicCitations,
   fromOpenAIFileCitations,
   verifyCitations,

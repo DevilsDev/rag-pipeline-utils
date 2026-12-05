@@ -125,6 +125,7 @@ RAG Pipeline Utils - TypeScript Definitions
 ## Functions
 
 - [buildIDFWeights](functions/buildIDFWeights.md)
+- [checkAbstention](functions/checkAbstention.md)
 - [checkAnswer](functions/checkAnswer.md)
 - [checkConditionConsistency](functions/checkConditionConsistency.md)
 - [checkNumericConsistency](functions/checkNumericConsistency.md)

@@ -1,0 +1,182 @@
+'use strict';
+
+/**
+ * Abstentions: answers that say the sources don't hold the answer ("I don't
+ * know", "The handbook doesn't say"). Such a sentence makes no claim, so it
+ * is not a hallucination; what matters is whether abstaining was right,
+ * which depends on whether the sources cover the question.
+ */
+
+const {
+  splitSentences,
+  tokenize,
+  STOPWORDS,
+} = require('../evaluate/scoring');
+
+// What the answer refers to when it abstains.
+const SOURCE_NOUNS =
+  '(?:context|contexts|documents?|docs|sources?|passages?|text|texts|information|materials?|handbook|manual|policy|policies|guide|records?|data|knowledge base|excerpts?|files?|articles?|pages?|search results|results)';
+const NEGATED_VERB =
+  '(?:doesn[\'’]t|does not|don[\'’]t|do not|didn[\'’]t|did not|isn[\'’]t|is not|aren[\'’]t|are not|wasn[\'’]t|was not)';
+const REPORT_VERB =
+  '(?:say|state|mention|specify|contain|cover|include|provide|address|describe|explain|discuss|list|give|tell|indicate|answer|have)';
+
+/**
+ * Patterns for a sentence that abstains. Kept narrow on purpose: a claim
+ * that merely contains "not" ("Guests are not allowed") must not match.
+ */
+const ABSTENTION_PATTERNS = [
+  /^\s*(?:sorry,?\s*)?i\s+(?:do\s+not|don['’]t|really\s+don['’]t)\s+know\b/i,
+  /^\s*i['’]?m\s+not\s+sure\b/i,
+  /^\s*i\s+am\s+not\s+sure\b/i,
+  /\bi\s+(?:could\s+not|couldn['’]t|cannot|can['’]t|was\s+unable\s+to|am\s+unable\s+to|did\s+not|didn['’]t)\s+(?:find|locate|see|determine|answer)\b/i,
+  /\b(?:i\s+(?:do\s+not|don['’]t)\s+have|there\s+is\s+no|there['’]s\s+no|there\s+are\s+no)\s+(?:information|details?|mention|answer)\s+(?:about|on|regarding|for|of|in|to)\b/i,
+  /^\s*no\s+(?:information|details?|mention)\b.*\b(?:was|were|is|are|could\s+be)\s+(?:found|available|provided|given)\b/i,
+  new RegExp(
+    `\\b${SOURCE_NOUNS}\\s+(?:provided\\s+|given\\s+|available\\s+)?${NEGATED_VERB}\\s+(?:\\w+\\s+){0,2}${REPORT_VERB}\\b`,
+    'i',
+  ),
+  new RegExp(
+    `\\bnot\\s+(?:mentioned|covered|specified|stated|included|addressed|described|found|available|provided)\\s+(?:anywhere\\s+)?in\\s+(?:the\\s+|these\\s+|those\\s+|your\\s+|any\\s+(?:of\\s+the\\s+)?)?(?:provided\\s+|given\\s+|available\\s+)?${SOURCE_NOUNS}\\b`,
+    'i',
+  ),
+  /\b(?:cannot|can['’]t|unable\s+to)\s+(?:answer|tell|say|determine)\b.*\b(?:based\s+on|from|with)\s+(?:the\s+)?(?:provided|given|available)?\s*(?:context|documents?|sources?|information)\b/i,
+];
+
+/**
+ * Whether one sentence abstains.
+ * @param {string} sentence
+ * @returns {boolean}
+ */
+function isAbstention(sentence) {
+  const text = String(sentence || '');
+  return ABSTENTION_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+// Question words that say what kind of answer is wanted, not what about.
+const QUESTION_WORDS = new Set([
+  'long',
+  'many',
+  'much',
+  'often',
+  'get',
+  'gets',
+  'got',
+  'tell',
+  'know',
+  'please',
+  'any',
+  'there',
+  'whats',
+  'whos',
+  'hows',
+]);
+
+/** A token without a plural "s", for loose matching ("days", "policies"). */
+function stem(token) {
+  if (token.length > 4 && token.endsWith('ies')) return `${token.slice(0, -3)}y`;
+  if (token.length > 4 && /(?:ss|x|z|ch|sh)es$/.test(token)) {
+    return token.slice(0, -2);
+  }
+  if (token.length > 3 && token.endsWith('s') && !token.endsWith('ss')) {
+    return token.slice(0, -1);
+  }
+  return token;
+}
+
+function sourceText(source) {
+  if (typeof source === 'string') return source;
+  if (!source) return '';
+  return (
+    source.content ||
+    source.pageContent ||
+    source.text ||
+    (source.node && (source.node.text || source.node.content)) ||
+    ''
+  );
+}
+
+/**
+ * How much of the question the sources mention: the share of the
+ * question's content words (stopwords and question words left out) that
+ * appear in any source. A rough, word-level signal: a source can mention
+ * every word and still not answer.
+ *
+ * @param {string} question
+ * @param {Array<string|Object>} sources
+ * @returns {number|null} 0..1, or null when the question has no content words
+ */
+function questionCoverage(question, sources) {
+  const terms = [
+    ...new Set(
+      tokenize(question || '')
+        .filter((t) => !STOPWORDS.has(t) && !QUESTION_WORDS.has(t))
+        .map(stem),
+    ),
+  ];
+  if (terms.length === 0) return null;
+  const vocabulary = new Set();
+  for (const source of sources || []) {
+    for (const token of tokenize(sourceText(source))) {
+      vocabulary.add(stem(token));
+    }
+  }
+  const found = terms.filter((t) => vocabulary.has(t)).length;
+  return found / terms.length;
+}
+
+/**
+ * @typedef {Object} AbstentionCheck
+ * @property {boolean} abstained - At least one sentence says the sources
+ *   don't hold the answer
+ * @property {boolean} partial - Some sentences abstain and others make claims
+ * @property {string[]} sentences - The sentences that abstain
+ * @property {number|null} coverage - Share of the question's content words
+ *   found in the sources; null without a question
+ * @property {boolean|null} covered - coverage >= minCoverage; null without a question
+ * @property {'answered'|'abstained'|'correct_abstention'|'unneeded_abstention'|'should_abstain'} verdict
+ *   - Without a question: 'answered' or 'abstained'. With one:
+ *   'correct_abstention' (abstained, sources don't cover the question),
+ *   'unneeded_abstention' (abstained, but the sources seem to cover it),
+ *   'should_abstain' (answered, though the sources don't cover it), or
+ *   'answered'
+ */
+
+/**
+ * Check whether an answer abstains, and whether it should have.
+ *
+ * @example
+ * checkAbstention({
+ *   question: "How long is parental leave?",
+ *   answer: "The handbook doesn't say how long parental leave is.",
+ *   sources: ["Full-time employees receive twenty days of paid vacation."],
+ * }).verdict; // "correct_abstention"
+ *
+ * @param {Object} params
+ * @param {string} params.answer
+ * @param {Array<string|Object>} [params.sources]
+ * @param {string} [params.question]
+ * @param {number} [params.minCoverage=0.5] - Coverage at which the sources count as covering the question
+ * @returns {AbstentionCheck}
+ */
+function checkAbstention({ answer, sources, question, minCoverage = 0.5 }) {
+  if (typeof answer !== 'string') {
+    throw new TypeError('answer must be a string');
+  }
+  const all = answer.trim() ? splitSentences(answer) : [];
+  const sentences = all.filter(isAbstention);
+  const abstained = sentences.length > 0;
+  const partial = abstained && sentences.length < all.length;
+  const coverage = question ? questionCoverage(question, sources) : null;
+  const covered = coverage === null ? null : coverage >= minCoverage;
+
+  let verdict;
+  if (covered === null) verdict = abstained ? 'abstained' : 'answered';
+  else if (abstained)
+    verdict = covered ? 'unneeded_abstention' : 'correct_abstention';
+  else verdict = covered ? 'answered' : 'should_abstain';
+
+  return { abstained, partial, sentences, coverage, covered, verdict };
+}
+
+module.exports = { checkAbstention, isAbstention, questionCoverage };
