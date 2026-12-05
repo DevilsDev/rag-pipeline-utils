@@ -186,7 +186,8 @@ rag-pipeline ingest handbook.md
 rag-pipeline ingest ./docs --rebuild
 ```
 
-- Supported files: `.md`, `.markdown`, `.html`, `.htm`, `.csv`, `.txt`.
+- Supported files: `.md`, `.markdown`, `.html`, `.htm`, `.csv`, `.txt`, and, coming in 4.1.0, `.pdf` and `.docx`.
+- **Coming in 4.1.0:** PDF files are read with unpdf and Word files with mammoth, both optional peer dependencies: run `npm install unpdf mammoth` in your project. A PDF is read page by page, and each chunk keeps its page in `metadata.page`, which `query` shows next to the file (`docs/handbook.pdf, page 2`). Reading a folder without these packages skips its PDF or Word files with one warning (`RAG_SKIPPED_MISSING_PEER`); ingesting one such file on its own fails with `MISSING_DEPENDENCY`. Scanned pages with no text layer give no text, so run OCR on them first. Older `.doc` files are not read; save them as `.docx`.
 - HTML files are read with jsdom, an optional peer dependency since 4.0: run `npm install jsdom` in your project to ingest `.html` and `.htm` files. Without it, `ingest` stops at the first HTML file with an error that says so (code `MISSING_DEPENDENCY`). With `npx`, add it with `npx -p jsdom -p @devilsdev/rag-pipeline-utils rag-pipeline ingest ./docs`.
 - Chunks are stored as `<source path>#<chunk number>`; ingesting a file again replaces its previous chunks.
 - The index records which embedder built it. Changing the embedder requires `--rebuild`, which discards the index first.

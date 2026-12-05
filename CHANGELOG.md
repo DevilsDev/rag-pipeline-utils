@@ -14,6 +14,23 @@ page.
 > documents with top-level access restrictions in Qdrant, Pinecone,
 > Weaviate or pgvector: see [3.8.2](#382---2026-11-09).
 
+## [Unreleased]
+
+### Added
+
+- **PDF and Word files in `rag-pipeline ingest`.** `.pdf` files are read
+  one page at a time, and each chunk keeps its page: it is stored as
+  `metadata.page` (from 1), and `query` shows it next to the file
+  (`docs/handbook.pdf, page 2`). `.docx` files are read paragraph by
+  paragraph; older `.doc` files are not. Both parsers are optional peer
+  dependencies: run `npm install unpdf` for PDFs and `npm install mammoth`
+  for Word files. Reading a folder without them skips those files with one
+  warning per file type (`RAG_SKIPPED_MISSING_PEER`), as before 4.1 when
+  they weren't read at all; ingesting one such file on its own fails with
+  `MISSING_DEPENDENCY` and says what to install. Scanned pages without a
+  text layer give no text: run OCR first. `PDFLoader` and `DOCXLoader` are
+  in `src/loader`.
+
 ## [4.0.0] - 2026-12-03
 
 A major release that removes what 3.x deprecated and changes nothing
