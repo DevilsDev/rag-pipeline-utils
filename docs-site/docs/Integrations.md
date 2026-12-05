@@ -423,7 +423,7 @@ It serves two read-only tools:
 
 `check_answer` checks against the `sources` you pass, as strings or `{ id, text }`; without them, it retrieves passages for the question and answer from the index. Passage text comes from your files, and the tool descriptions tell the client to treat it as data, not instructions.
 
-The server reads Markdown, HTML, CSV and text files, the types the CLI's `ingest` reads, and skips the rest. Options: `--top-k <n>` sets the default passage count and `--embedder local` is the only embedder. For another embedder, a persistent index or a vector database, build your own server from the [MCP server example](https://github.com/DevilsDev/rag-pipeline-utils/tree/main/examples/mcp-server).
+The server reads Markdown, HTML, CSV, text, PDF and Word (`.docx`) files, the types the CLI's `ingest` reads, and skips the rest. A PDF passage in `search_documents` results has the `page` it comes from (PDF and Word coming in 4.1.0). Options: `--top-k <n>` sets the default passage count and `--embedder local` is the only embedder. For another embedder, a persistent index or a vector database, build your own server from the [MCP server example](https://github.com/DevilsDev/rag-pipeline-utils/tree/main/examples/mcp-server).
 
 ## Other frameworks
 

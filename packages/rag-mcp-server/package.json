@@ -50,7 +50,9 @@
     "@devilsdev/rag-eval": "4.0.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "csv-parse": "^7.0.3",
+    "mammoth": "^1.13.0",
     "marked": "15.0.12",
+    "unpdf": "^2.2.3",
     "zod": "^4.6.7"
   }
 }

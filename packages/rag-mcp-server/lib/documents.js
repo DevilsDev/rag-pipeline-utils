@@ -4,9 +4,10 @@
  * Reads a folder into passages. The file types and their handling follow
  * the rag-pipeline-utils loaders that `rag-pipeline ingest` uses: Markdown
  * through marked with the tags stripped, HTML as its visible text, CSV one
- * passage per row, plain text as is; prose is split into sentence chunks of
- * up to 500 characters with the library's ChunkingEngine. Other files are
- * skipped.
+ * passage per row, plain text as is, PDF one page at a time (each passage
+ * keeps its page) and Word (.docx) as its paragraphs; prose is split into
+ * sentence chunks of up to 500 characters with the library's
+ * ChunkingEngine. Other files are skipped.
  */
 
 const fs = require("fs");
@@ -20,6 +21,8 @@ const SUPPORTED_EXTENSIONS = [
   ".htm",
   ".csv",
   ".txt",
+  ".pdf",
+  ".docx",
 ];
 const SKIPPED_DIRECTORIES = new Set(["node_modules", ".git"]);
 const MAX_TEXT_LENGTH = 1_000_000;
@@ -152,16 +155,56 @@ const READERS = {
   ".html": (raw) => chunk(htmlText(raw)),
   ".csv": (raw) => {
     const { parse } = require("csv-parse/sync");
-    const records = parse(raw.replace(/^﻿/, "").replace(/\r\n|\r/g, "\n"), {
-      columns: true,
-      skip_empty_lines: true,
-    });
+    const records = parse(
+      raw.replace(/^\uFEFF/, "").replace(/\r\n|\r/g, "\n"),
+      {
+        columns: true,
+        skip_empty_lines: true,
+      },
+    );
     return records.map((record) => Object.values(record).join(" "));
   },
   ".txt": (raw) => chunk(raw),
 };
 READERS[".markdown"] = READERS[".md"];
 READERS[".htm"] = READERS[".html"];
+
+/**
+ * Binary formats: read from a Buffer, asynchronously. Each returns
+ * `{ text, page? }` passages.
+ */
+const BINARY_READERS = {
+  // unpdf is ESM only, so it is imported, not required.
+  ".pdf": async (buffer) => {
+    const { extractText, getDocumentProxy } = await import("unpdf");
+    const pdf = await getDocumentProxy(new Uint8Array(buffer));
+    let pages;
+    try {
+      ({ text: pages } = await extractText(pdf, { mergePages: false }));
+    } finally {
+      await pdf.destroy?.();
+    }
+    let remaining = MAX_TEXT_LENGTH;
+    return pages.flatMap((pageText, i) => {
+      const text = String(pageText || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, Math.max(0, remaining));
+      remaining -= text.length;
+      return text ? chunk(text).map((c) => ({ text: c, page: i + 1 })) : [];
+    });
+  },
+  ".docx": async (buffer) => {
+    const { value } = await require("mammoth").extractRawText({ buffer });
+    const text = String(value || "")
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .join("\n")
+      .slice(0, MAX_TEXT_LENGTH);
+    return text ? chunk(text).map((c) => ({ text: c })) : [];
+  },
+};
 
 /** Supported files under `dir`, sorted, skipping node_modules and .git. */
 function listFiles(dir) {
@@ -187,10 +230,11 @@ function listFiles(dir) {
 /**
  * @param {string} folder - Folder (or one supported file) to read
  * @param {{onWarning?: (message: string) => void}} [options]
- * @returns {Array<{id: string, source: string, text: string}>} Passages;
- *   `source` is the file relative to the folder, `id` is `source#n`
+ * @returns {Promise<Array<{id: string, source: string, text: string, page?: number}>>}
+ *   Passages; `source` is the file relative to the folder, `id` is
+ *   `source#n`, and `page` (from 1) is set for PDF passages
  */
-function readPassages(folder, { onWarning = () => {} } = {}) {
+async function readPassages(folder, { onWarning = () => {} } = {}) {
   const root = path.resolve(folder);
   if (!fs.existsSync(root)) throw new Error(`Not found: ${folder}`);
   const isDir = fs.statSync(root).isDirectory();
@@ -200,24 +244,35 @@ function readPassages(folder, { onWarning = () => {} } = {}) {
   const passages = [];
   for (const file of files) {
     const source = path.relative(base, file).split(path.sep).join("/");
-    const reader = READERS[path.extname(file).toLowerCase()];
-    if (!reader) {
+    const ext = path.extname(file).toLowerCase();
+    const reader = READERS[ext];
+    const binaryReader = BINARY_READERS[ext];
+    if (!reader && !binaryReader) {
       onWarning(`skipped ${source}: unsupported file type`);
       continue;
     }
     let chunks;
     try {
-      const raw = fs.readFileSync(file, "utf8").slice(0, MAX_TEXT_LENGTH);
-      chunks = reader(raw);
+      if (binaryReader) {
+        chunks = await binaryReader(fs.readFileSync(file));
+      } else {
+        const raw = fs.readFileSync(file, "utf8").slice(0, MAX_TEXT_LENGTH);
+        chunks = reader(raw).map((text) => ({ text }));
+      }
     } catch (error) {
       onWarning(`skipped ${source}: ${error.message}`);
       continue;
     }
     chunks
-      .map((text) => String(text).trim())
-      .filter(Boolean)
-      .forEach((text, n) =>
-        passages.push({ id: `${source}#${n}`, source, text }),
+      .map((c) => ({ ...c, text: String(c.text).trim() }))
+      .filter((c) => c.text)
+      .forEach((c, n) =>
+        passages.push({
+          id: `${source}#${n}`,
+          source,
+          text: c.text,
+          ...(c.page ? { page: c.page } : {}),
+        }),
       );
   }
   return passages;

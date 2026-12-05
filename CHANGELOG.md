@@ -73,6 +73,12 @@ page.
   and `/edge`. See
   [Chunking Markdown](https://devilsdev.github.io/rag-pipeline-utils/docs/Concepts-Core#chunking-markdown-along-its-headings).
 
+- **PDF and Word files in `@devilsdev/rag-mcp-server`.** The MCP server
+  reads `.pdf` and `.docx` files like `rag-pipeline ingest`, with no extra
+  install: `unpdf` and `mammoth` are dependencies of the server.
+  `search_documents` results give a PDF passage's `page` (from 1). A file
+  that can't be read is skipped with a warning.
+
 ### Changed
 
 - `rag-pipeline ingest` (and `MarkdownLoader`) chunk `.md` files along
