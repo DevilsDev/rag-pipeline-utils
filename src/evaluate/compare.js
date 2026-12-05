@@ -8,6 +8,7 @@
  */
 
 const { validateDataset } = require('./dataset');
+const { checkAbstention } = require('../grounding/abstention');
 const { version: LIBRARY_VERSION } = require('../../package.json');
 
 const REPORT_VERSION = 1;
@@ -21,6 +22,7 @@ const METRICS = [
   'groundedness',
   'citationCoverage',
   'sourceRecall',
+  'abstention',
 ];
 
 class DatasetError extends Error {
@@ -52,6 +54,13 @@ function scoreCase(testCase, result) {
     ) {
       scores.citationCoverage = result.citations.groundednessScore;
     }
+  }
+  if (
+    typeof testCase.expectAbstain === 'boolean' &&
+    typeof result.answer === 'string'
+  ) {
+    const { abstained } = checkAbstention({ answer: result.answer });
+    scores.abstention = abstained === testCase.expectAbstain ? 1 : 0;
   }
   if (testCase.sourceIds) {
     // A source id matches a result's id or its metadata.source, so a case
@@ -142,6 +151,9 @@ async function runEvaluation(dataset, pipeline, options = {}) {
       ...(testCase.expected !== undefined && { expected: testCase.expected }),
       ...(testCase.sourceIds && { sourceIds: testCase.sourceIds }),
       ...(testCase.tags && { tags: testCase.tags }),
+      ...(typeof testCase.expectAbstain === 'boolean' && {
+        expectAbstain: testCase.expectAbstain,
+      }),
     };
     let result;
     try {
@@ -173,6 +185,11 @@ async function runEvaluation(dataset, pipeline, options = {}) {
         ? (result.results || []).map((doc) => String(doc && doc.id))
         : [],
       scores: success ? scoreCase(testCase, result) : {},
+      ...(success &&
+        typeof testCase.expectAbstain === 'boolean' &&
+        typeof result.answer === 'string' && {
+          abstained: checkAbstention({ answer: result.answer }).abstained,
+        }),
       durationMs: Date.now() - started,
     });
     results[index] = record;

@@ -264,7 +264,7 @@ rag-pipeline eval tests.json --baseline eval-main.json \
   --min faithfulness=0.8 --min sourceRecall=0.9 --report eval-summary.md
 ```
 
-The test set is a `.json` file (an array of cases, or `{ "cases": [...] }`) or a `.jsonl` file with one case per line. Each case has a `prompt`, and optionally `expected` (the reference answer), `sourceIds`, `id` and `tags`; see the [dataset format](./Evaluation.md#dataset-format). It is validated before anything runs, and every problem is listed with its case.
+The test set is a `.json` file (an array of cases, or `{ "cases": [...] }`) or a `.jsonl` file with one case per line. Each case has a `prompt`, and optionally `expected` (the reference answer), `sourceIds`, `id`, `tags` and `expectAbstain` (`true` when the right answer is "I don't know"; coming in 4.1.0); see the [dataset format](./Evaluation.md#dataset-format). It is validated before anything runs, and every problem is listed with its case.
 
 A source id matches a retrieved passage's `id` or its `metadata.source`, so with the CLI's index you can name files: `"sourceIds": ["docs/vacation.md"]` matches the chunk `docs/vacation.md#0`.
 
@@ -284,7 +284,7 @@ A source id matches a retrieved passage's `id` or its `metadata.source`, so with
 
 `--no-condition-check` is new in 3.9.0, with the condition check it turns off.
 
-The metrics are `faithfulness`, `relevance`, `contextPrecision`, `contextRecall` (cases with `expected`), `groundedness`, `citationCoverage` and `sourceRecall` (cases with `sourceIds`); see [Run a test set and compare configurations](./Evaluation.md#run-a-test-set-and-compare-configurations). Without an `llm` stage only `sourceRecall` is measured.
+The metrics are `faithfulness`, `relevance`, `contextPrecision`, `contextRecall` (cases with `expected`), `groundedness`, `citationCoverage`, `sourceRecall` (cases with `sourceIds`) and `abstention` (cases with `expectAbstain`, coming in 4.1.0); see [Run a test set and compare configurations](./Evaluation.md#run-a-test-set-and-compare-configurations). Without an `llm` stage only `sourceRecall` is measured.
 
 Model answers vary from run to run. Run the same configuration a few times to see how far the scores move, and set `--tolerance` above that.
 

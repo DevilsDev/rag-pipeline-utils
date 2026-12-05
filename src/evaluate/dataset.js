@@ -13,6 +13,9 @@
  *              matching the `id` of retrieval results
  *   id         (optional) a stable case id; defaults to `case-<n>`
  *   tags       (optional) strings for grouping results
+ *   expectAbstain (optional) true when the right answer is "I don't know"
+ *              (the sources don't hold the answer); false when the answer
+ *              must not abstain. Scored by the `abstention` metric
  *
  * Other fields are kept as they are. `{ prompt, expected }`, the shape
  * evaluateRagDataset reads, is valid unchanged.
@@ -58,7 +61,7 @@ function readAliased(raw, field, issue) {
  *   valid: boolean,
  *   errors: Array<{ index: number|null, id: string|null, field: string|null, message: string }>,
  *   warnings: Array<{ index: number|null, id: string|null, field: string|null, message: string }>,
- *   cases: Array<{ id: string, prompt: string, expected?: string, sourceIds?: string[], tags?: string[] }>
+ *   cases: Array<{ id: string, prompt: string, expected?: string, sourceIds?: string[], tags?: string[], expectAbstain?: boolean }>
  * }} `cases` holds the normalised cases (aliases resolved, ids filled in)
  *   when `valid` is true, and is empty otherwise
  */
@@ -189,6 +192,13 @@ function validateDataset(dataset, options = {}) {
       !(Array.isArray(raw.tags) && raw.tags.every(isNonEmptyString))
     ) {
       issue('error', 'tags', '"tags" must be an array of strings');
+    }
+
+    if (
+      raw.expectAbstain !== undefined &&
+      typeof raw.expectAbstain !== 'boolean'
+    ) {
+      issue('error', 'expectAbstain', '"expectAbstain" must be true or false');
     }
 
     const normalised = { ...raw, id: caseId };

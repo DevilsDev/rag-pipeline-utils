@@ -78,6 +78,13 @@ page.
   install: `unpdf` and `mammoth` are dependencies of the server.
   `search_documents` results give a PDF passage's `page` (from 1). A file
   that can't be read is skipped with a warning.
+- **`expectAbstain` in evaluation datasets.** A case can say that the right
+  answer is "I don't know" (`"expectAbstain": true`) or that the answer must
+  not abstain (`false`). `runEvaluation`, `compareConfigurations`,
+  `rag-pipeline eval` and the rag-eval Action score it as the `abstention`
+  metric with the `checkAbstention` check, so `--min abstention=1` fails a run
+  whose pipeline answers a question the documents can't answer. See
+  [Run a test set](https://devilsdev.github.io/rag-pipeline-utils/docs/Evaluation#run-a-test-set-and-compare-configurations).
 
 ### Changed
 
