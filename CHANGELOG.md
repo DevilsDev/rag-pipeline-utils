@@ -14,6 +14,23 @@ page.
 > documents with top-level access restrictions in Qdrant, Pinecone,
 > Weaviate or pgvector: see [3.8.2](#382---2026-11-09).
 
+## [Unreleased]
+
+### Added
+
+- **Abstentions: "I don't know" is no longer just a failed answer.**
+  `checkAnswer` results have an `abstention` report: whether the answer
+  says the sources don't hold the answer ("I don't know", "The handbook
+  doesn't say"), which sentences do, how much of the question the sources
+  cover, and a verdict: `correct_abstention`, `unneeded_abstention` (the
+  sources seem to cover the question), `should_abstain` (the answer makes
+  claims the sources can't cover) or `answered`. `checkAbstention()` gives
+  the same report on its own, also from `@devilsdev/rag-eval` and `/edge`.
+  With `allowAbstention: true`, `checkAnswer` leaves abstaining sentences
+  out of `unsupported` and `groundedness`, so an answer that only abstains
+  is grounded; by default they still count as unsupported, as before. See
+  [Abstentions](https://devilsdev.github.io/rag-pipeline-utils/docs/Evaluation#i-dont-know-abstentions).
+
 ## [4.0.0] - 2026-12-03
 
 A major release that removes what 3.x deprecated and changes nothing

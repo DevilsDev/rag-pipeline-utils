@@ -62,6 +62,7 @@ describe("checkAnswer with a judge", () => {
       "citations",
       "evaluation",
       "sources",
+      "abstention", // 4.1
     ]);
     expect(check).not.toHaveProperty("judge");
     expect(check.unsupported).toEqual([PARAPHRASE]);

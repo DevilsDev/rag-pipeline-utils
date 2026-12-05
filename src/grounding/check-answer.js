@@ -13,6 +13,7 @@ const {
   computeSemanticSimilarity,
 } = require('../evaluate/semantic-similarity');
 const { runJudge } = require('./llm-judge');
+const { checkAbstention } = require('./abstention');
 
 /**
  * Text of one source in the shapes common frameworks use.
@@ -87,6 +88,9 @@ function normalizeSources(sources) {
  * @property {Array<{id: string, content: string, metadata: Object}>} sources
  *   - The sources as they were checked
  * @property {JudgeReport} [judge] - Only when the `judge` option is given
+ * @property {import('./abstention').AbstentionCheck} abstention - Whether
+ *   the answer abstains ("I don't know", "The sources don't say") and,
+ *   with a question, whether the sources cover it (see checkAbstention)
  */
 
 /**
@@ -162,6 +166,11 @@ function normalizeSources(sources) {
  *   connector error with code NO_TEXT or MODEL_REFUSED) is a judge error:
  *   the lexical verdicts stand and `judge.error` says why. Any other error
  *   thrown by `judge.generate` is not caught.
+ * @param {boolean} [params.allowAbstention=false] - true: sentences that
+ *   abstain ("I don't know", "The handbook doesn't say") make no claim, so
+ *   they are not unsupported, and groundedness counts the other sentences
+ *   (an answer that only abstains is grounded). `abstention` reports them
+ *   either way
  * @returns {Promise<AnswerCheck>}
  */
 async function checkAnswer({
@@ -173,6 +182,7 @@ async function checkAnswer({
   evaluate = true,
   judge,
   conditionCheck = true,
+  allowAbstention = false,
 } = {}) {
   if (typeof answer !== 'string') {
     throw new TypeError('answer must be a string');
@@ -184,6 +194,8 @@ async function checkAnswer({
 
   // Models sometimes return nothing; that is an ungrounded answer, not an
   // error. (CitationTracker rejects empty text.)
+  const abstention = checkAbstention({ answer, sources: docs, question });
+
   if (answer.trim() === '') {
     return {
       grounded: false,
@@ -193,6 +205,7 @@ async function checkAnswer({
       evaluation: undefined,
       sources: docs,
       ...(judge != null && { judge: { verdicts: [], calls: 0 } }),
+      abstention,
     };
   }
 
@@ -217,6 +230,16 @@ async function checkAnswer({
         : 0;
   }
 
+  let claimCount = sentences.length;
+  if (allowAbstention && abstention.sentences.length > 0) {
+    const abstaining = new Set(abstention.sentences.map((t) => t.trim()));
+    const isAbstaining = (text) => abstaining.has(String(text).trim());
+    unsupported = unsupported.filter((text) => !isAbstaining(text));
+    claimCount = sentences.filter((s) => !isAbstaining(s.text)).length;
+    groundedness =
+      claimCount > 0 ? (claimCount - unsupported.length) / claimCount : 1;
+  }
+
   let evaluation;
   if (evaluate) {
     evaluation = await new PipelineEvaluator({ conditionCheck }).evaluate(
@@ -233,13 +256,17 @@ async function checkAnswer({
   }
 
   return {
-    grounded: sentences.length > 0 && unsupported.length === 0,
+    grounded:
+      sentences.length > 0 &&
+      unsupported.length === 0 &&
+      (claimCount > 0 || allowAbstention),
     groundedness,
     unsupported,
     citations: tracked.citations,
     evaluation,
     sources: docs,
     ...(judged && { judge: judged }),
+    abstention,
   };
 }
 
