@@ -2,6 +2,10 @@
 
 This comprehensive security guide covers best practices, threat mitigation, and security configurations for **@devilsdev/rag-pipeline-utils**. From API key management to data privacy and plugin security, this guide ensures your RAG pipeline deployments are secure and compliant.
 
+:::tip[Start with the scorecard]
+[Security Capabilities](./Security-Capabilities.md) lists what the library implements and tests, what it leaves to you, and what is experimental. Read it first for a vendor review or threat model; this guide covers how to configure each part.
+:::
+
 ---
 
 ## **Security Overview**
