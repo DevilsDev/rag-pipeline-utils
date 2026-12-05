@@ -17,7 +17,9 @@ const { reportCliError } = require("../shared/cli-errors.js");
 const STAGES = ["embed", "retrieve", "rerank", "generate"];
 
 function sourceLabel(doc) {
-  return doc.metadata?.source || doc.id;
+  const source = doc.metadata?.source || doc.id;
+  const page = doc.metadata?.page;
+  return Number.isInteger(page) ? `${source}, page ${page}` : source;
 }
 
 function printPassages(results, { quiet } = {}) {

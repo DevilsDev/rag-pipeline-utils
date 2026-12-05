@@ -49,6 +49,12 @@ const {
   buildIDFWeights,
 } = require('../citation/source-mapper');
 const { detectHallucinations } = require('../citation/hallucination-detector');
+const {
+  createPromptfooAssertion,
+  createEvaliteScorer,
+  createVitestEvalsJudge,
+  createBraintrustScorer,
+} = require('../adapters/eval-tools');
 
 module.exports = {
   evaluateRagDataset,
@@ -83,4 +89,8 @@ module.exports = {
   mapSentenceToSources,
   buildIDFWeights,
   detectHallucinations,
+  createPromptfooAssertion,
+  createEvaliteScorer,
+  createVitestEvalsJudge,
+  createBraintrustScorer,
 };
