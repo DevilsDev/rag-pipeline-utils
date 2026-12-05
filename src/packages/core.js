@@ -11,6 +11,7 @@ const { packContext } = require('../core/context-packing');
 const errorFormatter = require('../utils/error-formatter');
 const { retry, withRetry } = require('../utils/retry');
 const { ChunkingEngine } = require('../chunking/chunking-engine');
+const { chunkMarkdown } = require('../chunking/strategies/markdown');
 const { BM25Search } = require('../retrieval/bm25-search');
 const { reciprocalRankFusion } = require('../retrieval/rank-fusion');
 const { HybridRetriever } = require('../retrieval/hybrid-retriever');
@@ -42,6 +43,7 @@ module.exports = {
   retry,
   withRetry,
   ChunkingEngine,
+  chunkMarkdown,
   BM25Search,
   reciprocalRankFusion,
   HybridRetriever,

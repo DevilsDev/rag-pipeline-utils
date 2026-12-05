@@ -45,6 +45,7 @@ const { computeGroundedness } = require('./evaluate/groundedness');
 const { PipelineEvaluator } = require('./evaluate/pipeline-evaluator');
 
 const { ChunkingEngine } = require('./chunking/chunking-engine');
+const { chunkMarkdown } = require('./chunking/strategies/markdown');
 const { CitationTracker } = require('./citation/citation-tracker');
 const { checkAnswer, normalizeSources } = require('./grounding/check-answer');
 const {
@@ -150,6 +151,7 @@ module.exports = {
 
   // Chunking
   ChunkingEngine,
+  chunkMarkdown,
 
   // Citation & Grounding
   CitationTracker,
