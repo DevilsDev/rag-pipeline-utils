@@ -11,7 +11,7 @@ You don't have to switch frameworks to use this library. These pieces work with 
 
 - **`groundingMiddleware`** adds retrieval, answer checks and guardrails to any Vercel AI SDK model.
 - **`createMastraScorer`** and **`createMastraGuardrails`** bring the metrics and guardrails to Mastra agents.
-- **`createPromptfooAssertion`**, **`createEvaliteScorer`**, **`createVitestEvalsJudge`** and **`createBraintrustScorer`** score groundedness inside the eval tool you already run (coming in 4.1.0; see [Eval tools](#eval-tools-promptfoo-evalite-vitest-evals-and-braintrust)).
+- **`createPromptfooAssertion`**, **`createEvaliteScorer`**, **`createVitestEvalsJudge`** and **`createBraintrustScorer`** score groundedness inside the eval tool you already run (new in 4.1.0; see [Eval tools](#eval-tools-promptfoo-evalite-vitest-evals-and-braintrust)).
 - **`checkAnswer`** checks an answer from any framework against its sources: per-sentence citations, groundedness, unsupported sentences and evaluation scores.
 - **`verifyCitations`** checks the citations Claude or OpenAI file search returned: whether each cited passage supports its claim (3.5.0; see [Verify the citations a model returns](./Evaluation.md#verify-the-citations-a-model-returns)).
 - **`createAiSdkAdapter`** turns Vercel AI SDK models into an embedder and an LLM for `createRagPipeline()`.
@@ -311,7 +311,7 @@ Tested against `@mastra/core` 1.81.
 
 ## Eval tools: promptfoo, Evalite, vitest-evals and Braintrust
 
-> **Coming in 4.1.0.** These adapters are on `main` and ship in the next release.
+> **New in 4.1.0.**
 
 Each adapter runs `checkAnswer` on a test case's answer and its sources and reports groundedness: the share of answer sentences the sources support, with numbers, negation and conditions checked. It makes no model calls unless you pass `judge`, so a run costs nothing and gives the same score every time. The unsupported sentences come back in the result, so a failing case says which sentence is wrong.
 
@@ -423,7 +423,7 @@ It serves two read-only tools:
 
 `check_answer` checks against the `sources` you pass, as strings or `{ id, text }`; without them, it retrieves passages for the question and answer from the index. Passage text comes from your files, and the tool descriptions tell the client to treat it as data, not instructions.
 
-The server reads Markdown, HTML, CSV, text, PDF and Word (`.docx`) files, the types the CLI's `ingest` reads, and skips the rest. A PDF passage in `search_documents` results has the `page` it comes from (PDF and Word coming in 4.1.0). Options: `--top-k <n>` sets the default passage count and `--embedder local` is the only embedder. For another embedder, a persistent index or a vector database, build your own server from the [MCP server example](https://github.com/DevilsDev/rag-pipeline-utils/tree/main/examples/mcp-server).
+The server reads Markdown, HTML, CSV, text, PDF and Word (`.docx`) files, the types the CLI's `ingest` reads, and skips the rest. A PDF passage in `search_documents` results has the `page` it comes from (PDF and Word new in 4.1.0). Options: `--top-k <n>` sets the default passage count and `--embedder local` is the only embedder. For another embedder, a persistent index or a vector database, build your own server from the [MCP server example](https://github.com/DevilsDev/rag-pipeline-utils/tree/main/examples/mcp-server).
 
 ## Other frameworks
 

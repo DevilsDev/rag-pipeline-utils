@@ -61,7 +61,7 @@ and generation. Add layers as needed.
 
 ## Chunking Markdown along its headings
 
-> **Coming in 4.1.0.**
+> **New in 4.1.0.**
 
 `chunkMarkdown()` splits Markdown at its headings, so a chunk never mixes two sections, and starts each chunk with the headings above it. A chunk retrieved on its own still says what it is about: "Tell your manager on the first day" arrives as part of `# Leave policy` / `## Sick leave`. Each result also lists those headings, for citations or filters.
 

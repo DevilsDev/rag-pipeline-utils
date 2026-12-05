@@ -22,15 +22,15 @@ npm install @devilsdev/rag-pipeline-utils
 
 Node.js 22+. CommonJS, ESM and TypeScript types out of the box.
 
-## New in 4.0
+## New in 4.1
 
-4.0 removes what 3.x deprecated and changes nothing else. If 3.x printed no `RAG_DEP_*` warnings, upgrade as is.
+- **PDF and Word files.** `rag-pipeline ingest` reads `.pdf` (with page numbers) and `.docx` after `npm install unpdf mammoth`. The MCP server reads them out of the box.
+- **Semantic search with no API key.** The `transformers` embedder runs a sentence-embedding model locally: `npm install @huggingface/transformers`.
+- **Markdown chunked by heading.** Each chunk keeps the headings above it; tables and code stay whole.
+- **"I don't know" is judged.** `checkAbstention()`, an `abstention` report on every `checkAnswer`, and `expectAbstain` cases in eval datasets.
+- **`checkAnswer` in your eval tool.** Scorers for promptfoo, Evalite, vitest-evals and Braintrust.
 
-- **Smaller install.** jsdom is an optional peer: run `npm install jsdom` only if you load `.html` files.
-- **`AuditLogger` needs a `logDir`.** The default folder in the working directory is gone.
-- **Compliance reports name their scope.** Pass `tenantId`, or `allTenants: true` for every tenant.
-
-[Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
+Upgrading from 3.x? 4.0 removed only what 3.x deprecated: [Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
 
 > **Upgrading from 3.8.1 or earlier?** Upgrade to 3.8.2 or later for its security fixes; 3.9.0 is recommended. If you store documents with top-level access restrictions in Qdrant, Pinecone, Weaviate or pgvector, re-ingest them: see [3.8.2](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#382---2026-11-09).
 

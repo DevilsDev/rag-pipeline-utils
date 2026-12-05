@@ -152,7 +152,7 @@ Create `.ragrc.json`. In a terminal, `init` runs a setup wizard; with `--no-inte
 
 The wizard steps:
 
-1. **Embedder**: `local` (TF-IDF, offline), `transformers` (coming in 4.1.0: semantic embeddings on this machine, no API key; needs `npm install @huggingface/transformers`), `openai`, `ollama`, `cohere`, or a custom plugin. Provider options are pre-filled with the connector defaults: `embeddingModel` for OpenAI/Cohere, and `baseURL` + `embeddingModel` for Ollama.
+1. **Embedder**: `local` (TF-IDF, offline), `transformers` (new in 4.1.0: semantic embeddings on this machine, no API key; needs `npm install @huggingface/transformers`), `openai`, `ollama`, `cohere`, or a custom plugin. Provider options are pre-filled with the connector defaults: `embeddingModel` for OpenAI/Cohere, and `baseURL` + `embeddingModel` for Ollama.
 2. **Language model**: none (`query` prints the retrieved passages), `openai`, `anthropic` or `ollama` (`model`, plus `baseURL` for Ollama), or a custom plugin.
 3. **Retriever**: `file-store` with an index path (default `.rag/index.json`, relative to the config file), `memory`, or a custom plugin. `memory` does not persist between CLI commands, so documents from `ingest` are gone by the time `query` runs.
 4. **Reranker** (optional): none, `scoring` (BM25, offline) or a custom plugin.
@@ -186,10 +186,10 @@ rag-pipeline ingest handbook.md
 rag-pipeline ingest ./docs --rebuild
 ```
 
-- Supported files: `.md`, `.markdown`, `.html`, `.htm`, `.csv`, `.txt`, and, coming in 4.1.0, `.pdf` and `.docx`.
-- **Coming in 4.1.0:** PDF files are read with unpdf and Word files with mammoth, both optional peer dependencies: run `npm install unpdf mammoth` in your project. A PDF is read page by page, and each chunk keeps its page in `metadata.page`, which `query` shows next to the file (`docs/handbook.pdf, page 2`). Reading a folder without these packages skips its PDF or Word files with one warning (`RAG_SKIPPED_MISSING_PEER`); ingesting one such file on its own fails with `MISSING_DEPENDENCY`. Scanned pages with no text layer give no text, so run OCR on them first. Older `.doc` files are not read; save them as `.docx`.
+- Supported files: `.md`, `.markdown`, `.html`, `.htm`, `.csv`, `.txt`, and, new in 4.1.0, `.pdf` and `.docx`.
+- **New in 4.1.0:** PDF files are read with unpdf and Word files with mammoth, both optional peer dependencies: run `npm install unpdf mammoth` in your project. A PDF is read page by page, and each chunk keeps its page in `metadata.page`, which `query` shows next to the file (`docs/handbook.pdf, page 2`). Reading a folder without these packages skips its PDF or Word files with one warning (`RAG_SKIPPED_MISSING_PEER`); ingesting one such file on its own fails with `MISSING_DEPENDENCY`. Scanned pages with no text layer give no text, so run OCR on them first. Older `.doc` files are not read; save them as `.docx`.
 - HTML files are read with jsdom, an optional peer dependency since 4.0: run `npm install jsdom` in your project to ingest `.html` and `.htm` files. Without it, `ingest` stops at the first HTML file with an error that says so (code `MISSING_DEPENDENCY`). With `npx`, add it with `npx -p jsdom -p @devilsdev/rag-pipeline-utils rag-pipeline ingest ./docs`.
-- Markdown files are chunked along their headings: each chunk holds one section, starts with the headings above it, and keeps code blocks and tables whole when they fit ([Chunking Markdown](./Concepts-Core#chunking-markdown-along-its-headings), coming in 4.1.0). Ingest Markdown again after upgrading to get the new chunks.
+- Markdown files are chunked along their headings: each chunk holds one section, starts with the headings above it, and keeps code blocks and tables whole when they fit ([Chunking Markdown](./Concepts-Core#chunking-markdown-along-its-headings), new in 4.1.0). Ingest Markdown again after upgrading to get the new chunks.
 - Chunks are stored as `<source path>#<chunk number>`; ingesting a file again replaces its previous chunks.
 - The index records which embedder built it. Changing the embedder requires `--rebuild`, which discards the index first.
 - With a retriever that embeds text itself, the pipeline needs no embedder: `ingest` stores the chunks' text and computes no vectors, and `query` sends the question's text. See [No embedder](#no-embedder-a-retriever-that-embeds-text).
@@ -264,7 +264,7 @@ rag-pipeline eval tests.json --baseline eval-main.json \
   --min faithfulness=0.8 --min sourceRecall=0.9 --report eval-summary.md
 ```
 
-The test set is a `.json` file (an array of cases, or `{ "cases": [...] }`) or a `.jsonl` file with one case per line. Each case has a `prompt`, and optionally `expected` (the reference answer), `sourceIds`, `id`, `tags` and `expectAbstain` (`true` when the right answer is "I don't know"; coming in 4.1.0); see the [dataset format](./Evaluation.md#dataset-format). It is validated before anything runs, and every problem is listed with its case.
+The test set is a `.json` file (an array of cases, or `{ "cases": [...] }`) or a `.jsonl` file with one case per line. Each case has a `prompt`, and optionally `expected` (the reference answer), `sourceIds`, `id`, `tags` and `expectAbstain` (`true` when the right answer is "I don't know"; new in 4.1.0); see the [dataset format](./Evaluation.md#dataset-format). It is validated before anything runs, and every problem is listed with its case.
 
 A source id matches a retrieved passage's `id` or its `metadata.source`, so with the CLI's index you can name files: `"sourceIds": ["docs/vacation.md"]` matches the chunk `docs/vacation.md#0`.
 
@@ -284,7 +284,7 @@ A source id matches a retrieved passage's `id` or its `metadata.source`, so with
 
 `--no-condition-check` is new in 3.9.0, with the condition check it turns off.
 
-The metrics are `faithfulness`, `relevance`, `contextPrecision`, `contextRecall` (cases with `expected`), `groundedness`, `citationCoverage`, `sourceRecall` (cases with `sourceIds`) and `abstention` (cases with `expectAbstain`, coming in 4.1.0); see [Run a test set and compare configurations](./Evaluation.md#run-a-test-set-and-compare-configurations). Without an `llm` stage only `sourceRecall` is measured.
+The metrics are `faithfulness`, `relevance`, `contextPrecision`, `contextRecall` (cases with `expected`), `groundedness`, `citationCoverage`, `sourceRecall` (cases with `sourceIds`) and `abstention` (cases with `expectAbstain`, new in 4.1.0); see [Run a test set and compare configurations](./Evaluation.md#run-a-test-set-and-compare-configurations). Without an `llm` stage only `sourceRecall` is measured.
 
 Model answers vary from run to run. Run the same configuration a few times to see how far the scores move, and set `--tolerance` above that.
 
