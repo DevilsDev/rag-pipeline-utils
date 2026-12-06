@@ -241,7 +241,7 @@ Give the judge the base model, not the wrapped one: a judge on the wrapped model
 
 ### Repair the answer
 
-> **New in 4.2.0.**
+> **Coming in 4.2.0.**
 
 The report tells you which sentences the passages don't support; `repair` keeps them from reaching the user. With `repair: true`, `generateText` returns the answer without them ([`repairAnswer`](./Evaluation#repair-the-answer-drop-or-rewrite-unsupported-sentences)), and `streamText` holds each sentence back until it passes the check, then sends it, so the reader still sees the answer arrive sentence by sentence ([`createStreamGuard`](./Evaluation#streams-hold-each-sentence-until-it-passes)).
 

@@ -131,7 +131,7 @@ By default `checkAnswer` still counts an abstaining sentence as unsupported, as 
 
 ### Repair the answer: drop or rewrite unsupported sentences
 
-> **New in 4.2.0.**
+> **Coming in 4.2.0.**
 
 `checkAnswer` reports the sentences the sources don't support. `repairAnswer` takes them out, so what you show is only what the sources say:
 
