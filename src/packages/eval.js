@@ -39,6 +39,7 @@ const { PipelineEvaluator } = require('../evaluate/pipeline-evaluator');
 const { evaluateRagDataset } = require('../evaluate/evaluator');
 const { checkAnswer, normalizeSources } = require('../grounding/check-answer');
 const { checkAbstention } = require('../grounding/abstention');
+const { ParaphraseChecker } = require('../grounding/paraphrase-model');
 const {
   fromAnthropicCitations,
   fromOpenAIFileCitations,
@@ -83,6 +84,7 @@ module.exports = {
   PipelineEvaluator,
   checkAnswer,
   checkAbstention,
+  ParaphraseChecker,
   fromAnthropicCitations,
   fromOpenAIFileCitations,
   verifyCitations,
