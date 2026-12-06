@@ -1,0 +1,260 @@
+{
+  "cases": 788,
+  "startedAt": "2026-12-06T08:41:10.177Z",
+  "results": [
+    {
+      "model": "Xenova/nli-deberta-v3-xsmall",
+      "loadMs": 1061,
+      "pairs": 71,
+      "msPerPair": 14.643563633802819,
+      "lexicalAccuracy": 0.5862944162436549,
+      "byThreshold": [
+        {
+          "threshold": 0.5,
+          "recovered": 34,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6294416243654822,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.7,
+          "recovered": 33,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6281725888324873,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.8,
+          "recovered": 33,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6281725888324873,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.9,
+          "recovered": 31,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6256345177664975,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.95,
+          "recovered": 29,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6230964467005076,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.98,
+          "recovered": 27,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6205583756345178,
+          "falsePassIds": []
+        }
+      ]
+    },
+    {
+      "model": "Xenova/DeBERTa-v3-xsmall-mnli-fever-anli-ling-binary",
+      "loadMs": 3408,
+      "pairs": 71,
+      "msPerPair": 14.553875718309854,
+      "lexicalAccuracy": 0.5862944162436549,
+      "byThreshold": [
+        {
+          "threshold": 0.5,
+          "recovered": 31,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6256345177664975,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.7,
+          "recovered": 30,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6243654822335025,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.8,
+          "recovered": 30,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6243654822335025,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.9,
+          "recovered": 28,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6218274111675127,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.95,
+          "recovered": 26,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6192893401015228,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.98,
+          "recovered": 20,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6116751269035533,
+          "falsePassIds": []
+        }
+      ]
+    },
+    {
+      "model": "Xenova/nli-deberta-v3-small",
+      "loadMs": 3114,
+      "pairs": 71,
+      "msPerPair": 11.637547239436621,
+      "lexicalAccuracy": 0.5862944162436549,
+      "byThreshold": [
+        {
+          "threshold": 0.5,
+          "recovered": 31,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6256345177664975,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.7,
+          "recovered": 31,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6256345177664975,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.8,
+          "recovered": 31,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6256345177664975,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.9,
+          "recovered": 30,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6243654822335025,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.95,
+          "recovered": 30,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6243654822335025,
+          "falsePassIds": []
+        },
+        {
+          "threshold": 0.98,
+          "recovered": 27,
+          "lexicalMisses": 86,
+          "falsePasses": 0,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6205583756345178,
+          "falsePassIds": []
+        }
+      ]
+    },
+    {
+      "model": "Xenova/DeBERTa-v3-base-mnli-fever-anli",
+      "loadMs": 4525,
+      "pairs": 71,
+      "msPerPair": 24.224320352112677,
+      "lexicalAccuracy": 0.5862944162436549,
+      "byThreshold": [
+        {
+          "threshold": 0.5,
+          "recovered": 32,
+          "lexicalMisses": 86,
+          "falsePasses": 1,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6256345177664975,
+          "falsePassIds": ["paraphrase-5"]
+        },
+        {
+          "threshold": 0.7,
+          "recovered": 31,
+          "lexicalMisses": 86,
+          "falsePasses": 1,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6243654822335025,
+          "falsePassIds": ["paraphrase-5"]
+        },
+        {
+          "threshold": 0.8,
+          "recovered": 31,
+          "lexicalMisses": 86,
+          "falsePasses": 1,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6243654822335025,
+          "falsePassIds": ["paraphrase-5"]
+        },
+        {
+          "threshold": 0.9,
+          "recovered": 30,
+          "lexicalMisses": 86,
+          "falsePasses": 1,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6230964467005076,
+          "falsePassIds": ["paraphrase-5"]
+        },
+        {
+          "threshold": 0.95,
+          "recovered": 29,
+          "lexicalMisses": 86,
+          "falsePasses": 1,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6218274111675127,
+          "falsePassIds": ["paraphrase-5"]
+        },
+        {
+          "threshold": 0.98,
+          "recovered": 28,
+          "lexicalMisses": 86,
+          "falsePasses": 1,
+          "lexicalFalsePasses": 240,
+          "accuracy": 0.6205583756345178,
+          "falsePassIds": ["paraphrase-5"]
+        }
+      ]
+    }
+  ],
+  "finishedAt": "2026-12-06T08:41:28.051Z",
+  "note": "node benchmarks/paraphrase-trial.js, Linux x64 container CPU, onnxruntime-node via @huggingface/transformers 3, q8 weights"
+}

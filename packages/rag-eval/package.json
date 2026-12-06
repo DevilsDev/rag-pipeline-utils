@@ -43,5 +43,13 @@
   },
   "dependencies": {
     "@devilsdev/rag-core": "4.1.0"
+  },
+  "peerDependencies": {
+    "@huggingface/transformers": ">=3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@huggingface/transformers": {
+      "optional": true
+    }
   }
 }

@@ -522,7 +522,7 @@ checkConditionConsistency(
 //   sourceSentence: "Remote work is allowed two days per week with manager approval." }
 ```
 
-Not checked: paraphrase (from 3.4.0, `checkAnswer({ judge })` can ask an LLM about sentences that fail for lack of word overlap only; see [Evaluation](./Evaluation#paraphrases-the-optional-llm-judge)), negation expressed without a negation word ("excluded", "denied"), units it does not know (currencies, temperatures), ordinals, a lone "one", and claims that combine facts from several documents.
+Not checked: paraphrase (from 3.4.0, `checkAnswer({ judge })` can ask an LLM about sentences that fail for lack of word overlap only; see [Evaluation](./Evaluation#paraphrases-the-optional-llm-judge); from 4.2.0 `checkAnswer({ paraphrase: new ParaphraseChecker() })` does it with a local model instead, see [Evaluation](./Evaluation#paraphrases-on-your-machine-the-local-check)), negation expressed without a negation word ("excluded", "denied"), units it does not know (currencies, temperatures), ordinals, a lone "one", and claims that combine facts from several documents.
 
 ---
 
