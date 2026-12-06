@@ -5,7 +5,7 @@
  * This is the thin orchestrator that delegates to focused handler modules.
  */
 
-const { Command } = require("commander");
+const { Command, Option, InvalidArgumentError } = require("commander");
 
 const { logger } = require("../utils/logger.js");
 
@@ -41,6 +41,14 @@ function parseNonNegativeInt(value) {
   const n = Number(value);
   if (!Number.isInteger(n) || n < 0) {
     throw new Error(`Expected a non-negative integer, got "${value}"`);
+  }
+  return n;
+}
+
+function parseWeight(value) {
+  const n = Number(value);
+  if (String(value).trim() === "" || !Number.isFinite(n) || n < 0) {
+    throw new InvalidArgumentError("Expected a number of 0 or more.");
   }
   return n;
 }
@@ -141,6 +149,24 @@ class EnhancedCLI {
       .description("Ask a question against the ingested documents")
       .argument("<question>", "Question text")
       .option("--top-k <n>", "Passages to retrieve", parsePositiveInteger, 3)
+      .addOption(
+        new Option(
+          "--mode <mode>",
+          "Search: vector (embeddings), bm25 (keywords) or hybrid (both, fused)",
+        )
+          .choices(["vector", "bm25", "hybrid"])
+          .default("vector"),
+      )
+      .option(
+        "--vector-weight <n>",
+        "Hybrid only: weight of the vector results in the fusion (default 1)",
+        parseWeight,
+      )
+      .option(
+        "--bm25-weight <n>",
+        "Hybrid only: weight of the keyword results in the fusion (default 1)",
+        parseWeight,
+      )
       .option("--json", "Print the result as JSON")
       .option("--streaming", "Print the answer as it is generated")
       .option(

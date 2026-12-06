@@ -40,6 +40,15 @@ page.
   with the judge model or `repair.llm`. The report keeps describing what
   the model wrote, and its new `repair` entry lists what was removed or
   rewritten and whether the delivered answer is grounded.
+- **Keyword and hybrid search in `rag-pipeline query`.** `--mode bm25`
+  ranks the indexed chunks by keyword, with no embedder call, and
+  `--mode hybrid` fuses the vector and BM25 rankings with weighted
+  reciprocal rank fusion; `--vector-weight` and `--bm25-weight` (default
+  1 each) set how much each counts. `--mode vector`, the default, is the
+  search `query` ran before. Both new modes need a retriever that can list
+  its chunks (`file-store`, `pgvector`, `qdrant`, `pinecone`). `--json`
+  adds a `search` key. See
+  [Search modes](https://devilsdev.github.io/rag-pipeline-utils/docs/CLI#search-modes).
 - **Paraphrases checked on your machine.** `checkAnswer({ paraphrase })`
   takes a `ParaphraseChecker`, a small natural language inference model
   (`Xenova/nli-deberta-v3-xsmall`, about 87 MB, downloaded once) run

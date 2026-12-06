@@ -13,6 +13,7 @@ const { embedQuery } = require("../../utils/embed-query");
 const { createRagPipeline } = require("../../core/create-pipeline");
 const { performance } = require("perf_hooks");
 const { instrumentComponents } = require("./instrument");
+const { applySearchMode } = require("./search-mode");
 
 function requireStage(components, stage) {
   if (!components[stage]) {
@@ -380,6 +381,8 @@ async function retrieve({ components, config, configDir, question, topK = 3 }) {
  * @param {number} [params.timeout] - Abort the run after this many ms
  * @param {function(string): void} [params.onToken] - Stream the answer: called
  *   with each token (only with an llm stage)
+ * @param {{mode: string, weights?: {vector: number, bm25: number}}} [params.search]
+ *   - Search mode from resolveSearchMode() (search-mode.js); vector by default
  * @returns {Promise<{answer: string|null, results: Array, citations?: object,
  *   timings: Array<{stage: string, ms: number}>, durationMs: number,
  *   firstTokenMs?: number|null, route?: object}>} `firstTokenMs` (streamed
@@ -394,11 +397,13 @@ async function query({
   components,
   timeout,
   onToken,
+  search,
 }) {
   const loaded = components || loadComponents({ config, configDir });
   // No embedder only for a retriever that embeds text itself
   await embedderOrNone(loaded);
-  const { components: c, timings, captured } = instrumentComponents(loaded);
+  const searched = await applySearchMode(loaded, search);
+  const { components: c, timings, captured } = instrumentComponents(searched);
   const started = performance.now();
 
   const pipeline = createRagPipeline({

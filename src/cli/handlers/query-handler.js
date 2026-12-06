@@ -3,7 +3,8 @@
  * Answers a question from the ingested index. Without an llm stage it prints
  * the retrieved passages instead of an answer.
  *
- * Options: --top-k, --json, --streaming, --timeout, --trace (per-stage
+ * Options: --top-k, --mode (vector, bm25 or hybrid) with --vector-weight and
+ * --bm25-weight for hybrid, --json, --streaming, --timeout, --trace (per-stage
  * timings, and time to first token when streaming), --explain (passage scores and the passages supporting each
  * answer sentence), --stats (latency, estimated tokens and cost). The global
  * --quiet prints only the answer or the passages.
@@ -13,6 +14,7 @@ const { loadCliConfig } = require("../shared/config-context.js");
 const { query } = require("../services/rag-service.js");
 const { CostCalculator } = require("../../cost/cost-calculator.js");
 const { reportCliError } = require("../shared/cli-errors.js");
+const { resolveSearchMode } = require("../services/search-mode.js");
 
 const STAGES = ["embed", "retrieve", "rerank", "generate"];
 
@@ -166,6 +168,13 @@ function printExplanation(explained) {
   console.log(`  Groundedness: ${explained.groundedness.toFixed(2)}`);
 }
 
+/** "bm25", or "hybrid (vector 0.7, bm25 0.3)". */
+function describeSearch({ mode, weights }) {
+  return weights
+    ? `${mode} (vector ${weights.vector}, bm25 ${weights.bm25})`
+    : mode;
+}
+
 /**
  * @param {object} globalOptions - Global CLI options from program.opts()
  * @param {string} question - Query text
@@ -176,9 +185,18 @@ async function handleQuery(globalOptions, question, options = {}) {
     const { config, configDir } = loadCliConfig(globalOptions);
     const topK = options.topK || 3;
     const quiet = Boolean(globalOptions.quiet);
+    const search = resolveSearchMode({
+      mode: options.mode,
+      vectorWeight: options.vectorWeight,
+      bm25Weight: options.bm25Weight,
+    });
 
     if (globalOptions.dryRun) {
-      console.log(`🧪 Dry run: would query the index for: ${question}`);
+      const how =
+        search.mode === "vector"
+          ? ""
+          : ` with ${describeSearch(search)} search`;
+      console.log(`🧪 Dry run: would query the index${how} for: ${question}`);
       return;
     }
 
@@ -194,6 +212,7 @@ async function handleQuery(globalOptions, question, options = {}) {
       question,
       topK,
       timeout: options.timeout,
+      search,
       ...(streaming && { onToken: (t) => process.stdout.write(t) }),
     });
 
@@ -211,6 +230,7 @@ async function handleQuery(globalOptions, question, options = {}) {
         JSON.stringify(
           {
             ...rest,
+            ...(search.mode !== "vector" && { search }),
             ...(options.trace && {
               trace: { stages: stageTimings(timings), totalMs: durationMs },
             }),
@@ -237,6 +257,9 @@ async function handleQuery(globalOptions, question, options = {}) {
       }
     }
 
+    if (search.mode !== "vector" && !quiet) {
+      console.log(`\nSearch: ${describeSearch(search)}`);
+    }
     if (options.explain) printExplanation(explained);
     if (options.trace) printTrace(result);
     if (options.stats) printStats(stats);
