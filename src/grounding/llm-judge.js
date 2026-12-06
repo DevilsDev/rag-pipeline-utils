@@ -332,6 +332,54 @@ const REASON_TEXT = {
   [REASONS.noSources]: 'no sources to check against',
 };
 
+/** How each re-check failure reads after "but". */
+const MISMATCH_TEXT = {
+  [REASONS.numberMismatch]: 'the numbers do not match',
+  [REASONS.polarityMismatch]: 'the negation does not match',
+  [REASONS.conditionMismatch]: 'the sentence leaves out a condition of',
+};
+
+/**
+ * Re-check a sentence that a model (the judge, or the paraphrase check)
+ * says one of `candidates` supports: a candidate counts only when its
+ * numbers match the sentence, a negated sentence shares words with a
+ * negated sentence of it (checkPolarityConsistency passes when nothing is
+ * shared, and a source that negates in other words does not support a
+ * negated sentence: the 3.3 rule), and, unless conditionCheck is false, the
+ * sentence keeps its conditions (an approval, exception or eligibility rule
+ * is never overturned).
+ *
+ * @param {string} sentence
+ * @param {Array<{id: string, content: string}>} candidates
+ * @param {string} answerText - The whole answer, for conditions restated
+ *   in another sentence
+ * @param {boolean} [conditionCheck=true]
+ * @returns {{ok: true, doc: Object}|{ok: false, lexicalReason: string}}
+ */
+function confirmSupport(sentence, candidates, answerText, conditionCheck) {
+  const numeric = candidates.filter(
+    (d) => checkNumericConsistency(sentence, d.content).consistent,
+  );
+  if (numeric.length === 0) {
+    return { ok: false, lexicalReason: REASONS.numberMismatch };
+  }
+  const negated = isNegated(tokenize(sentence));
+  const doc = numeric.find((d) => {
+    const polarity = checkPolarityConsistency(sentence, d.content);
+    return (
+      polarity.consistent && (!negated || polarity.sourceSentence !== null)
+    );
+  });
+  if (!doc) return { ok: false, lexicalReason: REASONS.polarityMismatch };
+  if (
+    conditionCheck !== false &&
+    !checkConditionConsistency(sentence, doc.content, answerText).consistent
+  ) {
+    return { ok: false, lexicalReason: REASONS.conditionMismatch };
+  }
+  return { ok: true, doc };
+}
+
 /**
  * Run the judge on the sentences that failed for lack of overlap and
  * combine its verdicts with the lexical result.
@@ -445,45 +493,20 @@ async function runJudge({ judge, sentences, docs, allowed, conditionCheck }) {
       entry.reason = `judge cited ${ruling.source === null ? 'no source' : `unknown source "${ruling.source}"`}; kept unsupported`;
       return;
     }
-    const numeric = cited.filter(
-      (d) => checkNumericConsistency(entry.sentence, d.content).consistent,
-    );
-    if (numeric.length === 0) {
-      entry.decidedBy = 'lexical';
-      entry.lexicalReason = REASONS.numberMismatch;
-      entry.reason = `judge said supported, but the numbers do not match source "${ruling.source}"; kept unsupported`;
-      return;
-    }
-    // A negated sentence needs a source sentence it shares words with that
-    // is negated too: checkPolarityConsistency passes when nothing is
-    // shared, and a source that negates in other words does not support a
-    // negated sentence (the 3.3 rule).
-    const negated = isNegated(tokenize(entry.sentence));
-    const doc = numeric.find((d) => {
-      const polarity = checkPolarityConsistency(entry.sentence, d.content);
-      return (
-        polarity.consistent && (!negated || polarity.sourceSentence !== null)
-      );
-    });
-    if (!doc) {
-      entry.decidedBy = 'lexical';
-      entry.lexicalReason = REASONS.polarityMismatch;
-      entry.reason = `judge said supported, but the negation does not match source "${ruling.source}"; kept unsupported`;
-      return;
-    }
-    // A dropped condition (an approval, exception or eligibility rule) is
-    // never overturned either
     const answerText = verdicts.map((v) => v.sentence).join(' ');
-    if (
-      conditionCheck !== false &&
-      !checkConditionConsistency(entry.sentence, doc.content, answerText)
-        .consistent
-    ) {
+    const confirmed = confirmSupport(
+      entry.sentence,
+      cited,
+      answerText,
+      conditionCheck,
+    );
+    if (!confirmed.ok) {
       entry.decidedBy = 'lexical';
-      entry.lexicalReason = REASONS.conditionMismatch;
-      entry.reason = `judge said supported, but the sentence leaves out a condition of source "${ruling.source}"; kept unsupported`;
+      entry.lexicalReason = confirmed.lexicalReason;
+      entry.reason = `judge said supported, but ${MISMATCH_TEXT[confirmed.lexicalReason]} source "${ruling.source}"; kept unsupported`;
       return;
     }
+    const doc = confirmed.doc;
     entry.verdict = 'supported';
     entry.sourceId = doc.id;
     entry.reason = ruling.reason || 'judge: supported';
@@ -497,6 +520,8 @@ module.exports = {
   JUDGE_INSTRUCTIONS,
   buildJudgePrompt,
   parseJudgeVerdicts,
+  REASON_TEXT,
   lexicalReasons,
+  confirmSupport,
   runJudge,
 };
