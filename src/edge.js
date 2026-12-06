@@ -50,6 +50,10 @@ const { CitationTracker } = require('./citation/citation-tracker');
 const { checkAnswer, normalizeSources } = require('./grounding/check-answer');
 const { checkAbstention } = require('./grounding/abstention');
 const {
+  repairAnswer,
+  createStreamGuard,
+} = require('./grounding/repair-answer');
+const {
   fromAnthropicCitations,
   fromOpenAIFileCitations,
   verifyCitations,
@@ -158,6 +162,8 @@ module.exports = {
   CitationTracker,
   checkAnswer,
   checkAbstention,
+  repairAnswer,
+  createStreamGuard,
   fromAnthropicCitations,
   fromOpenAIFileCitations,
   verifyCitations,

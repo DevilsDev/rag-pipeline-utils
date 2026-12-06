@@ -239,6 +239,33 @@ providerMetadata.ragPipeline.judge.verdicts; // [{ sentence, verdict, sourceId, 
 
 Give the judge the base model, not the wrapped one: a judge on the wrapped model would retrieve and check its own verdicts. If the judge throws (a rate limit, a network error), the call still returns the answer: its sentences stay unsupported and `ragPipeline.judge.error` says why. With `postGeneration`, PII is redacted from the verdicts too.
 
+### Repair the answer
+
+> **New in 4.2.0.**
+
+The report tells you which sentences the passages don't support; `repair` keeps them from reaching the user. With `repair: true`, `generateText` returns the answer without them ([`repairAnswer`](./Evaluation#repair-the-answer-drop-or-rewrite-unsupported-sentences)), and `streamText` holds each sentence back until it passes the check, then sends it, so the reader still sees the answer arrive sentence by sentence ([`createStreamGuard`](./Evaluation#streams-hold-each-sentence-until-it-passes)).
+
+```javascript no-run
+const model = wrapLanguageModel({
+  model: base,
+  middleware: groundingMiddleware({ retriever, embedder, repair: true }),
+});
+
+const result = streamText({
+  model,
+  prompt: "How many vacation days do I get?",
+});
+for await (const text of result.textStream) process.stdout.write(text);
+
+const { ragPipeline } = await result.providerMetadata;
+ragPipeline.unsupported; // what the model wrote that the passages don't support
+ragPipeline.repair; // { mode, removed, rewritten, usedFallback, grounded, groundedness }
+```
+
+`grounded`, `groundedness` and `unsupported` still describe what the model wrote, so your hallucination metrics don't change; `repair` says what was removed or rewritten and whether the delivered answer is grounded. If nothing survives, the user gets the fallback, "The sources don't contain an answer to this."
+
+`repair: "rewrite"` restates unsupported sentences from the passages instead of dropping them, using the `judge` model, or pass `repair: { mode: "rewrite", llm }` (again the base model, not the wrapped one). Rewrites that still fail the check are dropped. An object also takes `fallback` and `check` (see `repairAnswer`). With `postGeneration`, the stream is already held back until the end for redaction, so the whole answer is repaired at once.
+
 The middleware is a plain object and the package doesn't import the AI SDK, so it works from ESM or CommonJS. It is tested against AI SDK 6 and 7; AI SDK 5 uses the same call shapes but isn't tested. For TypeScript, set `specificationVersion` to your version's middleware version (`"v2"` for 5, `"v3"` for 6, the default, `"v4"` for 7).
 
 ## Mastra

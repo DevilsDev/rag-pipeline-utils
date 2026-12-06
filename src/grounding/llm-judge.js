@@ -499,4 +499,6 @@ module.exports = {
   parseJudgeVerdicts,
   lexicalReasons,
   runJudge,
+  resultText,
+  resultUsage,
 };
