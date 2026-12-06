@@ -141,7 +141,7 @@ function normalizeSources(sources) {
  * @typedef {Object} ParaphraseCheck
  * @property {(pairs: Array<[string, string]>) => Promise<number[]>} entailment
  *   - One probability, 0..1, per [premise, hypothesis] pair
- * @property {number} [threshold=0.9] - Probability from which a sentence
+ * @property {number} [threshold=0.8] - Probability from which a sentence
  *   counts as supported
  * @property {string} [model] - Reported in `paraphrase.model`
  */
@@ -354,7 +354,7 @@ function emptyParaphraseReport(checker) {
     verdicts: [],
     ...(typeof checker.model === 'string' && { model: checker.model }),
     threshold:
-      typeof checker.threshold === 'number' ? checker.threshold : 0.9,
+      typeof checker.threshold === 'number' ? checker.threshold : 0.8,
     pairs: 0,
   };
 }

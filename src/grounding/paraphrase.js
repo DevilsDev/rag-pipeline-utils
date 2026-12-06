@@ -95,7 +95,7 @@ function closestPassages(sentence, passages, limit) {
  */
 async function runParaphrase({ checker, sentences, docs, conditionCheck }) {
   const threshold =
-    typeof checker.threshold === 'number' ? checker.threshold : 0.9;
+    typeof checker.threshold === 'number' ? checker.threshold : 0.8;
   const reasons = lexicalReasons(sentences, docs, undefined, {
     conditionCheck,
   });

@@ -25,7 +25,7 @@ const TRANSFORMERS_HINT =
 const DEFAULT_CONFIG = {
   model: 'Xenova/nli-deberta-v3-xsmall',
   dtype: 'q8',
-  threshold: 0.9,
+  threshold: 0.8,
   batchSize: 16,
 };
 
@@ -85,7 +85,7 @@ class ParaphraseChecker {
    *   text-classification NLI model on the Hugging Face Hub with ONNX weights
    *   and an "entailment" label, or a local path
    * @param {string} [options.dtype='q8'] - Weights to load: 'fp32', 'fp16', 'q8', 'q4'
-   * @param {number} [options.threshold=0.9] - Entailment probability, 0..1,
+   * @param {number} [options.threshold=0.8] - Entailment probability, 0..1,
    *   from which a sentence counts as supported
    * @param {number} [options.batchSize=16] - Pairs per model call
    * @param {string} [options.cacheDir] - Where downloaded models are kept
@@ -95,7 +95,11 @@ class ParaphraseChecker {
    */
   constructor(options = {}) {
     const { importTransformers: importer, ...config } = options;
-    this.config = { ...DEFAULT_CONFIG, ...config };
+    // An option left undefined keeps its default
+    const given = Object.fromEntries(
+      Object.entries(config).filter(([, value]) => value !== undefined),
+    );
+    this.config = { ...DEFAULT_CONFIG, ...given };
     const t = this.config.threshold;
     if (typeof t !== 'number' || !(t > 0 && t <= 1)) {
       throw new TypeError('threshold must be a number above 0 and at most 1');
