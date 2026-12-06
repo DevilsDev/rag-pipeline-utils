@@ -72,6 +72,7 @@ const { chunkMarkdown } = require('./chunking/strategies/markdown');
 const { CitationTracker } = require('./citation/citation-tracker');
 const { checkAnswer, normalizeSources } = require('./grounding/check-answer');
 const { checkAbstention } = require('./grounding/abstention');
+const { ParaphraseChecker } = require('./grounding/paraphrase-model');
 const {
   fromAnthropicCitations,
   fromOpenAIFileCitations,
@@ -282,6 +283,7 @@ module.exports = {
   CitationTracker,
   checkAnswer,
   checkAbstention,
+  ParaphraseChecker,
   fromAnthropicCitations,
   fromOpenAIFileCitations,
   verifyCitations,
