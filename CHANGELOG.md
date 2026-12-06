@@ -14,6 +14,20 @@ page.
 > documents with top-level access restrictions in Qdrant, Pinecone,
 > Weaviate or pgvector: see [3.8.2](#382---2026-11-09).
 
+## [Unreleased]
+
+### Added
+
+- **Keyword and hybrid search in `rag-pipeline query`.** `--mode bm25`
+  ranks the indexed chunks by keyword, with no embedder call, and
+  `--mode hybrid` fuses the vector and BM25 rankings with weighted
+  reciprocal rank fusion; `--vector-weight` and `--bm25-weight` (default
+  1 each) set how much each counts. `--mode vector`, the default, is the
+  search `query` ran before. Both new modes need a retriever that can list
+  its chunks (`file-store`, `pgvector`, `qdrant`, `pinecone`). `--json`
+  adds a `search` key. See
+  [Search modes](https://devilsdev.github.io/rag-pipeline-utils/docs/CLI#search-modes).
+
 ## [4.1.0] - 2026-12-05
 
 A minor release with no breaking changes: PDF and Word files, Markdown

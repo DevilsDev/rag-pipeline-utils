@@ -229,17 +229,21 @@ Answer a question from the index. With an `llm` stage it prints the answer follo
 ```bash
 rag-pipeline query "What is the remote work policy?"
 rag-pipeline query "remote work" --top-k 5 --json
+rag-pipeline query "error ZX-4417" --mode hybrid --bm25-weight 2
 ```
 
-| Option           | Description                                                                                                                                      |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--top-k <n>`    | Passages to retrieve (default 3)                                                                                                                 |
-| `--json`         | Print `{ answer, results, citations }` as JSON (`answer` is `null` and `citations` absent without an `llm`)                                      |
-| `--streaming`    | Print the answer as the model generates it (needs an `llm` stage)                                                                                |
-| `--timeout <ms>` | Abort the query after this many milliseconds, a streamed answer included; exits `1` with `Execution timeout`                                     |
-| `--trace`        | Time spent in each stage: embed, retrieve, rerank, generate. With `--streaming`, also the time to first token; with a `router`, the chosen model |
-| `--explain`      | Each passage's rank and score, and which passages support each sentence of the answer; sentences no passage supports are flagged                 |
-| `--stats`        | Latency, passage count and estimated tokens; estimated cost when the `llm` model is in the [pricing table](./API-Reference.md#pricing_metadata)  |
+| Option                | Description                                                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--top-k <n>`         | Passages to retrieve (default 3)                                                                                                                 |
+| `--mode <mode>`       | How passages are found: `vector` (embeddings, the default), `bm25` (keywords) or `hybrid` (both, fused). See [Search modes](#search-modes)       |
+| `--vector-weight <n>` | With `--mode hybrid`: weight of the vector results in the fusion (default 1)                                                                     |
+| `--bm25-weight <n>`   | With `--mode hybrid`: weight of the keyword results in the fusion (default 1)                                                                    |
+| `--json`              | Print `{ answer, results, citations }` as JSON (`answer` is `null` and `citations` absent without an `llm`)                                      |
+| `--streaming`         | Print the answer as the model generates it (needs an `llm` stage)                                                                                |
+| `--timeout <ms>`      | Abort the query after this many milliseconds, a streamed answer included; exits `1` with `Execution timeout`                                     |
+| `--trace`             | Time spent in each stage: embed, retrieve, rerank, generate. With `--streaming`, also the time to first token; with a `router`, the chosen model |
+| `--explain`           | Each passage's rank and score, and which passages support each sentence of the answer; sentences no passage supports are flagged                 |
+| `--stats`             | Latency, passage count and estimated tokens; estimated cost when the `llm` model is in the [pricing table](./API-Reference.md#pricing_metadata)  |
 
 ```bash
 rag-pipeline query "How many vacation days do I get?" --explain --trace
@@ -248,6 +252,24 @@ rag-pipeline --quiet query "What is the expense limit?"
 ```
 
 With `--json`, `--trace`, `--stats` and `--explain` add `trace`, `stats` and `explanation` keys. Token counts are estimates (about four characters per token), not the provider's count.
+
+### Search modes
+
+**New in 4.2.0.** `--mode` picks how `query` finds passages:
+
+- `vector` (default) embeds the question and asks the configured retriever, as before.
+- `bm25` ranks the indexed chunks by keyword with BM25 (`BM25Search`). The question is not embedded, so no embedder call is made. It finds exact terms that embeddings blur: error codes, ticket ids, product names.
+- `hybrid` runs both and fuses the two rankings with weighted reciprocal rank fusion (`HybridRetriever`). Each side returns up to four times `--top-k` candidates (at least 20) before fusion, so a passage ranked low by one side can be lifted by the other. `--vector-weight` and `--bm25-weight` (default 1 each, 0 or more, not both 0) set how much each ranking counts: `--bm25-weight 2` favours keyword matches.
+
+```bash
+rag-pipeline query "ZX-4417" --mode bm25
+rag-pipeline query "Why does the VPN drop?" --mode hybrid --vector-weight 0.7 --bm25-weight 0.3
+```
+
+- `bm25` and `hybrid` read every indexed chunk from the retriever and index them in memory for the query, so they need a retriever that can list its chunks: `file-store`, `pgvector`, `qdrant` or `pinecone`. With others, `query` stops and says so. On a large remote index this read adds to each query's latency.
+- Scores depend on the mode: cosine similarity for `vector`, a BM25 score for `bm25`, and a fused rank score (small numbers, around 0.03 at most with the default weights) for `hybrid`. Compare them only within one mode.
+- A configured reranker still runs on the results. If one side of a hybrid search fails, the query fails with that error rather than quietly using the other side.
+- Without `--quiet`, a `Search:` line names the mode and weights; with `--json`, a `search` key holds `{ mode, weights? }`. Both are left out for `vector`. `--vector-weight` and `--bm25-weight` without `--mode hybrid` are an error.
 
 ---
 
