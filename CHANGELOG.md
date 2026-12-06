@@ -40,6 +40,20 @@ page.
   with the judge model or `repair.llm`. The report keeps describing what
   the model wrote, and its new `repair` entry lists what was removed or
   rewritten and whether the delivered answer is grounded.
+- **Paraphrases checked on your machine.** `checkAnswer({ paraphrase })`
+  takes a `ParaphraseChecker`, a small natural language inference model
+  (`Xenova/nli-deberta-v3-xsmall`, about 87 MB, downloaded once) run
+  through transformers.js, and rules on the sentences that failed the
+  lexical check for lack of word overlap, as the LLM judge does, with no
+  API key and no model call. A sentence it supports must reach an
+  entailment probability of 0.8 and pass the number, negation and
+  condition checks against its source; `check.paraphrase` reports the
+  verdicts and scores. With `judge` too, the judge only sees what the
+  local check left unsupported. `@huggingface/transformers` is the same
+  optional peer as `TransformersEmbedder`. On the project's 788 labelled
+  cases the default model supports 33 of the 86 correct claims the lexical
+  check fails, and none of the wrong ones it is asked about
+  (`benchmarks/paraphrase-trial.js`).
 
 ## [4.1.0] - 2026-12-05
 

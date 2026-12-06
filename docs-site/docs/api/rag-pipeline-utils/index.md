@@ -54,6 +54,7 @@ RAG Pipeline Utils - TypeScript Definitions
 - [MetricsAggregator](classes/MetricsAggregator.md)
 - [OllamaConnector](classes/OllamaConnector.md)
 - [OpenAIConnector](classes/OpenAIConnector.md)
+- [ParaphraseChecker](classes/ParaphraseChecker.md)
 - [PgVectorRetriever](classes/PgVectorRetriever.md)
 - [PineconeRetriever](classes/PineconeRetriever.md)
 - [PipelineEvaluator](classes/PipelineEvaluator.md)

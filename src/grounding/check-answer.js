@@ -13,6 +13,7 @@ const {
   computeSemanticSimilarity,
 } = require('../evaluate/semantic-similarity');
 const { runJudge } = require('./llm-judge');
+const { runParaphrase } = require('./paraphrase');
 const { checkAbstention } = require('./abstention');
 
 /**
@@ -88,6 +89,8 @@ function normalizeSources(sources) {
  * @property {Array<{id: string, content: string, metadata: Object}>} sources
  *   - The sources as they were checked
  * @property {JudgeReport} [judge] - Only when the `judge` option is given
+ * @property {import('./paraphrase').ParaphraseReport} [paraphrase] - Only
+ *   when the `paraphrase` option is given
  * @property {import('./abstention').AbstentionCheck} abstention - Whether
  *   the answer abstains ("I don't know", "The sources don't say") and,
  *   with a question, whether the sources cover it (see checkAbstention)
@@ -112,7 +115,8 @@ function normalizeSources(sources) {
  * @property {string} reason - Why, in words (the judge's reason when it decided)
  * @property {'supported'|'low_overlap'|'number_mismatch'|'polarity_mismatch'|'condition_mismatch'|'no_sources'} lexicalReason
  *   - What the lexical check found. Only `low_overlap` sentences go to the judge
- * @property {'lexical'|'judge'} decidedBy
+ * @property {'lexical'|'judge'|'paraphrase'} decidedBy - 'paraphrase':
+ *   supported by the local paraphrase check, before the judge was asked
  */
 
 /**
@@ -127,6 +131,19 @@ function normalizeSources(sources) {
  *   text (cut off at its token limit, or a refusal) or not the expected
  *   JSON. Those sentences keep their lexical verdict; checkAnswer doesn't
  *   reject because of a judge reply
+ */
+
+/**
+ * What the `paraphrase` option takes: a ParaphraseChecker, or any object
+ * that scores whether each premise (a source passage) entails its
+ * hypothesis (an answer sentence).
+ *
+ * @typedef {Object} ParaphraseCheck
+ * @property {(pairs: Array<[string, string]>) => Promise<number[]>} entailment
+ *   - One probability, 0..1, per [premise, hypothesis] pair
+ * @property {number} [threshold=0.8] - Probability from which a sentence
+ *   counts as supported
+ * @property {string} [model] - Reported in `paraphrase.model`
  */
 
 /**
@@ -166,6 +183,16 @@ function normalizeSources(sources) {
  *   connector error with code NO_TEXT or MODEL_REFUSED) is a judge error:
  *   the lexical verdicts stand and `judge.error` says why. Any other error
  *   thrown by `judge.generate` is not caught.
+ * @param {ParaphraseCheck} [params.paraphrase] - Opt-in local paraphrase
+ *   check, usually a ParaphraseChecker (a small NLI model run on this
+ *   machine through transformers.js): like the judge, it rules only on
+ *   sentences the lexical check failed for lack of word overlap, and a
+ *   sentence it supports must clear its threshold and pass the number,
+ *   negation and condition checks against the source. `grounded`,
+ *   `groundedness` and `unsupported` combine both checks and `paraphrase`
+ *   reports the verdicts. With a judge too, the judge rules only on the
+ *   sentences the paraphrase check left unsupported, so it is called less
+ *   often, or not at all
  * @param {boolean} [params.allowAbstention=false] - true: sentences that
  *   abstain ("I don't know", "The handbook doesn't say") make no claim, so
  *   they are not unsupported, and groundedness counts the other sentences
@@ -181,6 +208,7 @@ async function checkAnswer({
   embedder,
   evaluate = true,
   judge,
+  paraphrase,
   conditionCheck = true,
   allowAbstention = false,
 } = {}) {
@@ -189,6 +217,11 @@ async function checkAnswer({
   }
   if (judge != null && typeof judge.generate !== 'function') {
     throw new TypeError('judge must have a generate() method');
+  }
+  if (paraphrase != null && typeof paraphrase.entailment !== 'function') {
+    throw new TypeError(
+      'paraphrase must have an entailment() method (use new ParaphraseChecker())',
+    );
   }
   const docs = normalizeSources(sources);
 
@@ -205,6 +238,9 @@ async function checkAnswer({
       evaluation: undefined,
       sources: docs,
       ...(judge != null && { judge: { verdicts: [], calls: 0 } }),
+      ...(paraphrase != null && {
+        paraphrase: emptyParaphraseReport(paraphrase),
+      }),
       abstention,
     };
   }
@@ -218,9 +254,45 @@ async function checkAnswer({
     .map((s) => s.text);
   let groundedness = tracked.groundednessScore;
 
+  let paraphrased;
+  let judgeSentences = sentences;
+  if (paraphrase != null) {
+    paraphrased = await runParaphrase({
+      checker: paraphrase,
+      sentences,
+      docs,
+      conditionCheck,
+    });
+    unsupported = paraphrased.verdicts
+      .filter((v) => v.verdict !== 'supported')
+      .map((v) => v.sentence);
+    groundedness =
+      sentences.length > 0
+        ? (sentences.length - unsupported.length) / sentences.length
+        : 0;
+    // The judge doesn't rule again on what the paraphrase check supported
+    judgeSentences = sentences.map((s, i) =>
+      byParaphrase(paraphrased.verdicts[i])
+        ? { ...s, classification: 'grounded' }
+        : s,
+    );
+  }
+
   let judged;
   if (judge != null) {
-    judged = await runJudge({ judge, sentences, docs, conditionCheck });
+    judged = await runJudge({
+      judge,
+      sentences: judgeSentences,
+      docs,
+      conditionCheck,
+    });
+    if (paraphrased) {
+      judged.verdicts = judged.verdicts.map((v, i) =>
+        byParaphrase(paraphrased.verdicts[i])
+          ? { ...paraphrased.verdicts[i] }
+          : v,
+      );
+    }
     unsupported = judged.verdicts
       .filter((v) => v.verdict !== 'supported')
       .map((v) => v.sentence);
@@ -266,7 +338,24 @@ async function checkAnswer({
     evaluation,
     sources: docs,
     ...(judged && { judge: judged }),
+    ...(paraphrased && { paraphrase: paraphrased }),
     abstention,
+  };
+}
+
+/** A sentence the paraphrase check supported. @private */
+function byParaphrase(verdict) {
+  return verdict.decidedBy === 'paraphrase' && verdict.verdict === 'supported';
+}
+
+/** The paraphrase report of an empty answer. @private */
+function emptyParaphraseReport(checker) {
+  return {
+    verdicts: [],
+    ...(typeof checker.model === 'string' && { model: checker.model }),
+    threshold:
+      typeof checker.threshold === 'number' ? checker.threshold : 0.8,
+    pairs: 0,
   };
 }
 

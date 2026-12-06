@@ -96,6 +96,38 @@ The deterministic check stays in charge:
 
 With a judge, `grounded`, `groundedness` and `unsupported` combine both checks. `citations` and the `evaluation` scores (faithfulness and the rest) stay lexical, so a judged answer can be grounded with a faithfulness below 1. The AI SDK middleware takes the same `judge` option ([Integrations](./Integrations#judge-paraphrases)). `PipelineEvaluator`, the CLI, the test matchers and the Mastra scorers make no model calls.
 
+### Paraphrases on your machine: the local check
+
+From 4.2.0, `paraphrase` does the judge's job for paraphrases with a small natural language inference (NLI) model that runs on your machine through transformers.js: no API key, no model call, nothing sent anywhere once the model is downloaded (about 87 MB for the default, `Xenova/nli-deberta-v3-xsmall`, cached after the first run). It needs `@huggingface/transformers`, the optional peer the [local embedder](./Concepts-Connectors#embedders) uses: `npm install @huggingface/transformers`.
+
+```js no-run
+import { checkAnswer, ParaphraseChecker } from "@devilsdev/rag-pipeline-utils";
+
+// Create it once and reuse it: the model loads on the first check
+const paraphrase = new ParaphraseChecker();
+
+const check = await checkAnswer({
+  answer: "Guests have to show a picture ID at reception.",
+  sources: ["Visitors must present photo identification at the front desk."],
+  paraphrase,
+});
+
+check.grounded; // true
+check.paraphrase.verdicts; // [{ sentence, verdict, sourceId, reason, lexicalReason, decidedBy: "paraphrase", score: 0.97 }]
+check.paraphrase.pairs; // passage and sentence pairs the model scored
+```
+
+It follows the judge's rules:
+
+- **It only rules on sentences that failed for lack of word overlap** (`lexicalReason: "low_overlap"`). Number, negation and condition mismatches are never sent to it.
+- **A sentence it supports must clear the threshold** (an entailment probability of 0.8 by default; `new ParaphraseChecker({ threshold })`) **and the source must pass the number, negation and condition checks** against the sentence, as a judge verdict must.
+- **Each sentence is compared with up to four passages** of two consecutive source sentences, those sharing the most words with it first, so long documents stay within the model's input length and a check takes milliseconds per sentence.
+- **With `judge` too, the judge only sees what the paraphrase check left unsupported**, so it is called less often, and not at all when the local check settles everything. Those sentences show `decidedBy: "paraphrase"` in `check.judge.verdicts`.
+
+`ParaphraseChecker` options: `model` (any text-classification NLI model on the Hugging Face Hub with ONNX weights and an `entailment` label), `dtype` (`"q8"` by default), `threshold`, `batchSize`, `cacheDir` and `localFilesOnly`. Call `load()` to download the model ahead of time and `dispose()` to free it. `paraphrase` also takes any object with an `entailment(pairs)` method that returns one probability per `[premise, hypothesis]` pair, which is how to use it on the `./edge` entry, where `ParaphraseChecker` isn't exported.
+
+How the default was chosen: [`benchmarks/paraphrase-trial.js`](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/benchmarks/paraphrase-trial.js) ran four NLI models on the project's own 788 labelled cases (the judge edge cases, the confirmed loophole-hunt cases and the dropped-condition cases). 86 correct claims fail the lexical check; the xsmall model supports 33 of them at the 0.8 threshold and passes none of the wrong claims it is asked about (their highest score was 0.05), at about 15 ms per pair on a CPU. The larger models did no better, and the largest passed one wrong claim. Results: [`benchmarks/results/paraphrase-trial.json`](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/benchmarks/results/paraphrase-trial.json).
+
 ### "I don't know": abstentions
 
 > **New in 4.1.0.**
