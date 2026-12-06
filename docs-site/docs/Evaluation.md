@@ -161,6 +161,51 @@ check.verdict; // "correct_abstention"
 
 By default `checkAnswer` still counts an abstaining sentence as unsupported, as before 4.1. Pass `allowAbstention: true` to leave such sentences out: they are not in `unsupported`, `groundedness` counts only the other sentences, and an answer that only abstains is grounded. The claims in a partly abstaining answer are still checked.
 
+### Repair the answer: drop or rewrite unsupported sentences
+
+> **Coming in 4.2.0.**
+
+`checkAnswer` reports the sentences the sources don't support. `repairAnswer` takes them out, so what you show is only what the sources say:
+
+```js
+import { repairAnswer } from "@devilsdev/rag-pipeline-utils";
+
+const repaired = await repairAnswer({
+  answer:
+    "Full-time employees receive twenty days of paid vacation per year. They also get a free company car.",
+  sources: [
+    "Full-time employees receive twenty days of paid vacation per year.",
+  ],
+});
+
+repaired.answer; // "Full-time employees receive twenty days of paid vacation per year."
+repaired.removed; // ["They also get a free company car."]
+repaired.before.grounded; // false: the check of the original answer
+repaired.after.grounded; // true: the check of the repaired one
+```
+
+Paragraph breaks and list items between the kept sentences stay as they were. Sentences that abstain ("I don't know …") make no claim, so they are kept. When no sentence survives, the answer becomes `fallback`, by default "The sources don't contain an answer to this.", which `checkAbstention` reads as an abstention; pass your own text, or `null` for an empty answer.
+
+With `mode: "rewrite"` and an `llm` (any LLM with `generate()`, such as `createAiSdkAdapter(...).llm`), the unsupported sentences are restated from the sources in one call. A rewrite is kept only when it passes the check itself; otherwise, or when the LLM fails or replies with something unusable, the sentence is dropped and `error` says why. `rewritten` lists `{ sentence, rewrite }` pairs.
+
+The check is checkAnswer, and every other option goes to it: `judge` lets an LLM accept correct paraphrases, `conditionCheck: false` turns off the condition check. Pass `check`, a function that takes checkAnswer's parameters and returns at least `{ unsupported }`, to use a different check altogether. With a judge, repair checks the answer before and after, usually two judge calls.
+
+#### Streams: hold each sentence until it passes
+
+`createStreamGuard` does the same while the answer streams in. Each sentence is held back until the next one starts, then checked with what was already sent; only sentences the sources support are passed on. It works with any stream of text: the AI SDK, LangChain's `.stream()`, the OpenAI or Anthropic SDKs.
+
+```javascript no-run
+import { createStreamGuard } from "@devilsdev/rag-pipeline-utils";
+
+const guard = createStreamGuard({ sources: docs, question });
+for await (const chunk of stream) process.stdout.write(await guard.push(chunk));
+process.stdout.write(await guard.end());
+
+guard.result().removed; // the sentences that were held back
+```
+
+The reader waits one sentence at most. Sent text can't be taken back, so a sentence is checked only against the ones before it: one whose condition is only stated in a later sentence is held back. With a `judge`, a sentence goes to the judge, alone, only when the lexical check fails it, so a stream costs one judge call per such sentence. `mode: "rewrite"` works here too, one LLM call per failing sentence. In the AI SDK, the middleware's [`repair` option](./Integrations#repair-the-answer) does all of this for `generateText` and `streamText`.
+
 ---
 
 ## **PipelineEvaluator**

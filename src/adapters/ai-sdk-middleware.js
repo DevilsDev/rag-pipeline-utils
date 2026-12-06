@@ -19,6 +19,10 @@
 
 const { createRagPipeline } = require('../core/create-pipeline');
 const { checkAnswer } = require('../grounding/check-answer');
+const {
+  repairAnswer,
+  createStreamGuard,
+} = require('../grounding/repair-answer');
 const { PreRetrievalGuard } = require('../guardrails/pre-retrieval-guard');
 const { RetrievalGuard } = require('../guardrails/retrieval-guard');
 const { PostGenerationGuard } = require('../guardrails/post-generation-guard');
@@ -44,6 +48,16 @@ const METADATA_KEY = 'ragPipeline';
  * @property {boolean} [check=true] - Run checkAnswer on the answer
  * @property {Object} [judge] - An LLM with `generate()` (this library's LLM contract, e.g. `createAiSdkAdapter({ ai, languageModel }).llm`) that rules on the sentences the lexical check failed for lack of word overlap; see checkAnswer. Give it the base model, not the wrapped one, or each judge call is grounded again
  * @property {boolean} [sources=true] - Return the passages as source parts
+ * @property {boolean|'drop'|'rewrite'|Object} [repair=false] - Deliver only
+ *   what the passages support. true or 'drop': unsupported sentences are
+ *   removed (generateText: from the answer, see repairAnswer; streamText:
+ *   each sentence is held back until it passes, see createStreamGuard).
+ *   'rewrite' or `{ mode: 'rewrite', llm }`: they are restated from the
+ *   passages by `llm` (the `judge` when no llm is given), and dropped when
+ *   the rewrite still fails. An object takes RepairOptions (`mode`, `llm`,
+ *   `check`, `fallback`). The report's `grounded`, `groundedness` and
+ *   `unsupported` still describe the model's own answer; `repair` says
+ *   what was changed. Needs `check`
  * @property {Object|boolean} [preRetrieval] - PreRetrievalGuard options (true for defaults): injection detection on the query
  * @property {Object|boolean} [retrieval] - RetrievalGuard options (true for defaults): ACL, minimum score, injection in documents
  * @property {Object|boolean} [postGeneration] - PostGenerationGuard options (true for defaults): PII redaction. Streams are buffered when it is on
@@ -62,6 +76,10 @@ const METADATA_KEY = 'ragPipeline';
  * @property {string[]} [unsupported] - Sentences no passage supports
  * @property {Array<Object>} [citations] - Per-sentence citations
  * @property {Object} [judge] - With the `judge` option: the verdicts, the number of calls, the token usage when known, and `error` when the judge failed (its sentences then stay unsupported)
+ * @property {{mode: string, removed: string[], rewritten: Array<{sentence: string, rewrite: string}>, usedFallback: boolean, grounded: boolean, groundedness: number, error?: string}} [repair]
+ *   - With the `repair` option: the sentences dropped or rewritten, whether
+ *   the fallback replaced the whole answer, and the check of the answer
+ *   that was delivered
  * @property {Object} guardrails - What each enabled guard found
  */
 
@@ -118,6 +136,71 @@ function sourcePart(doc, i) {
 }
 
 /**
+ * The `repair` option as RepairOptions, or null when it is off.
+ * @private
+ */
+function normalizeRepair(repair, judge) {
+  if (repair == null || repair === false) return null;
+  let options;
+  if (repair === true || repair === 'drop') options = { mode: 'drop' };
+  else if (repair === 'rewrite') options = { mode: 'rewrite' };
+  else if (typeof repair === 'object') options = { mode: 'drop', ...repair };
+  else {
+    throw new TypeError(
+      `groundingMiddleware: repair must be true, 'drop', 'rewrite' or an options object`,
+    );
+  }
+  if (options.mode === 'rewrite' && options.llm == null) {
+    if (judge == null) {
+      throw new TypeError(
+        `groundingMiddleware: repair mode 'rewrite' needs repair.llm (or a judge)`,
+      );
+    }
+    options.llm = judge;
+  }
+  return options;
+}
+
+/** The `repair` entry of the report. @private */
+function repairReport(repaired, mode) {
+  const error =
+    repaired.error ||
+    (Array.isArray(repaired.errors) && repaired.errors.length > 0
+      ? repaired.errors.join('; ')
+      : null);
+  return {
+    mode,
+    removed: repaired.removed,
+    rewritten: repaired.rewritten,
+    usedFallback: Boolean(repaired.usedFallback),
+    grounded: Boolean(repaired.after && repaired.after.grounded),
+    groundedness: (repaired.after && repaired.after.groundedness) || 0,
+    ...(error && { error }),
+  };
+}
+
+/**
+ * checkAnswer, except that a judge that throws (rate limit, network) must
+ * not fail the answer: the lexical check stands and `judge.error` says why.
+ * @private
+ */
+async function checkWithFallback(params) {
+  if (params.judge == null) return checkAnswer(params);
+  try {
+    return await checkAnswer(params);
+  } catch (error) {
+    if (params.signal && params.signal.aborted) throw error;
+    const checked = await checkAnswer({ ...params, judge: undefined });
+    checked.judge = {
+      verdicts: [],
+      calls: 1,
+      error: String((error && error.message) || error),
+    };
+    return checked;
+  }
+}
+
+/**
  * Create AI SDK language model middleware that retrieves context for each
  * call and checks the answer against it.
  *
@@ -152,6 +235,7 @@ function groundingMiddleware(options = {}) {
     check = true,
     judge,
     sources = true,
+    repair = false,
     strict = false,
     getQuery,
     onResult,
@@ -167,6 +251,10 @@ function groundingMiddleware(options = {}) {
     throw new TypeError(
       'groundingMiddleware: judge must be an LLM with a generate() method',
     );
+  }
+  const repairOptions = normalizeRepair(repair, judge);
+  if (repairOptions && !check) {
+    throw new TypeError('groundingMiddleware: repair needs check');
   }
   if (pipeline && typeof pipeline.run !== 'function') {
     throw new TypeError(
@@ -286,8 +374,29 @@ function groundingMiddleware(options = {}) {
     return { ...params, prompt, providerOptions };
   }
 
-  /** Check (and redact) an answer; returns the text to show and the report. */
-  async function finish(text, state) {
+  /** The check repair runs: the caller's, or checkAnswer with the judge fallback. */
+  const repairCheck = (params) =>
+    repairOptions && repairOptions.check
+      ? repairOptions.check(params)
+      : checkWithFallback(params);
+
+  /** A stream guard for one text part, when streams are repaired. */
+  const streamGuard = (state) =>
+    createStreamGuard({
+      ...repairOptions,
+      check: repairCheck,
+      sources: state.docs,
+      question: state.query,
+      ...(judge != null && { judge }),
+      ...(state.signal && { signal: state.signal }),
+    });
+
+  /**
+   * Check (repair, and redact) an answer; returns the text to show and the
+   * report. `streamed` is the stream guards' result when the stream was
+   * repaired as it went.
+   */
+  async function finish(text, state, streamed) {
     const report = {
       query: state.query,
       sources: state.docs.map((doc, i) => ({
@@ -303,21 +412,37 @@ function groundingMiddleware(options = {}) {
         sources: state.docs,
       };
       let checked;
-      if (judge != null) {
-        // A judge that throws (rate limit, network) must not fail the answer:
-        // fall back to the lexical check, so its sentences stay unsupported.
-        try {
-          checked = await checkAnswer({ ...input, judge });
-        } catch (error) {
-          checked = await checkAnswer(input);
-          checked.judge = {
-            verdicts: [],
-            calls: 1,
-            error: String((error && error.message) || error),
-          };
-        }
+      if (repairOptions && !streamed) {
+        const repaired = await repairAnswer({
+          ...repairOptions,
+          ...input,
+          ...(judge != null && { judge }),
+          ...(state.signal && { signal: state.signal }),
+          check: repairCheck,
+        });
+        // The report describes the model's own answer, as without repair
+        // (abstaining sentences, which repair keeps, are not unsupported).
+        checked = repaired.before;
+        text = repaired.answer;
+        report.repair = repairReport(repaired, repairOptions.mode);
       } else {
-        checked = await checkAnswer(input);
+        checked = await checkWithFallback({
+          ...input,
+          ...(judge != null && { judge }),
+        });
+        if (streamed) {
+          const after = await repairCheck({
+            ...input,
+            answer: streamed.delivered,
+            allowAbstention: true,
+            evaluate: false,
+            ...(judge != null && { judge }),
+          });
+          report.repair = repairReport(
+            { ...streamed, after },
+            repairOptions.mode,
+          );
+        }
       }
       report.grounded = checked.grounded;
       report.groundedness = checked.groundedness;
@@ -349,6 +474,16 @@ function groundingMiddleware(options = {}) {
         report.unsupported = report.unsupported.map((s) =>
           postGuard.redact(s, found),
         );
+      }
+      if (report.repair) {
+        report.repair = {
+          ...report.repair,
+          removed: report.repair.removed.map((r) => postGuard.redact(r, found)),
+          rewritten: report.repair.rewritten.map((r) => ({
+            sentence: postGuard.redact(r.sentence, found),
+            rewrite: postGuard.redact(r.rewrite, found),
+          })),
+        };
       }
       if (report.citations) {
         report.citations = report.citations.map((c) => ({
@@ -431,16 +566,47 @@ function groundingMiddleware(options = {}) {
       // Redaction needs the whole answer, so with the post-generation guard
       // the text is held back and sent, redacted, when the model finishes.
       const buffer = Boolean(postGuard);
+      // With repair (and no buffering), each text part goes through a stream
+      // guard that passes a sentence on once it is checked.
+      const guarded = Boolean(repairOptions) && !buffer;
       let text = '';
       let textId = null;
+      let guard = null;
+      const guardResults = [];
+
+      const withDelta = (part, delta) => ({
+        ...part,
+        ...('textDelta' in part && !('delta' in part)
+          ? { textDelta: delta }
+          : { delta }),
+      });
+      const endGuard = async (controller, id) => {
+        if (!guard) return;
+        const out = await guard.end();
+        if (out) controller.enqueue({ type: 'text-delta', id, delta: out });
+        guardResults.push(guard.result());
+        guard = null;
+      };
 
       const stream = result.stream.pipeThrough(
         new TransformStream({
           async transform(part, controller) {
             if (part.type === 'text-delta') {
-              text += part.delta ?? part.textDelta ?? '';
+              const delta = part.delta ?? part.textDelta ?? '';
+              text += delta;
               textId = textId ?? part.id;
+              if (guarded) {
+                if (!guard) guard = streamGuard(state);
+                const out = await guard.push(delta);
+                if (out) controller.enqueue(withDelta(part, out));
+                return;
+              }
               if (!buffer) controller.enqueue(part);
+              return;
+            }
+            if (guarded && part.type === 'text-end') {
+              await endGuard(controller, part.id ?? textId ?? 'text-0');
+              controller.enqueue(part);
               return;
             }
             if (
@@ -451,7 +617,17 @@ function groundingMiddleware(options = {}) {
               return;
             }
             if (part.type === 'finish') {
-              const { output, report } = await finish(text, state);
+              await endGuard(controller, textId ?? 'text-0');
+              const streamed = guarded
+                ? {
+                    delivered: guardResults.map((r) => r.delivered).join(''),
+                    removed: guardResults.flatMap((r) => r.removed),
+                    rewritten: guardResults.flatMap((r) => r.rewritten),
+                    usedFallback: guardResults.some((r) => r.usedFallback),
+                    errors: guardResults.flatMap((r) => r.errors),
+                  }
+                : undefined;
+              const { output, report } = await finish(text, state, streamed);
               if (buffer && output) {
                 const id = textId ?? 'text-0';
                 controller.enqueue({ type: 'text-start', id });

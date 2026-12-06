@@ -524,4 +524,6 @@ module.exports = {
   lexicalReasons,
   confirmSupport,
   runJudge,
+  resultText,
+  resultUsage,
 };

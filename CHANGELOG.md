@@ -18,6 +18,28 @@ page.
 
 ### Added
 
+- **`repairAnswer()`: drop or rewrite what the sources don't support.**
+  It checks an answer with `checkAnswer` and removes every unsupported
+  sentence, keeping paragraph breaks and list items, then checks the
+  result again (`before` and `after`). Sentences that abstain are kept,
+  and an answer with nothing left becomes a fallback abstention ("The
+  sources don't contain an answer to this."). With `mode: "rewrite"` and
+  an `llm`, unsupported sentences are restated from the sources in one
+  call; a rewrite is kept only when it passes the check, and an LLM error
+  or unusable reply drops the sentence. Every other option (`judge`,
+  `conditionCheck`, ...) goes to `checkAnswer`, and `check` swaps in a
+  check of your own.
+- **`createStreamGuard()`: check a streamed answer sentence by sentence.**
+  Each sentence is held back until the next one starts, checked with what
+  was already sent, and passed on only when the sources support it (or
+  rewritten, in `mode: "rewrite"`). It works with any stream of text
+  chunks.
+- **`groundingMiddleware({ repair })` for the AI SDK.** `repair: true`
+  drops unsupported sentences from `generateText` answers and holds each
+  `streamText` sentence until it passes; `repair: "rewrite"` restates them
+  with the judge model or `repair.llm`. The report keeps describing what
+  the model wrote, and its new `repair` entry lists what was removed or
+  rewritten and whether the delivered answer is grounded.
 - **Keyword and hybrid search in `rag-pipeline query`.** `--mode bm25`
   ranks the indexed chunks by keyword, with no embedder call, and
   `--mode hybrid` fuses the vector and BM25 rankings with weighted

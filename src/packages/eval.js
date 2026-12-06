@@ -41,6 +41,10 @@ const { checkAnswer, normalizeSources } = require('../grounding/check-answer');
 const { checkAbstention } = require('../grounding/abstention');
 const { ParaphraseChecker } = require('../grounding/paraphrase-model');
 const {
+  repairAnswer,
+  createStreamGuard,
+} = require('../grounding/repair-answer');
+const {
   fromAnthropicCitations,
   fromOpenAIFileCitations,
   verifyCitations,
@@ -84,6 +88,8 @@ module.exports = {
   PipelineEvaluator,
   checkAnswer,
   checkAbstention,
+  repairAnswer,
+  createStreamGuard,
   ParaphraseChecker,
   fromAnthropicCitations,
   fromOpenAIFileCitations,
