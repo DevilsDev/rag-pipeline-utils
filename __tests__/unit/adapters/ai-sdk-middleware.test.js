@@ -621,3 +621,127 @@ const nodeMajor = Number(process.versions.node.split(".")[0]);
     expect(run.status).toBe(0);
   });
 });
+
+describe("groundingMiddleware with repair", () => {
+  const VACATION =
+    "Full-time employees receive twenty days of paid vacation per year.";
+  const REMOTE =
+    "Remote work is allowed two days per week with manager approval.";
+  const CAR = "Employees also get a free company car.";
+  const PROMPT = "How many vacation days and remote work days do I get?";
+
+  const wrapped = (model, options) =>
+    ai.wrapLanguageModel({
+      model,
+      middleware: groundingMiddleware({
+        retriever: bm25(),
+        topK: 2,
+        ...options,
+      }),
+    });
+
+  test("generateText: drops unsupported sentences and reports them", async () => {
+    const result = await ai.generateText({
+      model: wrapped(mockModel(`${VACATION} ${CAR} ${REMOTE}`).model, {
+        repair: true,
+      }),
+      prompt: PROMPT,
+    });
+    expect(result.text).toBe(`${VACATION} ${REMOTE}`);
+    const report = result.providerMetadata.ragPipeline;
+    // The report still describes what the model wrote
+    expect(report.grounded).toBe(false);
+    expect(report.unsupported).toEqual([CAR]);
+    expect(report.repair).toEqual({
+      mode: "drop",
+      removed: [CAR],
+      rewritten: [],
+      usedFallback: false,
+      grounded: true,
+      groundedness: 1,
+    });
+  });
+
+  test("generateText: rewrites with the given llm", async () => {
+    const llm = {
+      generate: async () =>
+        JSON.stringify([{ sentence: 1, rewrite: VACATION }]),
+    };
+    const result = await ai.generateText({
+      model: wrapped(
+        mockModel(`Staff get thirty vacation days. ${REMOTE}`).model,
+        { repair: { mode: "rewrite", llm } },
+      ),
+      prompt: PROMPT,
+    });
+    expect(result.text).toBe(`${VACATION} ${REMOTE}`);
+    expect(result.providerMetadata.ragPipeline.repair.rewritten).toEqual([
+      { sentence: "Staff get thirty vacation days.", rewrite: VACATION },
+    ]);
+  });
+
+  test("streamText: holds each sentence until it passes", async () => {
+    const answer = `${VACATION} ${CAR} ${REMOTE}`;
+    const chunks = answer.match(/.{1,9}/gs);
+    const result = ai.streamText({
+      model: wrapped(mockModel(answer, chunks).model, { repair: "drop" }),
+      prompt: PROMPT,
+    });
+    const deltas = [];
+    for await (const delta of result.textStream) deltas.push(delta);
+    expect(deltas.join("")).toBe(`${VACATION} ${REMOTE}`);
+    // The first sentence goes out as soon as the next one starts
+    expect(deltas[0]).toBe(VACATION);
+    expect(deltas.join("")).not.toContain("car");
+
+    const report = (await result.providerMetadata).ragPipeline;
+    expect(report.unsupported).toEqual([CAR]);
+    expect(report.repair).toMatchObject({
+      mode: "drop",
+      removed: [CAR],
+      grounded: true,
+    });
+    expect((await result.sources).map((s) => s.id).sort()).toEqual([
+      "remote",
+      "vacation",
+    ]);
+  });
+
+  test("streamText: sends the fallback when nothing passes", async () => {
+    const result = ai.streamText({
+      model: wrapped(mockModel(CAR).model, { repair: true }),
+      prompt: PROMPT,
+    });
+    let text = "";
+    for await (const delta of result.textStream) text += delta;
+    expect(text).toBe("The sources don't contain an answer to this.");
+    const report = (await result.providerMetadata).ragPipeline;
+    expect(report.repair.usedFallback).toBe(true);
+  });
+
+  test("streamText with the post-generation guard repairs the whole answer", async () => {
+    const answer = `${VACATION} ${CAR}`;
+    const result = ai.streamText({
+      model: wrapped(mockModel(answer, answer.match(/.{1,9}/gs)).model, {
+        repair: true,
+        postGeneration: true,
+      }),
+      prompt: PROMPT,
+    });
+    const deltas = [];
+    for await (const delta of result.textStream) deltas.push(delta);
+    expect(deltas).toEqual([VACATION]);
+  });
+
+  test("rejects bad repair options", () => {
+    expect(() =>
+      groundingMiddleware({ retriever: bm25(), repair: "fix" }),
+    ).toThrow(/repair/);
+    expect(() =>
+      groundingMiddleware({ retriever: bm25(), repair: "rewrite" }),
+    ).toThrow(/repair.llm/);
+    expect(() =>
+      groundingMiddleware({ retriever: bm25(), repair: true, check: false }),
+    ).toThrow(/check/);
+  });
+});
