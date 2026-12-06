@@ -255,7 +255,7 @@ With `--json`, `--trace`, `--stats` and `--explain` add `trace`, `stats` and `ex
 
 ### Search modes
 
-**New in 4.2.0.** `--mode` picks how `query` finds passages:
+**Coming in 4.2.0.** `--mode` picks how `query` finds passages:
 
 - `vector` (default) embeds the question and asks the configured retriever, as before.
 - `bm25` ranks the indexed chunks by keyword with BM25 (`BM25Search`). The question is not embedded, so no embedder call is made. It finds exact terms that embeddings blur: error codes, ticket ids, product names.
