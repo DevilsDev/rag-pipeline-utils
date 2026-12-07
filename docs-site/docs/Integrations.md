@@ -89,7 +89,7 @@ Typical uses: log a warning or block a response when `grounded` is false, show c
 
 ### Agents: check against what the tools returned
 
-> **Coming in 4.2.0.**
+> **New in 4.2.0.**
 
 An agent answers from its tool calls as much as from documents: the order it looked up, the account balance an API returned, the passages its search tool found. Pass those as `toolResults` and `checkAnswer` checks the answer against them, with or without `sources`:
 
@@ -302,7 +302,7 @@ Give the judge the base model, not the wrapped one: a judge on the wrapped model
 
 ### Repair the answer
 
-> **Coming in 4.2.0.**
+> **New in 4.2.0.**
 
 The report tells you which sentences the passages don't support; `repair` keeps them from reaching the user. With `repair: true`, `generateText` returns the answer without them ([`repairAnswer`](./Evaluation#repair-the-answer-drop-or-rewrite-unsupported-sentences)), and `streamText` holds each sentence back until it passes the check, then sends it, so the reader still sees the answer arrive sentence by sentence ([`createStreamGuard`](./Evaluation#streams-hold-each-sentence-until-it-passes)).
 
@@ -329,7 +329,7 @@ ragPipeline.repair; // { mode, removed, rewritten, usedFallback, grounded, groun
 
 ### Agents with tools
 
-> **Coming in 4.2.0.**
+> **New in 4.2.0.**
 
 When the model calls tools, `toolResults: true` checks each answer against what they returned as well: every tool result in the prompt, which is where `generateText` and `streamText` put them between steps. With it, `retriever` is optional. Without one, nothing is retrieved or added to the prompt, and the answer is checked against the tool results alone:
 
@@ -533,15 +533,15 @@ In Claude Desktop, and other clients with an `mcpServers` config:
 
 It serves two read-only tools:
 
-| Tool               | Input                                     | Returns                                                                                                                            |
-| ------------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `search_documents` | `query`, `topK` (1–20, default 4), `mode` | `{ mode, passages: [{ id, source, score, text }] }`, best first; `mode` is `vector`, `bm25` or `hybrid`                            |
-| `check_answer`     | `answer`, `question`, `sources`, `topK`   | `checkAnswer` on the answer: `grounded`, `groundedness`, `unsupported` sentences, `citations` per sentence, the `sources` checked  |
-| `repair_answer`    | `answer`, `question`, `sources`, `topK`   | `repairAnswer` on the answer: the repaired `answer`, the `removed` sentences, and the check `before` and `after` (coming in 4.2.0) |
+| Tool               | Input                                     | Returns                                                                                                                           |
+| ------------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `search_documents` | `query`, `topK` (1–20, default 4), `mode` | `{ mode, passages: [{ id, source, score, text }] }`, best first; `mode` is `vector`, `bm25` or `hybrid`                           |
+| `check_answer`     | `answer`, `question`, `sources`, `topK`   | `checkAnswer` on the answer: `grounded`, `groundedness`, `unsupported` sentences, `citations` per sentence, the `sources` checked |
+| `repair_answer`    | `answer`, `question`, `sources`, `topK`   | `repairAnswer` on the answer: the repaired `answer`, the `removed` sentences, and the check `before` and `after` (new in 4.2.0)   |
 
 `check_answer` checks against the `sources` you pass, as strings or `{ id, text }`; without them, it retrieves passages for the question and answer from the index. Passage text comes from your files, and the tool descriptions tell the client to treat it as data, not instructions.
 
-The server reads Markdown, HTML, CSV, text, PDF and Word (`.docx`) files, the types the CLI's `ingest` reads, and skips the rest. A PDF passage in `search_documents` results has the `page` it comes from (PDF and Word new in 4.1.0). Options: `--top-k <n>` sets the default passage count, `--search-mode` the default search (`vector`, `bm25` keyword or `hybrid`, coming in 4.2.0), and `--embedder local` is the only embedder. `--paraphrase` (coming in 4.2.0) adds the [local paraphrase check](./Evaluation.md) to `check_answer` and `repair_answer`; it needs `@huggingface/transformers` and downloads an 87 MB model once. Coming in 4.2.0, the server is built on the v2 MCP TypeScript SDK, so it speaks the 2026-07-28 MCP specification and still serves clients that use the 2025 `initialize` handshake. For another embedder, a persistent index or a vector database, build your own server from the [MCP server example](https://github.com/DevilsDev/rag-pipeline-utils/tree/main/examples/mcp-server).
+The server reads Markdown, HTML, CSV, text, PDF and Word (`.docx`) files, the types the CLI's `ingest` reads, and skips the rest. A PDF passage in `search_documents` results has the `page` it comes from (PDF and Word new in 4.1.0). Options: `--top-k <n>` sets the default passage count, `--search-mode` the default search (`vector`, `bm25` keyword or `hybrid`, new in 4.2.0), and `--embedder local` is the only embedder. `--paraphrase` (new in 4.2.0) adds the [local paraphrase check](./Evaluation.md) to `check_answer` and `repair_answer`; it needs `@huggingface/transformers` and downloads an 87 MB model once. New in 4.2.0, the server is built on the v2 MCP TypeScript SDK, so it speaks the 2026-07-28 MCP specification and still serves clients that use the 2025 `initialize` handshake. For another embedder, a persistent index or a vector database, build your own server from the [MCP server example](https://github.com/DevilsDev/rag-pipeline-utils/tree/main/examples/mcp-server).
 
 ## Other frameworks
 

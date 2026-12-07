@@ -257,7 +257,7 @@ With `--json`, `--trace`, `--stats` and `--explain` add `trace`, `stats` and `ex
 
 ### Search modes
 
-**Coming in 4.2.0.** `--mode` picks how `query` finds passages:
+**New in 4.2.0.** `--mode` picks how `query` finds passages:
 
 - `vector` (default) embeds the question and asks the configured retriever, as before.
 - `bm25` ranks the indexed chunks by keyword with BM25 (`BM25Search`). The question is not embedded, so no embedder call is made. It finds exact terms that embeddings blur: error codes, ticket ids, product names.
@@ -275,7 +275,7 @@ rag-pipeline query "Why does the VPN drop?" --mode hybrid --vector-weight 0.7 --
 
 ### Reranking
 
-**Coming in 4.2.0.** `--rerank` reranks the passages with a cross-encoder, a model that reads the question and each passage together and scores how well the passage answers it. It runs on this machine with transformers.js: no API key, and no text leaves the machine. It works with every `--mode`.
+**New in 4.2.0.** `--rerank` reranks the passages with a cross-encoder, a model that reads the question and each passage together and scores how well the passage answers it. It runs on this machine with transformers.js: no API key, and no text leaves the machine. It works with every `--mode`.
 
 ```bash
 npm install @huggingface/transformers

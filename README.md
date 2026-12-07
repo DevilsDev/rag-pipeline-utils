@@ -22,13 +22,13 @@ npm install @devilsdev/rag-pipeline-utils
 
 Node.js 22+. CommonJS, ESM and TypeScript types out of the box.
 
-## New in 4.1
+## New in 4.2
 
-- **PDF and Word files.** `rag-pipeline ingest` reads `.pdf` (with page numbers) and `.docx` after `npm install unpdf mammoth`. The MCP server reads them out of the box.
-- **Semantic search with no API key.** The `transformers` embedder runs a sentence-embedding model locally: `npm install @huggingface/transformers`.
-- **Markdown chunked by heading.** Each chunk keeps the headings above it; tables and code stay whole.
-- **"I don't know" is judged.** `checkAbstention()`, an `abstention` report on every `checkAnswer`, and `expectAbstain` cases in eval datasets.
-- **`checkAnswer` in your eval tool.** Scorers for promptfoo, Evalite, vitest-evals and Braintrust.
+- **Fix answers, not just flag them.** `repairAnswer()` drops or rewrites the sentences the sources don't support, `createStreamGuard()` does it while streaming, and `groundingMiddleware({ repair })` does it in the AI SDK.
+- **Checked against tool results.** `checkAnswer({ toolResults })` checks an agent's answer against what its tools returned.
+- **Local paraphrase check and reranker.** `ParaphraseChecker` and `CrossEncoderReranker` run small models on your machine, with no API key: `npm install @huggingface/transformers`.
+- **Keyword and hybrid search.** `rag-pipeline query --mode bm25|hybrid` and `--rerank`, and the same modes in the MCP server.
+- **Nested restrictions.** "if returned within 30 days unless damaged" is two conditions, and dropping either one fails.
 
 Upgrading from 3.x? 4.0 removed only what 3.x deprecated: [Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
 

@@ -14,7 +14,19 @@ page.
 > documents with top-level access restrictions in Qdrant, Pinecone,
 > Weaviate or pgvector: see [3.8.2](#382---2026-11-09).
 
-## [Unreleased]
+## [4.2.0] - 2026-12-07
+
+A minor release with no breaking changes, about trusting answers and running
+locally: unsupported sentences are dropped or rewritten (`repairAnswer`, a
+streaming guard and `groundingMiddleware({ repair })`), paraphrases and
+reranking run on your machine with no API key, agents' answers are checked
+against what their tools returned, and the CLI and MCP server search by
+keyword or both. The MCP server moves to the 2026-07-28 MCP specification,
+and an Ionic example runs retrieval, generation and the check on the phone.
+The condition check now reads nested restrictions, so an answer that drops
+one ("unless damaged") fails where it passed before. The scoped packages,
+`@devilsdev/rag-mcp-server` and `create-rag-pipeline` are released at 4.2.0
+too.
 
 ### Added
 
