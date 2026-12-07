@@ -443,14 +443,15 @@ In Claude Desktop, and other clients with an `mcpServers` config:
 
 It serves two read-only tools:
 
-| Tool               | Input                                   | Returns                                                                                                                           |
-| ------------------ | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `search_documents` | `query`, `topK` (1–20, default 4)       | `{ passages: [{ id, source, score, text }] }`, best first                                                                         |
-| `check_answer`     | `answer`, `question`, `sources`, `topK` | `checkAnswer` on the answer: `grounded`, `groundedness`, `unsupported` sentences, `citations` per sentence, the `sources` checked |
+| Tool               | Input                                     | Returns                                                                                                                           |
+| ------------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `search_documents` | `query`, `topK` (1–20, default 4), `mode` | `{ mode, passages: [{ id, source, score, text }] }`, best first; `mode` is `vector`, `bm25` or `hybrid`                           |
+| `check_answer`     | `answer`, `question`, `sources`, `topK`   | `checkAnswer` on the answer: `grounded`, `groundedness`, `unsupported` sentences, `citations` per sentence, the `sources` checked |
+| `repair_answer`    | `answer`, `question`, `sources`, `topK`   | `repairAnswer` on the answer: the repaired `answer`, the `removed` sentences, and the check `before` and `after` (new in 4.2.0)   |
 
 `check_answer` checks against the `sources` you pass, as strings or `{ id, text }`; without them, it retrieves passages for the question and answer from the index. Passage text comes from your files, and the tool descriptions tell the client to treat it as data, not instructions.
 
-The server reads Markdown, HTML, CSV, text, PDF and Word (`.docx`) files, the types the CLI's `ingest` reads, and skips the rest. A PDF passage in `search_documents` results has the `page` it comes from (PDF and Word new in 4.1.0). Options: `--top-k <n>` sets the default passage count and `--embedder local` is the only embedder. For another embedder, a persistent index or a vector database, build your own server from the [MCP server example](https://github.com/DevilsDev/rag-pipeline-utils/tree/main/examples/mcp-server).
+The server reads Markdown, HTML, CSV, text, PDF and Word (`.docx`) files, the types the CLI's `ingest` reads, and skips the rest. A PDF passage in `search_documents` results has the `page` it comes from (PDF and Word new in 4.1.0). Options: `--top-k <n>` sets the default passage count, `--search-mode` the default search (`vector`, `bm25` keyword or `hybrid`, new in 4.2.0), and `--embedder local` is the only embedder. `--paraphrase` (new in 4.2.0) adds the [local paraphrase check](./Evaluation.md) to `check_answer` and `repair_answer`; it needs `@huggingface/transformers` and downloads an 87 MB model once. Since 4.2.0 the server is built on the v2 MCP TypeScript SDK: it speaks the 2026-07-28 MCP specification and still serves clients that use the 2025 `initialize` handshake. For another embedder, a persistent index or a vector database, build your own server from the [MCP server example](https://github.com/DevilsDev/rag-pipeline-utils/tree/main/examples/mcp-server).
 
 ## Other frameworks
 

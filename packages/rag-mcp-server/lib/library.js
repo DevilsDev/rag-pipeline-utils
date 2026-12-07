@@ -31,21 +31,28 @@ function load(name, entry) {
   }
 }
 
-const { ChunkingEngine, MemoryRetriever } = load(
+const { ChunkingEngine, MemoryRetriever, BM25Search, HybridRetriever } = load(
   "@devilsdev/rag-core",
   "core.js",
 );
 const { LocalEmbedder } = load("@devilsdev/rag-connectors", "connectors.js");
-const { checkAnswer, splitSentences, splitClauses } = load(
-  "@devilsdev/rag-eval",
-  "eval.js",
-);
+const {
+  checkAnswer,
+  repairAnswer,
+  ParaphraseChecker,
+  splitSentences,
+  splitClauses,
+} = load("@devilsdev/rag-eval", "eval.js");
 
 module.exports = {
   ChunkingEngine,
   MemoryRetriever,
+  BM25Search,
+  HybridRetriever,
   LocalEmbedder,
   checkAnswer,
+  repairAnswer,
+  ParaphraseChecker,
   splitSentences,
   splitClauses,
 };

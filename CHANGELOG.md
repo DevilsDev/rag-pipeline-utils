@@ -63,6 +63,35 @@ page.
   cases the default model supports 33 of the 86 correct claims the lexical
   check fails, and none of the wrong ones it is asked about
   (`benchmarks/paraphrase-trial.js`).
+- **`repair_answer` in the MCP server.** It takes the same inputs as
+  `check_answer` and runs `repairAnswer`: the answer comes back with every
+  unsupported sentence removed, with the `removed` sentences and the
+  check `before` and `after`. It runs in the check worker, under the same
+  input and time limits as `check_answer`.
+- **Keyword and hybrid search in the MCP server.** `search_documents` takes
+  `mode: "vector" | "bm25" | "hybrid"`, the same modes as
+  `rag-pipeline query --mode`, and `--search-mode` (env
+  `RAG_MCP_SEARCH_MODE`) sets the default, which `check_answer` and
+  `repair_answer` also use to retrieve. The server builds a BM25 index next
+  to the TF-IDF one when it starts.
+- **`--paraphrase` for the MCP server.** It adds the local paraphrase check
+  (`ParaphraseChecker`) to `check_answer` and `repair_answer`, whose
+  results gain `paraphrased`: the sentences the model supported, with the
+  source and score. The model loads once at startup (and downloads the
+  first time), so a missing `@huggingface/transformers` stops the server
+  with a clear error instead of failing each check. Off by default.
+
+### Changed
+
+- **`@devilsdev/rag-mcp-server` speaks the 2026-07-28 MCP specification.**
+  It moves from `@modelcontextprotocol/sdk` 1.x to the v2 MCP TypeScript
+  SDK (`@modelcontextprotocol/server` 2.4) and serves stdio through
+  `serveStdio`, so a 2026-07-28 client connects with no handshake and a
+  client that opens with the 2025 `initialize` handshake works as before.
+  The tools' inputs and outputs are unchanged apart from the additions
+  under Added. `search_documents`'s output gains `mode`, and its `score` is a
+  BM25 or fused rank score in the new modes. Code that builds the server
+  with `createServer()` and connects it to a transport keeps working.
 
 ## [4.1.0] - 2026-12-05
 
