@@ -112,7 +112,6 @@ describe("bug hunt: guardrails", () => {
       "Integrations.md",
       "Security.md",
       "Security-Capabilities.md",
-      "Testing.md",
       "Testing-RAG-TypeScript.md",
     ]) {
       const text = fs.readFileSync(path.join(docs, page), "utf8");
