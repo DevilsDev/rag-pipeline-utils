@@ -29,6 +29,8 @@ Node.js 22+. CommonJS, ESM and TypeScript types out of the box.
 - **Local paraphrase check and reranker.** `ParaphraseChecker` and `CrossEncoderReranker` run small models on your machine, with no API key: `npm install @huggingface/transformers`.
 - **Keyword and hybrid search.** `rag-pipeline query --mode bm25|hybrid` and `--rerank`, and the same modes in the MCP server.
 - **Nested restrictions.** "if returned within 30 days unless damaged" is two conditions, and dropping either one fails.
+- **MCP server on the 2026-07-28 spec.** A new `repair_answer` tool, keyword and hybrid search, and `--paraphrase` for the local check.
+- **Fully local RAG on a phone.** An [Ionic example](https://github.com/DevilsDev/rag-pipeline-utils/tree/main/examples/ionic-local-rag) retrieves, generates with the phone's own model and checks every answer on the device.
 
 Upgrading from 3.x? 4.0 removed only what 3.x deprecated: [Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
 
@@ -101,15 +103,15 @@ Rather start from a working app? `npm create rag-pipeline@latest` scaffolds one 
 
 <img src="https://cdn.jsdelivr.net/gh/DevilsDev/rag-pipeline-utils@main/assets/features.svg" alt="Nine reasons: grounding you can see, regressions fail the build, plays well with your stack, guardrails with receipts, ready for production, connectors included, a real CLI, runs at the edge, talk to it from Claude." width="100%">
 
-- **Grounding you can see.** Per-sentence citations and a groundedness score, with numbers, units, dates and negation actually checked. `verifyCitations()` double-checks the citations Claude and OpenAI hand back.
+- **Grounding you can see.** Per-sentence citations and a groundedness score, with numbers, units, dates, negation and conditions actually checked. `repairAnswer()` drops or rewrites what the sources don't support, even mid-stream, and `verifyCitations()` double-checks the citations Claude and OpenAI hand back.
 - **Regressions fail the build.** `rag-pipeline eval` scores a test set in CI and goes red when answers get worse. [rag-eval-action](https://github.com/DevilsDev/rag-eval-action) posts the results on your pull request.
-- **Plays well with your stack.** Grounding middleware for any Vercel AI SDK model, Mastra scorers and guardrails, Jest and Vitest matchers.
+- **Plays well with your stack.** Grounding middleware for any Vercel AI SDK model, agents checked against their tool results, Mastra scorers and guardrails, Jest and Vitest matchers, and scorers for promptfoo, Evalite and Braintrust.
 - **Guardrails with receipts.** Prompt-injection detection and PII redaction with [published precision and recall](https://devilsdev.github.io/rag-pipeline-utils/docs/Benchmarks#guardrail-accuracy), plus ACL filtering before anything reaches the model.
-- **Ready for production.** Hybrid search, reranking, token budgets, timeouts and cancellation, retries, caching, and OpenTelemetry (or Langfuse) traces with the scores attached.
-- **Connectors included.** OpenAI, Anthropic, Cohere, Ollama, pgvector, Qdrant, Pinecone and Weaviate. Anything with an `embed()` or `generate()` method works too.
-- **A real CLI.** `init`, `ingest`, `query`, `eval` and `serve`, against a local index, offline if you like.
-- **Runs at the edge.** A `/edge` build for Cloudflare Workers, Vercel Edge and Deno.
-- **Talk to it from Claude.** `@devilsdev/rag-mcp-server` lets Claude search a folder of your docs and check its own answers.
+- **Ready for production.** Keyword and hybrid search, reranking (a local cross-encoder included), token budgets, timeouts and cancellation, retries, caching, and OpenTelemetry (or Langfuse) traces with the scores attached.
+- **Connectors included.** OpenAI, Anthropic, Cohere, Ollama, pgvector, Qdrant, Pinecone and Weaviate, local embeddings and reranking with no API key, and PDF and Word loaders. Anything with an `embed()` or `generate()` method works too.
+- **A real CLI.** `init`, `ingest`, `query` (vector, keyword or hybrid, with `--rerank`), `eval` and `serve`, against a local index, offline if you like.
+- **Runs at the edge.** A `/edge` build for Cloudflare Workers, Vercel Edge and Deno, and on phones: the Ionic example runs it all on the device.
+- **Talk to it from Claude.** `@devilsdev/rag-mcp-server` lets Claude search a folder of your docs, check its own answers and repair them.
 
 ## Take only what you need
 
