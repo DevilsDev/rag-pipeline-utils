@@ -1141,6 +1141,7 @@ change: re-save the report you compare against with `rag-pipeline eval
   committed before the change), correct claims passing went from 12/37
   to 27/37 and real mismatches caught from 23/36 to 32/36 (78 cases now,
   with the identifier and new-pattern cases added later: 28/40 and 35/39):
+
   - a negation in a clause the claim leaves out ("binds to the receptor
     but does not activate it" supports "binds to the receptor") no longer
     fails the claim;
