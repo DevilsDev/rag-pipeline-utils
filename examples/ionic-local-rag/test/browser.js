@@ -6,29 +6,32 @@
 // (npm install --no-save playwright && npx playwright install chromium).
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { extname, resolve } from "node:path";
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
-const root = new URL("../dist/", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../dist/", import.meta.url));
 const types = {
   ".html": "text/html",
   ".js": "text/javascript",
   ".css": "text/css",
 };
+// Serves dist/ only: a path that resolves outside it is a 404.
 const server = createServer(async (req, res) => {
-  const path = join(
-    root,
-    req.url === "/" ? "index.html" : req.url.split("?")[0],
-  );
+  const name = new URL(req.url, "http://localhost").pathname;
+  const path = resolve(root, "." + (name === "/" ? "/index.html" : name));
+  if (!path.startsWith(root)) return res.writeHead(404).end();
+  let body;
   try {
-    res.writeHead(200, {
-      "content-type": types[extname(path)] ?? "application/octet-stream",
-    });
-    res.end(await readFile(path));
+    body = await readFile(path);
   } catch {
-    res.writeHead(404).end();
+    return res.writeHead(404).end();
   }
+  res.writeHead(200, {
+    "content-type": types[extname(path)] ?? "application/octet-stream",
+  });
+  res.end(body);
 }).listen(0);
 const url = `http://localhost:${server.address().port}/`;
 
