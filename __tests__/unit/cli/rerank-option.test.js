@@ -205,6 +205,34 @@ describe("query --rerank against a file-store index", () => {
     score.mockRestore();
   });
 
+  test("a reranked passage prints even when the search scored it 0", async () => {
+    const { handleQuery } = require("../../../src/cli/handlers/query-handler");
+    const { CrossEncoderReranker } = load();
+    // The question shares no word with the parking passage, so TF-IDF scores it 0
+    const score = jest
+      .spyOn(CrossEncoderReranker.prototype, "score")
+      .mockImplementation(async (query, passages) =>
+        passages.map((p) => (p.includes("north garage") ? 0.9 : 0.1)),
+      );
+    const lines = [];
+    const log = jest
+      .spyOn(console, "log")
+      .mockImplementation((...a) => lines.push(a.join(" ")));
+    try {
+      const globals = { config: path.join(dir, ".ragrc.json") };
+      await handleQuery(globals, "where do I leave my car", {
+        rerank: true,
+        topK: 1,
+      });
+      expect(lines.join("\n")).toMatch(
+        /parking\.md \(score 0\.000, rerank 0\.900\)/,
+      );
+    } finally {
+      log.mockRestore();
+      score.mockRestore();
+    }
+  });
+
   test("the handler prints the rerank score and model, and adds them to --json", async () => {
     const { handleQuery } = require("../../../src/cli/handlers/query-handler");
     const { CrossEncoderReranker } = load();

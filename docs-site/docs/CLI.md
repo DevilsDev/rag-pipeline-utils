@@ -285,8 +285,8 @@ rag-pipeline query "expense limit" --rerank Xenova/bge-reranker-base
 ```
 
 - A reranker can only reorder what it is given, so the retriever returns `--rerank-candidates` passages (default 30) and the reranker keeps the best `--top-k`. More candidates find more, and take longer: the model reads every one.
-- The default model, `Xenova/ms-marco-MiniLM-L-6-v2`, is about 23 MB and is downloaded on the first `--rerank` and cached. Name another cross-encoder with ONNX weights after `--rerank`, such as `Xenova/ms-marco-TinyBERT-L-2-v2` (faster) or `Xenova/bge-reranker-base` (larger).
-- Each passage keeps its search score and gets a `relevanceScore` from 0 to 1. Passages print as `(score 0.412, rerank 0.973)`, and `--explain` adds `rerankScore` to each passage. With `--json`, a `rerank` key holds `{ model }`.
+- The default model, `Xenova/ms-marco-MiniLM-L-6-v2`, is about 23 MB and is downloaded on the first `--rerank` and cached. Name another cross-encoder with ONNX weights after `--rerank`, such as `Xenova/ms-marco-TinyBERT-L-2-v2` (faster) or `mixedbread-ai/mxbai-rerank-xsmall-v1` (about 87 MB and slower; it ranked a little better in our trial).
+- Each passage keeps its search score and gets a `relevanceScore` from 0 to 1. Passages print as `(score 0.412, rerank 0.973)`, and `--explain` adds `rerankScore` to each passage. A passage the reranker keeps is shown even when its search score is 0, as when the `local` embedder finds no shared words. With `--json`, a `rerank` key holds `{ model }`.
 - `--rerank` takes the place of a reranker in `.ragrc.json` for that query. To rerank every query, add `{ "stage": "reranker", "name": "cross-encoder" }` instead, with `model`, `dtype`, `batchSize`, `maxLength` or `minScore` in its `config`. A `cross-encoder` stage also retrieves 30 candidates; `--rerank-candidates` sets the count for any configured reranker.
 - `--trace` shows the time the reranker took under `rerank`.
 

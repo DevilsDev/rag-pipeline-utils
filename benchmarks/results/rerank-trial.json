@@ -1,0 +1,132 @@
+{
+  "note": "BM25Search top 30 per query reranked by each model; 4 CPU cores. 'runs' share the dataset and candidates and differ in maxLength and queries.",
+  "dataset": {
+    "dataset": "BEIR SciFact (test split)",
+    "license": "CC BY-SA 4.0",
+    "revisions": {
+      "scifact": "b3b5335604bf5ee3c4447671af975ea25143d4f5",
+      "qrels": "2938d17dc3b09882fdb8c12bbbe2e2dc0e75a029"
+    },
+    "sha256": {
+      "corpus.parquet": "243324b35f03d82bd6d98a5f575966876e86cad7ce16e5333a35b1b793dc4f45",
+      "queries.parquet": "1c37956c5dc8b810b60302323c24d1a9e79e26411ba8f5ad9d0888642e2a9034",
+      "test.tsv": "0864bb985e0ca2367ba217977e72004d549054b2b06666ed9d4825ac7c21284c"
+    }
+  },
+  "candidates": 30,
+  "environment": {
+    "node": "v22.23.5",
+    "platform": "linux x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cores": 4
+  },
+  "bm25": {
+    "queries": 300,
+    "ndcg10": 0.665,
+    "recall10": 0.788,
+    "mrr10": 0.633,
+    "recallAtN": 0.855
+  },
+  "runs": [
+    {
+      "queries": 300,
+      "maxLength": 512,
+      "results": [
+        {
+          "model": "Xenova/ms-marco-MiniLM-L-6-v2",
+          "dtype": "q8",
+          "loadMs": 177,
+          "msPerQuery": 959,
+          "ndcg10": 0.686,
+          "recall10": 0.799,
+          "mrr10": 0.659
+        }
+      ],
+      "startedAt": "2026-12-07T06:12:57.986Z"
+    },
+    {
+      "queries": 300,
+      "maxLength": 256,
+      "results": [
+        {
+          "model": "Xenova/ms-marco-TinyBERT-L-2-v2",
+          "dtype": "q8",
+          "loadMs": 153,
+          "msPerQuery": 43,
+          "ndcg10": 0.657,
+          "recall10": 0.777,
+          "mrr10": 0.627
+        },
+        {
+          "model": "Xenova/ms-marco-MiniLM-L-6-v2",
+          "dtype": "q8",
+          "loadMs": 118,
+          "msPerQuery": 252,
+          "ndcg10": 0.672,
+          "recall10": 0.786,
+          "mrr10": 0.645
+        },
+        {
+          "model": "mixedbread-ai/mxbai-rerank-xsmall-v1",
+          "dtype": "q8",
+          "loadMs": 823,
+          "msPerQuery": 1805,
+          "ndcg10": 0.689,
+          "recall10": 0.82,
+          "mrr10": 0.653
+        }
+      ],
+      "startedAt": "2026-12-07T06:02:16.489Z"
+    },
+    {
+      "queries": 100,
+      "maxLength": 512,
+      "bm25": {
+        "ndcg10": 0.728,
+        "recall10": 0.868,
+        "mrr10": 0.698,
+        "recallAtN": 0.907
+      },
+      "results": [
+        {
+          "model": "Xenova/ms-marco-TinyBERT-L-2-v2",
+          "dtype": "q8",
+          "loadMs": 143,
+          "msPerQuery": 92,
+          "ndcg10": 0.72,
+          "recall10": 0.84,
+          "mrr10": 0.696
+        },
+        {
+          "model": "Xenova/ms-marco-MiniLM-L-6-v2",
+          "dtype": "q8",
+          "loadMs": 72,
+          "msPerQuery": 1244,
+          "ndcg10": 0.723,
+          "recall10": 0.837,
+          "mrr10": 0.692
+        },
+        {
+          "model": "Xenova/ms-marco-MiniLM-L-12-v2",
+          "dtype": "q8",
+          "loadMs": 153,
+          "msPerQuery": 2731,
+          "ndcg10": 0.723,
+          "recall10": 0.842,
+          "mrr10": 0.692
+        },
+        {
+          "model": "mixedbread-ai/mxbai-rerank-xsmall-v1",
+          "dtype": "q8",
+          "loadMs": 969,
+          "msPerQuery": 5871,
+          "ndcg10": 0.76,
+          "recall10": 0.892,
+          "mrr10": 0.726
+        }
+      ],
+      "startedAt": "2026-12-07T05:41:26.636Z",
+      "note": "First 100 queries only; ran while other jobs used the CPU, so msPerQuery is high"
+    }
+  ]
+}

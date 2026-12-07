@@ -26,8 +26,11 @@ function sourceLabel(doc) {
 }
 
 function printPassages(results, { quiet } = {}) {
-  // A score of 0 means no overlap with the question at all.
-  const matches = results.filter((doc) => !(doc.score <= 0));
+  // A score of 0 means no overlap with the question at all. A reranked
+  // passage stays: the reranker chose it, whatever the search scored.
+  const matches = results.filter(
+    (doc) => typeof doc.relevanceScore === "number" || !(doc.score <= 0),
+  );
   if (matches.length === 0) {
     if (!quiet) console.log("No matching passages found.");
     return;

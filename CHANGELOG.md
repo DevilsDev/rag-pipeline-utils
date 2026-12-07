@@ -63,8 +63,9 @@ page.
   `cross-encoder`, and `rag-pipeline query --rerank [model]` reranks any
   search mode from `--rerank-candidates` passages (default 30) down to
   `--top-k`. On BEIR SciFact, reranking BM25's top 30 with the default
-  model moves nDCG@10 from 0.665 to 0.686 and MRR@10 from 0.633 to 0.659
-  (`benchmarks/rerank-trial.js`). See
+  model moves nDCG@10 from 0.665 to 0.686 and MRR@10 from 0.633 to 0.659,
+  at about 0.9 s per query on 4 CPU cores; BM25 is already strong on
+  SciFact, so measure on your own data (`benchmarks/rerank-trial.js`). See
   [Reranking](https://devilsdev.github.io/rag-pipeline-utils/docs/CLI#reranking).
 - **Paraphrases checked on your machine.** `checkAnswer({ paraphrase })`
   takes a `ParaphraseChecker`, a small natural language inference model
