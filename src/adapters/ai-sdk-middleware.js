@@ -13,12 +13,18 @@
  * report as `providerMetadata.ragPipeline`; the passages are also returned
  * as source parts, so `result.sources` lists them.
  *
+ * With `toolResults: true` the answer is also checked against what the
+ * agent's tools returned (the tool messages in the prompt), and the
+ * retriever becomes optional: without one, nothing is retrieved and the
+ * answer is checked against the tool results alone.
+ *
  * Like createAiSdkAdapter, it does not import the AI SDK: a middleware is a
  * plain object, so AI SDK 5, 6 and 7 can all use it, from ESM or CommonJS.
  */
 
 const { createRagPipeline } = require('../core/create-pipeline');
 const { checkAnswer } = require('../grounding/check-answer');
+const { normalizeToolResults } = require('../grounding/tool-results');
 const {
   repairAnswer,
   createStreamGuard,
@@ -37,7 +43,7 @@ const METADATA_KEY = 'ragPipeline';
 
 /**
  * @typedef {Object} GroundingMiddlewareOptions
- * @property {Object} [retriever] - Any retriever plugin (`retrieve()`); needed unless `pipeline` is given
+ * @property {Object} [retriever] - Any retriever plugin (`retrieve()`); needed unless `pipeline` or `toolResults` is given
  * @property {Object} [embedder] - Embeds the query for vector retrievers
  * @property {Object} [reranker] - Optional reranker plugin
  * @property {Object} [pipeline] - A createRagPipeline() result to retrieve with, instead of retriever/embedder/reranker; its llm is not called
@@ -46,6 +52,17 @@ const METADATA_KEY = 'ragPipeline';
  * @property {Function} [countTokens] - Token counter for maxContextTokens
  * @property {string} [systemPrompt] - Replaces the default RAG system prompt
  * @property {boolean} [check=true] - Run checkAnswer on the answer
+ * @property {boolean} [toolResults=false] - Also check the answer against
+ *   what the agent's tools returned: every tool result in the call's
+ *   prompt (the tool messages `generateText` and `streamText` add between
+ *   steps, and provider-executed results), read as by checkAnswer's
+ *   `toolResults`. With it, `retriever` and `pipeline` are optional: without
+ *   them nothing is retrieved or added to the prompt, and the answer is
+ *   checked against the tool results alone. The report lists them in
+ *   `toolResults` and counts the step's own tool calls in `toolCalls`.
+ *   With `repair`, `generateText` leaves the text of a step that calls
+ *   tools as it is; `streamText` can't know a tool call is coming while
+ *   the text streams, so it repairs that text too
  * @property {Object} [judge] - An LLM with `generate()` (this library's LLM contract, e.g. `createAiSdkAdapter({ ai, languageModel }).llm`) that rules on the sentences the lexical check failed for lack of word overlap; see checkAnswer. Give it the base model, not the wrapped one, or each judge call is grounded again
  * @property {boolean} [sources=true] - Return the passages as source parts
  * @property {boolean|'drop'|'rewrite'|Object} [repair=false] - Deliver only
@@ -71,6 +88,12 @@ const METADATA_KEY = 'ragPipeline';
  * @typedef {Object} GroundingReport
  * @property {string} query - The query passages were retrieved for
  * @property {Array<{id: string, score?: number}>} sources - The passages given to the model
+ * @property {Array<{id: string, toolName?: string}>} [toolResults] - With the
+ *   `toolResults` option: the tool results the answer was checked against
+ * @property {number} [toolCalls] - With the `toolResults` option: tool calls
+ *   the model made in this step. A step with tool calls is not the final
+ *   answer (any text in it is usually a preamble, "Let me look that up"),
+ *   so its check can be ignored
  * @property {boolean} [grounded] - Every sentence of the answer is supported by a passage
  * @property {number} [groundedness] - Share of supported sentences, 0..1
  * @property {string[]} [unsupported] - Sentences no passage supports
@@ -233,6 +256,7 @@ function groundingMiddleware(options = {}) {
     countTokens,
     systemPrompt,
     check = true,
+    toolResults = false,
     judge,
     sources = true,
     repair = false,
@@ -242,9 +266,13 @@ function groundingMiddleware(options = {}) {
     specificationVersion = 'v3',
   } = options;
 
-  if (!pipeline && (!retriever || typeof retriever.retrieve !== 'function')) {
+  if (
+    !pipeline &&
+    (retriever != null || !toolResults) &&
+    (!retriever || typeof retriever.retrieve !== 'function')
+  ) {
     throw new TypeError(
-      'groundingMiddleware: pass a retriever (an object with retrieve()) or a pipeline',
+      'groundingMiddleware: pass a retriever (an object with retrieve()), a pipeline, or toolResults: true',
     );
   }
   if (judge != null && typeof judge.generate !== 'function') {
@@ -263,7 +291,8 @@ function groundingMiddleware(options = {}) {
   }
 
   const retrievalPipeline =
-    pipeline || createRagPipeline({ embedder, retriever, reranker });
+    pipeline ||
+    (retriever ? createRagPipeline({ embedder, retriever, reranker }) : null);
   const preGuard = options.preRetrieval
     ? new PreRetrievalGuard(guardOptions(options.preRetrieval))
     : null;
@@ -348,6 +377,43 @@ function groundingMiddleware(options = {}) {
     };
   }
 
+  /**
+   * Retrieval state with the call's tool results; null when there is
+   * nothing to check against or no question to answer.
+   */
+  async function prepare(params) {
+    let state = retrievalPipeline ? await retrieve(params) : null;
+    if (!toolResults) return state;
+    const prompt = Array.isArray(params.prompt) ? params.prompt : [];
+    const toolDocs = normalizeToolResults(prompt);
+    if (!state) {
+      const userIndex = lastUserIndex(prompt);
+      const callOptions =
+        (params.providerOptions && params.providerOptions[METADATA_KEY]) ||
+        {};
+      const query =
+        typeof callOptions.query === 'string'
+          ? callOptions.query
+          : getQuery
+            ? getQuery(params)
+            : messageText(prompt[userIndex]);
+      if (userIndex === -1 && toolDocs.length === 0) return null;
+      state = {
+        query: query || '',
+        docs: [],
+        guardrails: {},
+        userIndex,
+        ...(params.abortSignal && { signal: params.abortSignal }),
+      };
+    }
+    state.toolDocs = toolDocs;
+    return state;
+  }
+
+  /** What the answer is checked against: the passages, then the tool results. */
+  const checkSources = (state) =>
+    state.toolDocs ? [...state.docs, ...state.toolDocs] : state.docs;
+
   function withContext(params, state) {
     const prompt = params.prompt.slice();
     if (state.docs.length > 0) {
@@ -385,7 +451,7 @@ function groundingMiddleware(options = {}) {
     createStreamGuard({
       ...repairOptions,
       check: repairCheck,
-      sources: state.docs,
+      sources: checkSources(state),
       question: state.query,
       ...(judge != null && { judge }),
       ...(state.signal && { signal: state.signal }),
@@ -396,23 +462,33 @@ function groundingMiddleware(options = {}) {
    * report. `streamed` is the stream guards' result when the stream was
    * repaired as it went.
    */
-  async function finish(text, state, streamed) {
+  async function finish(text, state, streamed, toolCalls = 0) {
     const report = {
       query: state.query,
       sources: state.docs.map((doc, i) => ({
         id: sourceId(doc, i),
         ...(typeof doc.score === 'number' && { score: doc.score }),
       })),
+      ...(state.toolDocs && {
+        toolResults: state.toolDocs.map((doc) => ({
+          id: doc.id,
+          ...(doc.metadata.toolName && { toolName: doc.metadata.toolName }),
+        })),
+        toolCalls,
+      }),
       guardrails: state.guardrails,
     };
     if (check && text.trim()) {
       const input = {
         question: state.query,
         answer: text,
-        sources: state.docs,
+        sources: checkSources(state),
       };
       let checked;
-      if (repairOptions && !streamed) {
+      // A step that calls tools isn't the answer: its text (a preamble) is
+      // checked and reported, but not repaired.
+      const interim = Boolean(state.toolDocs) && toolCalls > 0;
+      if (repairOptions && !streamed && !interim) {
         const repaired = await repairAnswer({
           ...repairOptions,
           ...input,
@@ -521,7 +597,7 @@ function groundingMiddleware(options = {}) {
     specificationVersion,
 
     async transformParams({ params }) {
-      const state = await retrieve(params);
+      const state = await prepare(params);
       if (!state) return params;
       const next = withContext(params, state);
       calls.set(next, state);
@@ -538,7 +614,14 @@ function groundingMiddleware(options = {}) {
         .filter((part) => part.type === 'text')
         .map((part) => part.text)
         .join('');
-      const { output, report } = await finish(text, state);
+      const toolCalls = content.filter((part) => part.type === 'tool-call')
+        .length;
+      const { output, report } = await finish(
+        text,
+        state,
+        undefined,
+        toolCalls,
+      );
 
       let replaced = false;
       const nextContent = [];
@@ -572,6 +655,7 @@ function groundingMiddleware(options = {}) {
       let text = '';
       let textId = null;
       let guard = null;
+      let toolCalls = 0;
       const guardResults = [];
 
       const withDelta = (part, delta) => ({
@@ -591,6 +675,7 @@ function groundingMiddleware(options = {}) {
       const stream = result.stream.pipeThrough(
         new TransformStream({
           async transform(part, controller) {
+            if (part.type === 'tool-call') toolCalls += 1;
             if (part.type === 'text-delta') {
               const delta = part.delta ?? part.textDelta ?? '';
               text += delta;
@@ -627,7 +712,12 @@ function groundingMiddleware(options = {}) {
                     errors: guardResults.flatMap((r) => r.errors),
                   }
                 : undefined;
-              const { output, report } = await finish(text, state, streamed);
+              const { output, report } = await finish(
+                text,
+                state,
+                streamed,
+                toolCalls,
+              );
               if (buffer && output) {
                 const id = textId ?? 'text-0';
                 controller.enqueue({ type: 'text-start', id });

@@ -12,6 +12,7 @@
  */
 
 const { checkAnswer } = require('../grounding/check-answer');
+const { normalizeToolResults } = require('../grounding/tool-results');
 
 /** Text of an answer given as a string, `{ text }`, `{ answer }` or `{ output }`. */
 function answerText(output) {
@@ -64,23 +65,12 @@ function sourcesIn(object, keys) {
 
 const SOURCE_KEYS = ['sources', 'context', 'contexts', 'documents'];
 
-/** Results of tool calls (vitest-evals `toolCalls`) as passages. */
+/** Results of tool calls (vitest-evals `toolCalls`) as sources. */
 function toolCallSources(toolCalls) {
   if (!Array.isArray(toolCalls)) return [];
-  const sources = [];
-  for (const call of toolCalls) {
-    if (!call || call.status === 'error' || call.result == null) continue;
-    const { result } = call;
-    if (typeof result === 'string') sources.push(result);
-    else if (Array.isArray(result)) sources.push(...result);
-    else
-      sources.push(
-        ...(sourcesIn(result, [...SOURCE_KEYS, 'results', 'relevantContext']) || [
-          JSON.stringify(result),
-        ]),
-      );
-  }
-  return sources;
+  return normalizeToolResults(
+    toolCalls.filter((call) => call != null && call.result != null),
+  );
 }
 
 /**
