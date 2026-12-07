@@ -13,6 +13,7 @@
  */
 
 const { checkAnswer, normalizeSources } = require('../grounding/check-answer');
+const { normalizeToolResults } = require('../grounding/tool-results');
 const { computeFaithfulness } = require('../evaluate/faithfulness');
 const {
   computeContextPrecision,
@@ -77,17 +78,6 @@ function runAnswer(run) {
   return lastText(output, 'assistant');
 }
 
-/** Passages a tool returned: an array, `relevantContext`, `results`, or the value. */
-function toolResultSources(result) {
-  if (result == null) return [];
-  if (typeof result === 'string') return [result];
-  if (Array.isArray(result)) return result;
-  for (const key of ['relevantContext', 'results', 'sources', 'documents']) {
-    if (Array.isArray(result[key])) return result[key];
-  }
-  return [JSON.stringify(result)];
-}
-
 /**
  * Retrieved passages in a scorer run: the results of the agent's tool calls
  * (such as Mastra's vector query tool), in either message format.
@@ -95,7 +85,7 @@ function toolResultSources(result) {
 function runToolContext(run) {
   const output = run && run.output;
   if (!Array.isArray(output)) return [];
-  const sources = [];
+  const calls = [];
   for (const message of output) {
     const content = message && message.content;
     const invocations =
@@ -106,12 +96,10 @@ function runToolContext(run) {
             .map((p) => p.toolInvocation)
         : []);
     for (const call of invocations || []) {
-      if (call && call.state === 'result') {
-        sources.push(...toolResultSources(call.result));
-      }
+      if (call && call.state === 'result') calls.push(call);
     }
   }
-  return sources;
+  return normalizeToolResults(calls);
 }
 
 const METRICS = {

@@ -87,6 +87,67 @@ The result:
 
 Typical uses: log a warning or block a response when `grounded` is false, show citations in your UI, or track `groundedness` over time. `normalizeSources(sources)` is exported on its own if you only need the conversion.
 
+### Agents: check against what the tools returned
+
+> **Coming in 4.2.0.**
+
+An agent answers from its tool calls as much as from documents: the order it looked up, the account balance an API returned, the passages its search tool found. Pass those as `toolResults` and `checkAnswer` checks the answer against them, with or without `sources`:
+
+```javascript
+import { checkAnswer } from "@devilsdev/rag-pipeline-utils";
+
+// What an AI SDK agent's steps returned (steps.flatMap((s) => s.toolResults))
+const toolResults = [
+  {
+    type: "tool-result",
+    toolCallId: "call_1",
+    toolName: "getOrder",
+    input: { orderId: "A-1042" },
+    output: {
+      orderId: "A-1042",
+      status: "shipped",
+      carrier: "UPS",
+      estimatedDelivery: "2026-12-10",
+      giftWrapped: false,
+    },
+  },
+];
+
+const check = await checkAnswer({
+  answer:
+    "Order A-1042 has shipped with UPS. Order A-1042 should arrive on December 12, 2026.",
+  toolResults,
+  evaluate: false,
+});
+
+console.log(check.grounded); // false
+console.log(check.unsupported); // ["Order A-1042 should arrive on December 12, 2026."]
+console.log(check.citations[0].sources[0].docId); // "call_1"
+```
+
+Each tool result becomes a source whose id is the tool call's id, with `metadata.toolName` and `metadata.toolCallId`, so citations point at the call. A tool that returns passages (a search or vector query tool: a list of strings or documents, or one under `relevantContext`, `results`, `sources`, `documents` or `context`) gives one source per passage. Any other result is read as one sentence with a clause per field (`order id: A-1042; status: shipped; carrier: UPS; estimated delivery: December 10, 2026; not gift wrapped.`), so the word, number, negation and condition checks apply as they do to prose:
+
+- Keys are split into words (`estimatedDelivery` reads as "estimated delivery") and nested keys are joined (`shipping address city: Lyon`). Each object in an array is a sentence of its own, without index numbers, which would otherwise count as numbers the result stated.
+- ISO dates are written out, so the 12 in `2026-12-10` doesn't support "December 12".
+- A `false` flag reads as a negation (`not gift wrapped`), so it can't support "The order is gift wrapped." Fields that are `null` are left out.
+- The tool's input is not evidence: the model wrote it. Results that report an error (`isError`, `is_error`, `status: "error"`, the AI SDK's `tool-error` and its error and denied outputs) are skipped, and so are calls that haven't returned.
+
+`toolResults` takes the shapes the common frameworks use, mixed freely:
+
+| Source               | What to pass                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| AI SDK               | `steps.flatMap((s) => s.toolResults)`, or `response.messages` (other messages are skipped)                        |
+| OpenAI               | the conversation's messages: `{ role: "tool", tool_call_id, content }`; or Responses `function_call_output` items |
+| Anthropic            | the conversation's messages: `tool_result` blocks in user messages                                                |
+| LangChain            | the messages, `ToolMessage`s among them                                                                           |
+| Mastra, vitest-evals | tool invocations `{ toolName, result }`, or tool calls `{ name, result, status }`                                 |
+| MCP                  | `CallToolResult`s: `{ content: [{ type: "text", text }], structuredContent }`                                     |
+| Anything else        | the values themselves: a string, a JSON string, a list of passages or any object                                  |
+
+`normalizeToolResults(toolResults)` gives the sources on their own, and `renderToolResult(value)` the text of one structured result.
+
+Known gaps: a claim that a flag is false ("The order is not gift wrapped") shares its words with the other fields, so it is usually unsupported (the judge doesn't overturn it). An answer that repeats an ISO date as written ("2026-12-10") is unsupported, as the date is compared written out. And as for prose sources, the lexical check reads numbers as written, so "$1,250.50" doesn't match `1250.5`: the [judge](./Evaluation#paraphrases-the-optional-llm-judge) or the [local paraphrase check](./Evaluation#paraphrases-on-your-machine-the-local-check) can rule on those.
+
 ## Vercel AI SDK models in a pipeline
 
 `createAiSdkAdapter` wraps an AI SDK embedding model and language model. Pass the AI SDK functions you already import. The AI SDK is not a dependency of this package, so any version from 5 on works, from ESM or CommonJS.
@@ -265,6 +326,35 @@ ragPipeline.repair; // { mode, removed, rewritten, usedFallback, grounded, groun
 `grounded`, `groundedness` and `unsupported` still describe what the model wrote, so your hallucination metrics don't change; `repair` says what was removed or rewritten and whether the delivered answer is grounded. If nothing survives, the user gets the fallback, "The sources don't contain an answer to this."
 
 `repair: "rewrite"` restates unsupported sentences from the passages instead of dropping them, using the `judge` model, or pass `repair: { mode: "rewrite", llm }` (again the base model, not the wrapped one). Rewrites that still fail the check are dropped. An object also takes `fallback` and `check` (see `repairAnswer`). With `postGeneration`, the stream is already held back until the end for redaction, so the whole answer is repaired at once.
+
+### Agents with tools
+
+> **Coming in 4.2.0.**
+
+When the model calls tools, `toolResults: true` checks each answer against what they returned as well: every tool result in the prompt, which is where `generateText` and `streamText` put them between steps. With it, `retriever` is optional. Without one, nothing is retrieved or added to the prompt, and the answer is checked against the tool results alone:
+
+```javascript no-run
+const model = wrapLanguageModel({
+  model: base,
+  middleware: groundingMiddleware({ toolResults: true }),
+});
+
+const { text, providerMetadata } = await generateText({
+  model,
+  tools: { getOrder },
+  stopWhen: stepCountIs(5),
+  prompt: "Where is order A-1042?",
+});
+
+const { ragPipeline } = providerMetadata;
+ragPipeline.grounded; // every sentence is supported by a tool result
+ragPipeline.toolResults; // [{ id: "call_1", toolName: "getOrder" }]
+ragPipeline.toolCalls; // 0: this step answered rather than calling a tool
+```
+
+Add a `retriever` and the answer is checked against the passages and the tool results together. The report lists the tool results in `toolResults`, apart from the retrieved `sources`, and counts the tool calls the model made in that step in `toolCalls`. Each step is checked, so a step that calls a tool reports on its preamble ("Let me look that up."); `toolCalls > 0` marks those reports, which `onResult` can skip. With `repair`, `generateText` leaves the text of a tool-calling step as it is. `streamText` can't know that a tool call is coming while the text streams, so it repairs that text too.
+
+The tool results are read as `checkAnswer`'s `toolResults` reads them ([above](#agents-check-against-what-the-tools-returned)). The default system prompt tells the model to answer from the reference documents; with tools and a retriever, pass a `systemPrompt` that mentions the tools as well.
 
 The middleware is a plain object and the package doesn't import the AI SDK, so it works from ESM or CommonJS. It is tested against AI SDK 6 and 7; AI SDK 5 uses the same call shapes but isn't tested. For TypeScript, set `specificationVersion` to your version's middleware version (`"v2"` for 5, `"v3"` for 6, the default, `"v4"` for 7).
 

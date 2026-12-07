@@ -15,6 +15,7 @@ const {
 const { runJudge } = require('./llm-judge');
 const { runParaphrase } = require('./paraphrase');
 const { checkAbstention } = require('./abstention');
+const { normalizeToolResults } = require('./tool-results');
 
 /**
  * Text of one source in the shapes common frameworks use.
@@ -33,10 +34,10 @@ function sourceText(source) {
 }
 
 /**
- * An id for a source: its own id when it has one, otherwise its position.
+ * A source's own id, or undefined when it has none.
  * @private
  */
-function sourceId(source, index) {
+function ownSourceId(source) {
   const candidates = [
     source && source.id,
     source && source.id_,
@@ -46,7 +47,16 @@ function sourceId(source, index) {
   const id = candidates.find(
     (c) => typeof c === 'string' || typeof c === 'number',
   );
-  return id !== undefined ? String(id) : String(index + 1);
+  return id !== undefined ? String(id) : undefined;
+}
+
+/**
+ * An id for a source: its own id when it has one, otherwise its position.
+ * @private
+ */
+function sourceId(source, index) {
+  const id = ownSourceId(source);
+  return id !== undefined ? id : String(index + 1);
 }
 
 /**
@@ -87,7 +97,8 @@ function normalizeSources(sources) {
  *   - Faithfulness, relevance, context precision (and context recall when a
  *   referenceAnswer is given); only when `evaluate` is not false
  * @property {Array<{id: string, content: string, metadata: Object}>} sources
- *   - The sources as they were checked
+ *   - The sources as they were checked, tool results (from `toolResults`)
+ *   last
  * @property {JudgeReport} [judge] - Only when the `judge` option is given
  * @property {import('./paraphrase').ParaphraseReport} [paraphrase] - Only
  *   when the `paraphrase` option is given
@@ -158,10 +169,27 @@ function normalizeSources(sources) {
  * });
  * if (!check.grounded) console.warn(check.unsupported);
  *
+ * @example
+ * // An AI SDK agent's answer, against what its tools returned
+ * const { text, steps } = await generateText({ model, tools, prompt, stopWhen });
+ * const check = await checkAnswer({
+ *   answer: text,
+ *   toolResults: steps.flatMap((step) => step.toolResults),
+ * });
+ *
  * @param {Object} params
  * @param {string} params.answer - The generated answer
- * @param {Array<string|Object>} params.sources - Documents the answer was
- *   generated from (see normalizeSources for accepted shapes)
+ * @param {Array<string|Object>} [params.sources] - Documents the answer was
+ *   generated from (see normalizeSources for accepted shapes). Needed
+ *   unless `toolResults` is given
+ * @param {Array<*>} [params.toolResults] - What an agent's tool calls
+ *   returned: AI SDK `toolResults` or `response.messages`, OpenAI or
+ *   Anthropic tool messages, LangChain `ToolMessage`s, Mastra tool
+ *   invocations, MCP `CallToolResult`s, or plain values (see
+ *   normalizeToolResults). The answer is checked against these and
+ *   `sources` together; structured results are read as `key: value`
+ *   lines, and results that report an error are skipped. Each becomes a
+ *   source with `metadata.toolName` and `metadata.toolCallId`
  * @param {string} [params.question] - The question; needed for relevance
  * @param {string} [params.referenceAnswer] - Ground truth, for context recall
  *   (and semantic similarity when an embedder is given)
@@ -203,6 +231,7 @@ function normalizeSources(sources) {
 async function checkAnswer({
   answer,
   sources,
+  toolResults,
   question,
   referenceAnswer,
   embedder,
@@ -223,7 +252,15 @@ async function checkAnswer({
       'paraphrase must have an entailment() method (use new ParaphraseChecker())',
     );
   }
-  const docs = normalizeSources(sources);
+  if (toolResults != null && !Array.isArray(toolResults)) {
+    throw new TypeError('toolResults must be an array');
+  }
+  const docs = [
+    ...(toolResults != null && sources == null
+      ? []
+      : normalizeSources(sources)),
+    ...(toolResults != null ? normalizeToolResults(toolResults) : []),
+  ];
 
   // Models sometimes return nothing; that is an ungrounded answer, not an
   // error. (CitationTracker rejects empty text.)
@@ -359,4 +396,4 @@ function emptyParaphraseReport(checker) {
   };
 }
 
-module.exports = { checkAnswer, normalizeSources };
+module.exports = { checkAnswer, normalizeSources, ownSourceId };

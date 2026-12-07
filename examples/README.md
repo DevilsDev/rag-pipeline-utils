@@ -2,15 +2,16 @@
 
 Runnable examples for `@devilsdev/rag-pipeline-utils` 3.x. Each needs Node.js 22 or later (the Cloudflare Worker runs in Workers, built with Node.js).
 
-| Example                                       | Stack                                    | What it shows                                                                                                                                       | Offline mode                |
-| --------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| [`basic-pipeline/`](./basic-pipeline)         | Built-ins only                           | `createRagPipeline` with `LocalEmbedder` + `MemoryRetriever`, a custom LLM plugin, citations/evaluation, retrieval-only runs, `AbortSignal` cancel. | Always offline              |
-| [`openai-pinecone/`](./openai-pinecone)       | OpenAI + Pinecone                        | `OpenAIConnector` as embedder and llm, a Pinecone retriever adapter, citations and evaluation.                                                      | `npm run mock`              |
-| [`fastify-rag-demo/`](./fastify-rag-demo)     | Fastify 5 + OpenAI + in-memory retriever | HTTP RAG service with citations, evaluation, strict guardrails and request cancellation. Ships with Dockerfile + Fly.io + Railway configs.          | `npm run start:offline`     |
-| [`mcp-server/`](./mcp-server)                 | MCP SDK + built-ins                      | An MCP server whose `search_documents` tool lets Claude and other MCP clients search your indexed documents and cite them.                          | Always offline              |
-| [`use-cases/`](./use-cases)                   | Built-ins + AI SDK                       | The README use cases as scripts, one per use case, and a checker for an answer you paste in.                                                        | Always offline              |
-| [`testing-typescript/`](./testing-typescript) | Vitest + TypeScript                      | The Testing RAG in TypeScript guide as a project: typed matchers, an answer check, and a test set for `rag-pipeline eval`.                          | Always offline              |
-| [`cloudflare-worker/`](./cloudflare-worker)   | Cloudflare Workers + Claude              | A Worker that answers from bundled documents as JSON or server-sent events, with citations and time to first token. Needs 3.2.0.                    | Passages only without a key |
+| Example                                       | Stack                                     | What it shows                                                                                                                                                         | Offline mode                                                                                  |
+| --------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [`basic-pipeline/`](./basic-pipeline)         | Built-ins only                            | `createRagPipeline` with `LocalEmbedder` + `MemoryRetriever`, a custom LLM plugin, citations/evaluation, retrieval-only runs, `AbortSignal` cancel.                   | Always offline                                                                                |
+| [`openai-pinecone/`](./openai-pinecone)       | OpenAI + Pinecone                         | `OpenAIConnector` as embedder and llm, a Pinecone retriever adapter, citations and evaluation.                                                                        | `npm run mock`                                                                                |
+| [`fastify-rag-demo/`](./fastify-rag-demo)     | Fastify 5 + OpenAI + in-memory retriever  | HTTP RAG service with citations, evaluation, strict guardrails and request cancellation. Ships with Dockerfile + Fly.io + Railway configs.                            | `npm run start:offline`                                                                       |
+| [`mcp-server/`](./mcp-server)                 | MCP SDK + built-ins                       | An MCP server whose `search_documents` tool lets Claude and other MCP clients search your indexed documents and cite them.                                            | Always offline                                                                                |
+| [`use-cases/`](./use-cases)                   | Built-ins + AI SDK                        | The README use cases as scripts, one per use case, and a checker for an answer you paste in.                                                                          | Always offline                                                                                |
+| [`testing-typescript/`](./testing-typescript) | Vitest + TypeScript                       | The Testing RAG in TypeScript guide as a project: typed matchers, an answer check, and a test set for `rag-pipeline eval`.                                            | Always offline                                                                                |
+| [`cloudflare-worker/`](./cloudflare-worker)   | Cloudflare Workers + Claude               | A Worker that answers from bundled documents as JSON or server-sent events, with citations and time to first token. Needs 3.2.0.                                      | Passages only without a key                                                                   |
+| [`ionic-local-rag/`](./ionic-local-rag)       | Ionic + Capacitor + the phone's own model | Retrieval, generation and `checkAnswer` all on the phone: Apple Intelligence or Gemini Nano through `@capacitor/local-llm`, each answer checked sentence by sentence. | Always offline (the model needs a supported phone; in a browser it checks an answer you type) |
 
 Each example is **self-contained**: its own `package.json`, its own
 `README.md` with run instructions. Pick the one closest to your stack and
@@ -44,6 +45,9 @@ Then follow the example's README for API keys and extras:
   `npm run start:offline`), then run `npm run smoke` in another terminal.
 - `mcp-server`: run `npm run ingest` and `npm test`, then connect it to
   Claude Code or Claude Desktop as its README shows.
+- `ionic-local-rag`: `npm run dev` checks typed answers in a browser; on a
+  phone, `npx cap add ios` or `android`, then `npm run ios` or
+  `npm run android`. Needs Node.js 24 for the Capacitor CLI.
 
 ## The 2.5 API in brief
 
