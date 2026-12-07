@@ -184,6 +184,7 @@ const vectors = await parallel.embedBatch(chunks); // chunks: string[]
 - **Index choice.** `MemoryRetriever` holds all vectors in memory and compares every one per query; it enforces `maxDocuments` (default 100000) and, with `eviction: "fifo"`, drops the oldest documents instead of throwing when full. `FileVectorStore` (the CLI's `file-store` retriever) persists the index to JSON, stores mostly-zero vectors sparsely and rounds values to 7 significant digits (about 10x smaller files for the `local` embedder). Both do an exhaustive cosine scan; for large corpora use `PgVectorRetriever` (PostgreSQL with pgvector, HNSW) or `QdrantRetriever`, or plug in another store as a custom retriever.
 - **`topK`.** Retrieve only what the next stage needs. With a reranker, retrieve more candidates and let the reranker cut them down.
 - **`EmbeddingReranker`** caches document embeddings in an LRU (`cacheSize`, default 1000; `0` disables) and limits concurrent embedding calls (`concurrency`, default 4). Call `clearCache()` after retraining the embedder.
+- **`CrossEncoderReranker`** runs a model for every query and passage pair, so its time grows with the number of candidates and their length: on 4 CPU cores, the default model took about 0.9 s per query to rerank 30 SciFact abstracts. Rerank 20 to 50 candidates, lower `maxLength` for long chunks, or name the faster `Xenova/ms-marco-TinyBERT-L-2-v2`.
 - **`CascadeReranker`** lets a cheap reranker (for example `ScoringReranker`) prune candidates before an expensive one runs.
 
 ```javascript no-run

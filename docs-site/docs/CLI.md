@@ -69,7 +69,7 @@ Each pipeline entry is `{ "stage", "name", "config"? }`. `config` is passed to t
    | embedder  | `local`, `transformers`, `openai`, `ollama`, `cohere`                | `local` is TF-IDF, offline; `transformers` (4.1.0) is semantic and runs on this machine                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
    | retriever | `file-store`, `memory`, `pgvector`, `qdrant`, `weaviate`, `pinecone` | `file-store` persists to `config.path` (relative to the config file); `pgvector` reads its connection string from `DATABASE_URL`, see [PostgreSQL with pgvector](./Concepts-Connectors.md#postgresql-with-pgvector); `qdrant` reads `QDRANT_URL` and `QDRANT_API_KEY`, see [Qdrant](./Concepts-Connectors.md#qdrant); `weaviate` reads `WEAVIATE_URL` and `WEAVIATE_API_KEY`, see [Weaviate](./Concepts-Connectors.md#weaviate); `pinecone` reads `PINECONE_API_KEY` and `PINECONE_INDEX` (or `PINECONE_INDEX_HOST`), see [Pinecone](./Concepts-Connectors.md#pinecone) |
    | llm       | `openai`, `anthropic`, `ollama`, `router`                            | Optional; for `router` see [Routing between models](#routing-between-models)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-   | reranker  | `scoring`                                                            | Optional                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+   | reranker  | `scoring`, `cross-encoder`                                           | Optional; `cross-encoder` (4.2.0) runs a model on this machine, see [Reranking](#reranking)                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 2. **Custom plugins** declared under `plugins`, as module paths relative to the config file. The module may export a class (constructed with the entry's `config`) or an object:
 
@@ -155,7 +155,7 @@ The wizard steps:
 1. **Embedder**: `local` (TF-IDF, offline), `transformers` (new in 4.1.0: semantic embeddings on this machine, no API key; needs `npm install @huggingface/transformers`), `openai`, `ollama`, `cohere`, or a custom plugin. Provider options are pre-filled with the connector defaults: `embeddingModel` for OpenAI/Cohere, and `baseURL` + `embeddingModel` for Ollama.
 2. **Language model**: none (`query` prints the retrieved passages), `openai`, `anthropic` or `ollama` (`model`, plus `baseURL` for Ollama), or a custom plugin.
 3. **Retriever**: `file-store` with an index path (default `.rag/index.json`, relative to the config file), `memory`, or a custom plugin. `memory` does not persist between CLI commands, so documents from `ingest` are gone by the time `query` runs.
-4. **Reranker** (optional): none, `scoring` (BM25, offline) or a custom plugin.
+4. **Reranker** (optional): none, `scoring` (BM25, offline), `cross-encoder` (a model on this machine; needs `@huggingface/transformers`) or a custom plugin.
 5. **Custom plugins**: enter a path to a `.js` module (relative to the current directory). The wizard loads it the same way the pipeline will (a class, factory function or object, optionally as `default`) and checks the stage's method. Embedders need `embed()` or `embedQuery()`, LLMs `generate()`, retrievers `retrieve()` and rerankers `rerank()`. If the check fails, the wizard asks again; enter an empty path to go back. It warns when an embedder has no `embed()` or a retriever has no `store()`, because `ingest` needs them. The path is saved under `plugins.<stage>.<name>`, relative to the config file. The name comes from the file name and is renamed if it clashes with a built-in.
 6. **Environment check**: for each chosen provider, the wizard reports whether `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `COHERE_API_KEY` is set, and shows the Ollama URL in use. Keys are never asked for and never written to the file. Export them in your shell instead.
 7. **Connection test** (optional, default no): makes one real call to the embedder (`embedQuery("test")`) and the LLM (`generate("Say OK")`), each with a 15 s timeout, and reports pass or fail. A failure does not stop you from saving.
@@ -232,18 +232,20 @@ rag-pipeline query "remote work" --top-k 5 --json
 rag-pipeline query "error ZX-4417" --mode hybrid --bm25-weight 2
 ```
 
-| Option                | Description                                                                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--top-k <n>`         | Passages to retrieve (default 3)                                                                                                                 |
-| `--mode <mode>`       | How passages are found: `vector` (embeddings, the default), `bm25` (keywords) or `hybrid` (both, fused). See [Search modes](#search-modes)       |
-| `--vector-weight <n>` | With `--mode hybrid`: weight of the vector results in the fusion (default 1)                                                                     |
-| `--bm25-weight <n>`   | With `--mode hybrid`: weight of the keyword results in the fusion (default 1)                                                                    |
-| `--json`              | Print `{ answer, results, citations }` as JSON (`answer` is `null` and `citations` absent without an `llm`)                                      |
-| `--streaming`         | Print the answer as the model generates it (needs an `llm` stage)                                                                                |
-| `--timeout <ms>`      | Abort the query after this many milliseconds, a streamed answer included; exits `1` with `Execution timeout`                                     |
-| `--trace`             | Time spent in each stage: embed, retrieve, rerank, generate. With `--streaming`, also the time to first token; with a `router`, the chosen model |
-| `--explain`           | Each passage's rank and score, and which passages support each sentence of the answer; sentences no passage supports are flagged                 |
-| `--stats`             | Latency, passage count and estimated tokens; estimated cost when the `llm` model is in the [pricing table](./API-Reference.md#pricing_metadata)  |
+| Option                    | Description                                                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--top-k <n>`             | Passages to retrieve (default 3)                                                                                                                 |
+| `--mode <mode>`           | How passages are found: `vector` (embeddings, the default), `bm25` (keywords) or `hybrid` (both, fused). See [Search modes](#search-modes)       |
+| `--vector-weight <n>`     | With `--mode hybrid`: weight of the vector results in the fusion (default 1)                                                                     |
+| `--bm25-weight <n>`       | With `--mode hybrid`: weight of the keyword results in the fusion (default 1)                                                                    |
+| `--rerank [model]`        | Rerank the passages with a cross-encoder on this machine, by default `Xenova/ms-marco-MiniLM-L-6-v2`. See [Reranking](#reranking)                |
+| `--rerank-candidates <n>` | Passages retrieved for the reranker to choose `--top-k` from (default 30 with a cross-encoder)                                                   |
+| `--json`                  | Print `{ answer, results, citations }` as JSON (`answer` is `null` and `citations` absent without an `llm`)                                      |
+| `--streaming`             | Print the answer as the model generates it (needs an `llm` stage)                                                                                |
+| `--timeout <ms>`          | Abort the query after this many milliseconds, a streamed answer included; exits `1` with `Execution timeout`                                     |
+| `--trace`                 | Time spent in each stage: embed, retrieve, rerank, generate. With `--streaming`, also the time to first token; with a `router`, the chosen model |
+| `--explain`               | Each passage's rank and score, and which passages support each sentence of the answer; sentences no passage supports are flagged                 |
+| `--stats`                 | Latency, passage count and estimated tokens; estimated cost when the `llm` model is in the [pricing table](./API-Reference.md#pricing_metadata)  |
 
 ```bash
 rag-pipeline query "How many vacation days do I get?" --explain --trace
@@ -268,8 +270,25 @@ rag-pipeline query "Why does the VPN drop?" --mode hybrid --vector-weight 0.7 --
 
 - `bm25` and `hybrid` read every indexed chunk from the retriever and index them in memory for the query, so they need a retriever that can list its chunks: `file-store`, `pgvector`, `qdrant` or `pinecone`. With others, `query` stops and says so. On a large remote index this read adds to each query's latency.
 - Scores depend on the mode: cosine similarity for `vector`, a BM25 score for `bm25`, and a fused rank score (small numbers, around 0.03 at most with the default weights) for `hybrid`. Compare them only within one mode.
-- A configured reranker still runs on the results. If one side of a hybrid search fails, the query fails with that error rather than quietly using the other side.
+- A configured reranker still runs on the results, and `--rerank` reranks them with a cross-encoder (see [Reranking](#reranking)). If one side of a hybrid search fails, the query fails with that error rather than quietly using the other side.
 - Without `--quiet`, a `Search:` line names the mode and weights; with `--json`, a `search` key holds `{ mode, weights? }`. Both are left out for `vector`. `--vector-weight` and `--bm25-weight` without `--mode hybrid` are an error.
+
+### Reranking
+
+**Coming in 4.2.0.** `--rerank` reranks the passages with a cross-encoder, a model that reads the question and each passage together and scores how well the passage answers it. It runs on this machine with transformers.js: no API key, and no text leaves the machine. It works with every `--mode`.
+
+```bash
+npm install @huggingface/transformers
+rag-pipeline query "How many vacation days do I get?" --rerank
+rag-pipeline query "ZX-4417 VPN drops" --mode hybrid --rerank --rerank-candidates 50
+rag-pipeline query "expense limit" --rerank Xenova/bge-reranker-base
+```
+
+- A reranker can only reorder what it is given, so the retriever returns `--rerank-candidates` passages (default 30) and the reranker keeps the best `--top-k`. More candidates find more, and take longer: the model reads every one.
+- The default model, `Xenova/ms-marco-MiniLM-L-6-v2`, is about 23 MB and is downloaded on the first `--rerank` and cached. Name another cross-encoder with ONNX weights after `--rerank`, such as `Xenova/ms-marco-TinyBERT-L-2-v2` (faster) or `mixedbread-ai/mxbai-rerank-xsmall-v1` (about 87 MB and slower; it ranked a little better in our trial).
+- Each passage keeps its search score and gets a `relevanceScore` from 0 to 1. Passages print as `(score 0.412, rerank 0.973)`, and `--explain` adds `rerankScore` to each passage. A passage the reranker keeps is shown even when its search score is 0, as when the `local` embedder finds no shared words. With `--json`, a `rerank` key holds `{ model }`.
+- `--rerank` takes the place of a reranker in `.ragrc.json` for that query. To rerank every query, add `{ "stage": "reranker", "name": "cross-encoder" }` instead, with `model`, `dtype`, `batchSize`, `maxLength` or `minScore` in its `config`. A `cross-encoder` stage also retrieves 30 candidates; `--rerank-candidates` sets the count for any configured reranker.
+- `--trace` shows the time the reranker took under `rerank`.
 
 ---
 

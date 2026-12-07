@@ -14,6 +14,7 @@ const { createRagPipeline } = require("../../core/create-pipeline");
 const { performance } = require("perf_hooks");
 const { instrumentComponents } = require("./instrument");
 const { applySearchMode } = require("./search-mode");
+const { applyRerank } = require("./rerank-option");
 
 function requireStage(components, stage) {
   if (!components[stage]) {
@@ -383,6 +384,9 @@ async function retrieve({ components, config, configDir, question, topK = 3 }) {
  *   with each token (only with an llm stage)
  * @param {{mode: string, weights?: {vector: number, bm25: number}}} [params.search]
  *   - Search mode from resolveSearchMode() (search-mode.js); vector by default
+ * @param {{model?: string, candidates?: number}|null} [params.rerank] - From
+ *   resolveRerank() (rerank-option.js): rerank with the local cross-encoder,
+ *   from more candidates than topK
  * @returns {Promise<{answer: string|null, results: Array, citations?: object,
  *   timings: Array<{stage: string, ms: number}>, durationMs: number,
  *   firstTokenMs?: number|null, route?: object}>} `firstTokenMs` (streamed
@@ -398,11 +402,16 @@ async function query({
   timeout,
   onToken,
   search,
+  rerank,
 }) {
   const loaded = components || loadComponents({ config, configDir });
   // No embedder only for a retriever that embeds text itself
   await embedderOrNone(loaded);
-  const searched = await applySearchMode(loaded, search);
+  const searched = applyRerank(
+    await applySearchMode(loaded, search),
+    rerank,
+    topK,
+  );
   const { components: c, timings, captured } = instrumentComponents(searched);
   const started = performance.now();
 

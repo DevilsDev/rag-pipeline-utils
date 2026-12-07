@@ -30,6 +30,7 @@ RAG Pipeline Utils - TypeScript Definitions
 - [ConnectionPoolManager](classes/ConnectionPoolManager.md)
 - [CostCalculator](classes/CostCalculator.md)
 - [CostTracker](classes/CostTracker.md)
+- [CrossEncoderReranker](classes/CrossEncoderReranker.md)
 - [DAGEngine](classes/DAGEngine.md)
 - [DashboardGenerator](classes/DashboardGenerator.md)
 - [DevServer](classes/DevServer.md)

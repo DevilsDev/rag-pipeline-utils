@@ -102,6 +102,10 @@ const STAGE_CHOICES = {
   reranker: [
     { name: "none", value: NONE },
     { name: "scoring (BM25 re-scoring, offline)", value: "scoring" },
+    {
+      name: "cross-encoder (more accurate, on this machine, no API key; npm install @huggingface/transformers)",
+      value: "cross-encoder",
+    },
     CUSTOM_CHOICE,
   ],
 };
@@ -463,6 +467,17 @@ async function testConnections(config, options) {
         skipped: true,
         message:
           "transformers embedder runs on this machine; its model downloads on the first ingest",
+      });
+      continue;
+    }
+
+    if (stage === "reranker" && entry.name === "cross-encoder") {
+      results.push({
+        stage,
+        ok: true,
+        skipped: true,
+        message:
+          "cross-encoder reranker runs on this machine; its model downloads on the first query",
       });
       continue;
     }

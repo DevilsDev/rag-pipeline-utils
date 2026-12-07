@@ -4,7 +4,7 @@
  * the retrieved passages instead of an answer.
  *
  * Options: --top-k, --mode (vector, bm25 or hybrid) with --vector-weight and
- * --bm25-weight for hybrid, --json, --streaming, --timeout, --trace (per-stage
+ * --bm25-weight for hybrid, --rerank [model] and --rerank-candidates, --json, --streaming, --timeout, --trace (per-stage
  * timings, and time to first token when streaming), --explain (passage scores and the passages supporting each
  * answer sentence), --stats (latency, estimated tokens and cost). The global
  * --quiet prints only the answer or the passages.
@@ -15,6 +15,7 @@ const { query } = require("../services/rag-service.js");
 const { CostCalculator } = require("../../cost/cost-calculator.js");
 const { reportCliError } = require("../shared/cli-errors.js");
 const { resolveSearchMode } = require("../services/search-mode.js");
+const { resolveRerank } = require("../services/rerank-option.js");
 
 const STAGES = ["embed", "retrieve", "rerank", "generate"];
 
@@ -25,15 +26,22 @@ function sourceLabel(doc) {
 }
 
 function printPassages(results, { quiet } = {}) {
-  // A score of 0 means no overlap with the question at all.
-  const matches = results.filter((doc) => !(doc.score <= 0));
+  // A score of 0 means no overlap with the question at all. A reranked
+  // passage stays: the reranker chose it, whatever the search scored.
+  const matches = results.filter(
+    (doc) => typeof doc.relevanceScore === "number" || !(doc.score <= 0),
+  );
   if (matches.length === 0) {
     if (!quiet) console.log("No matching passages found.");
     return;
   }
   matches.forEach((doc, i) => {
     const score = typeof doc.score === "number" ? doc.score.toFixed(3) : "-";
-    console.log(`\n[${i + 1}] ${sourceLabel(doc)} (score ${score})`);
+    const reranked =
+      typeof doc.relevanceScore === "number"
+        ? `, rerank ${doc.relevanceScore.toFixed(3)}`
+        : "";
+    console.log(`\n[${i + 1}] ${sourceLabel(doc)} (score ${score}${reranked})`);
     console.log(doc.content);
   });
 }
@@ -129,6 +137,9 @@ function explanation(result) {
     rank: i + 1,
     source: sourceLabel(doc),
     score: typeof doc.score === "number" ? doc.score : null,
+    ...(typeof doc.relevanceScore === "number" && {
+      rerankScore: doc.relevanceScore,
+    }),
   }));
   if (!result.citations) return { passages };
   const rankOf = new Map(result.results.map((d, i) => [String(d.id), i + 1]));
@@ -152,7 +163,9 @@ function printExplanation(explained) {
   console.log("  Passages, in ranked order:");
   for (const p of explained.passages) {
     const score = p.score === null ? "-" : p.score.toFixed(3);
-    console.log(`    [${p.rank}] ${p.source}  score ${score}`);
+    const reranked =
+      p.rerankScore === undefined ? "" : `  rerank ${p.rerankScore.toFixed(3)}`;
+    console.log(`    [${p.rank}] ${p.source}  score ${score}${reranked}`);
   }
   if (!explained.sentences) return;
   console.log("  Answer sentences:");
@@ -190,13 +203,20 @@ async function handleQuery(globalOptions, question, options = {}) {
       vectorWeight: options.vectorWeight,
       bm25Weight: options.bm25Weight,
     });
+    const rerank = resolveRerank({
+      rerank: options.rerank,
+      rerankCandidates: options.rerankCandidates,
+    });
 
     if (globalOptions.dryRun) {
       const how =
         search.mode === "vector"
           ? ""
           : ` with ${describeSearch(search)} search`;
-      console.log(`🧪 Dry run: would query the index${how} for: ${question}`);
+      const reranked = rerank?.model ? `, reranked by ${rerank.model},` : "";
+      console.log(
+        `🧪 Dry run: would query the index${how}${reranked} for: ${question}`,
+      );
       return;
     }
 
@@ -213,6 +233,7 @@ async function handleQuery(globalOptions, question, options = {}) {
       topK,
       timeout: options.timeout,
       search,
+      rerank,
       ...(streaming && { onToken: (t) => process.stdout.write(t) }),
     });
 
@@ -231,6 +252,7 @@ async function handleQuery(globalOptions, question, options = {}) {
           {
             ...rest,
             ...(search.mode !== "vector" && { search }),
+            ...(rerank?.model && { rerank: { model: rerank.model } }),
             ...(options.trace && {
               trace: { stages: stageTimings(timings), totalMs: durationMs },
             }),
@@ -260,6 +282,7 @@ async function handleQuery(globalOptions, question, options = {}) {
     if (search.mode !== "vector" && !quiet) {
       console.log(`\nSearch: ${describeSearch(search)}`);
     }
+    if (rerank?.model && !quiet) console.log(`Reranked by: ${rerank.model}`);
     if (options.explain) printExplanation(explained);
     if (options.trace) printTrace(result);
     if (options.stats) printStats(stats);
