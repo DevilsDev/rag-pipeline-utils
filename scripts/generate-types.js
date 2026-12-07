@@ -454,7 +454,7 @@ fs.writeFileSync(
   'export * from "./types/experimental";\n',
 );
 // The matchers' signatures as they appear on `expect(...)`, for TypeScript
-// projects to add to Vitest's or Jest's Matchers (see Testing.md,
+// projects to add to Vitest's or Jest's Matchers (see Testing-RAG-TypeScript.md,
 // "Matchers in TypeScript"). Without it, `expect(x).toBeGroundedIn()` doesn't
 // compile.
 fs.writeFileSync(

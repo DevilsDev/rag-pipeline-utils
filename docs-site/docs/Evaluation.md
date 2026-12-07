@@ -414,7 +414,7 @@ const rouge = computeROUGE(tokens(answer), tokens(reference));
 
 ### Semantic similarity
 
-`computeSemanticSimilarity(answer, reference, { embedder })` is the cosine similarity of the two texts' embeddings, from 0 to 1. Unlike BLEU and ROUGE it does not penalise a correct answer that is worded differently. Any embedder works: a built-in connector, an AI SDK adapter, or `HashEmbedder` from [`/testing`](./Testing.md) in tests.
+`computeSemanticSimilarity(answer, reference, { embedder })` is the cosine similarity of the two texts' embeddings, from 0 to 1. Unlike BLEU and ROUGE it does not penalise a correct answer that is worded differently. Any embedder works: a built-in connector, an AI SDK adapter, or `HashEmbedder` from [`/testing`](./Testing-RAG-TypeScript.md) in tests.
 
 ```javascript
 import { computeSemanticSimilarity } from "@devilsdev/rag-pipeline-utils";
