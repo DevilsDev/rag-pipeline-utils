@@ -1,6 +1,6 @@
 {
   "name": "@devilsdev/rag-pipeline-utils",
-  "version": "4.2.0",
+  "version": "4.2.1",
   "description": "RAG for Node.js that tells you when your LLM is making things up",
   "main": "dist/index.cjs",
   "type": "commonjs",
@@ -287,10 +287,10 @@
     "unpdf": "2.2.3"
   },
   "dependencies": {
-    "@devilsdev/rag-connectors": "4.2.0",
-    "@devilsdev/rag-core": "4.2.0",
-    "@devilsdev/rag-eval": "4.2.0",
-    "@devilsdev/rag-guardrails": "4.2.0",
+    "@devilsdev/rag-connectors": "4.2.1",
+    "@devilsdev/rag-core": "4.2.1",
+    "@devilsdev/rag-eval": "4.2.1",
+    "@devilsdev/rag-guardrails": "4.2.1",
     "ajv": "^8.17.1",
     "axios": "^1.21.0",
     "chokidar": "^4.0.3",
