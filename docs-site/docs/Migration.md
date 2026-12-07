@@ -101,7 +101,12 @@ From the main entry they are now `undefined` in JavaScript and a compile error i
 
 **To roll back**, install the last 2.x release: `npm install @devilsdev/rag-pipeline-utils@^2.7.1`.
 
-### **Upgrading to v2.5.0**
+### Older versions
+
+<details>
+<summary>Upgrading to 2.5.0, from 2.0.x to 2.1.x, and from 1.x to 2.x</summary>
+
+#### **Upgrading to v2.5.0**
 
 ```bash
 npm install @devilsdev/rag-pipeline-utils@^2.5.0
@@ -135,7 +140,7 @@ See [Experimental modules](./Experimental.md) for what each one actually does.
 
 **New in 2.5.0**: `options.signal` (an `AbortSignal`) on `run()` for cancellation; `FileVectorStore`; a working CLI workflow (`init`, `ingest`, `query`, `run`, `serve`); and `checkNumericConsistency`, `extractNumbers`, `detectInjection` and `PRICING_METADATA` exports. See the [API Reference](./API-Reference.md).
 
-### **Upgrading from v2.0.x to v2.1.x**
+#### **Upgrading from v2.0.x to v2.1.x**
 
 **Breaking Changes**:
 
@@ -206,7 +211,7 @@ for (const { prompt, expected } of testCases) {
 }
 ```
 
-### **Upgrading from v1.x to v2.x**
+#### **Upgrading from v1.x to v2.x**
 
 **Major Changes**:
 
@@ -284,6 +289,8 @@ class MyLoader {
   }
 }
 ```
+
+</details>
 
 ---
 

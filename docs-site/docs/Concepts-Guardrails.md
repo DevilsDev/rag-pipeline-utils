@@ -269,7 +269,7 @@ How they run:
 - **Cancellation:** `context.signal` is the request's `AbortSignal` when there is one (`GuardrailsPipeline` passes `options.signal`, the middleware the AI SDK's `abortSignal`, and the async methods take `{ signal }`); pass it to `fetch` so a slow detector stops with the request.
 - **`RetrievalGuard` runs detectors in its injection scan**, so they need `detectInjection: true`; without it the constructor throws rather than accept detectors that would never run.
 
-`patternInjectionDetector()` and `patternPIIDetector()` are the built-in checks as detectors. To check your own detector against what the guards rely on, `runContractTests("detector", () => myDetector)` from `/testing` (see [Testing](./Testing)).
+`patternInjectionDetector()` and `patternPIIDetector()` are the built-in checks as detectors. To check your own detector against what the guards rely on, `runContractTests("detector", () => myDetector)` from `/testing` (see [Testing](./Testing-RAG-TypeScript)).
 
 ## Measure your detectors
 

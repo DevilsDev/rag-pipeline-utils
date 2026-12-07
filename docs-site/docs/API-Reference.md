@@ -1,24 +1,26 @@
 ---
 sidebar_position: 15
+sidebar_label: API guide
+title: API guide
 ---
 
-# API Reference
+# API guide
 
 Reference documentation for the public API of `@devilsdev/rag-pipeline-utils`. The version selector in the navigation bar shows which release this page describes.
 
 The package has five entry points:
 
-| Entry                                        | Contents                                                                                                                                                                       |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@devilsdev/rag-pipeline-utils`              | The supported API documented on this page                                                                                                                                      |
-| `@devilsdev/rag-pipeline-utils/experimental` | Simulated or incomplete modules; see [Experimental modules](./Experimental)                                                                                                    |
-| `@devilsdev/rag-pipeline-utils/edge`         | The library without Node.js modules, for Vercel Edge, Workers without `nodejs_compat`, Deno and Netlify Edge; see [Edge runtimes](./Deployment-Edge)                           |
-| `@devilsdev/rag-pipeline-utils/testing`      | Offline test stand-ins (`HashEmbedder`, `EchoLLM`, `fixtures`, `createTestPipeline`) and plugin contract tests (`runContractTests`, `checkContract`); see [Testing](./Testing) |
-| `@devilsdev/rag-pipeline-utils/cli`          | The bundled CLI module, which exports `run`; the command itself is `npx rag-pipeline` (see [CLI](./CLI))                                                                       |
+| Entry                                        | Contents                                                                                                                                                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@devilsdev/rag-pipeline-utils`              | The supported API documented on this page                                                                                                                                                     |
+| `@devilsdev/rag-pipeline-utils/experimental` | Simulated or incomplete modules; see [Experimental modules](./Experimental)                                                                                                                   |
+| `@devilsdev/rag-pipeline-utils/edge`         | The library without Node.js modules, for Vercel Edge, Workers without `nodejs_compat`, Deno and Netlify Edge; see [Edge runtimes](./Deployment-Edge)                                          |
+| `@devilsdev/rag-pipeline-utils/testing`      | Offline test stand-ins (`HashEmbedder`, `EchoLLM`, `fixtures`, `createTestPipeline`) and plugin contract tests (`runContractTests`, `checkContract`); see [Testing](./Testing-RAG-TypeScript) |
+| `@devilsdev/rag-pipeline-utils/cli`          | The bundled CLI module, which exports `run`; the command itself is `npx rag-pipeline` (see [CLI](./CLI))                                                                                      |
 
 Both CommonJS (`require`) and ESM (`import`) are supported. TypeScript declarations are generated from the JSDoc of every runtime export.
 
-This page is a guided tour of the main API with examples. For every export, with each class's methods, options and types, see the [generated API reference](./api/), built from the same declarations your editor shows.
+This page is a guided tour of the main API: the options and return shapes you use most, with examples. The [generated API reference](./api/) is the complete list of every export, with each class's methods, options and types, built from the same declarations your editor shows. When the two differ, the generated reference is right.
 
 ## Core API
 
@@ -685,31 +687,9 @@ With `createRagPipeline`, results and a stream's done chunk carry `route: { clas
 
 ---
 
-## AI/ML Capabilities (experimental)
+## Experimental modules
 
-:::warning Experimental
-
-`MultiModalProcessor`, `AdaptiveRetrievalEngine`, `ModelTrainingOrchestrator` and `FederatedLearningCoordinator` are simulations. They are exported only from `@devilsdev/rag-pipeline-utils/experimental` (2.x also exported them from the main entry, with a one-time `DeprecationWarning`). See [Experimental modules](./Experimental) for what each one really does.
-
-:::
-
-### MultiModalProcessor (experimental)
-
-Stores content in memory and returns a random 768-dimension "unified embedding". No image, audio or video model is involved. Only `processContent()` works; `generateEmbeddings()`, `alignEmbeddings()` and `crossModalSearch()` throw.
-
-```javascript
-import { MultiModalProcessor } from "@devilsdev/rag-pipeline-utils/experimental";
-```
-
-For inspecting text files, use `rag-pipeline ai multimodal process <path>` instead.
-
-### AdaptiveRetrievalEngine (experimental)
-
-An in-memory placeholder that does not query your index. Its methods currently throw. For feedback-based ranking, use `rag-pipeline ai feedback` and `rag-pipeline ai search`.
-
-```javascript
-import { AdaptiveRetrievalEngine } from "@devilsdev/rag-pipeline-utils/experimental";
-```
+`MultiModalProcessor`, `AdaptiveRetrievalEngine`, `ModelTrainingOrchestrator` and `FederatedLearningCoordinator` are simulations, exported only from `@devilsdev/rag-pipeline-utils/experimental`. See [Experimental modules](./Experimental) for what each one does.
 
 ---
 
