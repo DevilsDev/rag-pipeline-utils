@@ -18,6 +18,14 @@ page.
 
 ### Added
 
+- **Example: fully local, checked RAG in an Ionic app**
+  (`examples/ionic-local-rag`). Retrieval (`chunkMarkdown`, `BM25Search`,
+  `packContext`), generation with the phone's own model through Ionic's
+  `@capacitor/local-llm` (Apple Intelligence on iOS 26+, Gemini Nano on
+  Android) and `checkAnswer` all run on the device, from the `/edge` build
+  in the app's web view. Each answer is shown sentence by sentence, with
+  what the passages don't support underlined. In a browser, or on a phone
+  without the model, it checks an answer you type.
 - **`repairAnswer()`: drop or rewrite what the sources don't support.**
   It checks an answer with `checkAnswer` and removes every unsupported
   sentence, keeping paragraph breaks and list items, then checks the
@@ -1133,7 +1141,6 @@ change: re-save the report you compare against with `rag-pipeline eval
   committed before the change), correct claims passing went from 12/37
   to 27/37 and real mismatches caught from 23/36 to 32/36 (78 cases now,
   with the identifier and new-pattern cases added later: 28/40 and 35/39):
-
   - a negation in a clause the claim leaves out ("binds to the receptor
     but does not activate it" supports "binds to the receptor") no longer
     fails the claim;
