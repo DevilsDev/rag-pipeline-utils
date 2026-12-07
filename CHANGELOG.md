@@ -49,6 +49,23 @@ page.
   its chunks (`file-store`, `pgvector`, `qdrant`, `pinecone`). `--json`
   adds a `search` key. See
   [Search modes](https://devilsdev.github.io/rag-pipeline-utils/docs/CLI#search-modes).
+- **Local reranking, no API key.** `CrossEncoderReranker` reranks
+  retrieved passages with a cross-encoder run on your machine through
+  transformers.js (`Xenova/ms-marco-MiniLM-L-6-v2` by default, about
+  23 MB, downloaded once), so no text leaves the process. It implements
+  the reranker contract, so it works in `createRagPipeline`,
+  `CascadeReranker` and anywhere else a reranker goes; each result gets a
+  `relevanceScore` from 0 to 1, and `minScore` drops weak passages. Any
+  cross-encoder with ONNX weights can be named with `model`.
+  `@huggingface/transformers` is the same optional peer as
+  `TransformersEmbedder`, and the class is also in
+  `@devilsdev/rag-connectors`. In `.ragrc.json` the reranker is
+  `cross-encoder`, and `rag-pipeline query --rerank [model]` reranks any
+  search mode from `--rerank-candidates` passages (default 30) down to
+  `--top-k`. On BEIR SciFact, reranking BM25's top 30 with the default
+  model moves nDCG@10 from 0.665 to 0.686 and MRR@10 from 0.633 to 0.659
+  (`benchmarks/rerank-trial.js`). See
+  [Reranking](https://devilsdev.github.io/rag-pipeline-utils/docs/CLI#reranking).
 - **Paraphrases checked on your machine.** `checkAnswer({ paraphrase })`
   takes a `ParaphraseChecker`, a small natural language inference model
   (`Xenova/nli-deberta-v3-xsmall`, about 87 MB, downloaded once) run

@@ -58,7 +58,17 @@ Other formats, such as `.doc`, `.pptx` and scanned PDFs without a text layer, ar
 
 ### Can I rerank results using a local model?
 
-Yes. `EmbeddingReranker` reranks with any embedder, including the offline `LocalEmbedder` or a local model via `OllamaConnector`:
+Yes. `CrossEncoderReranker` (4.2.0) runs a cross-encoder on your machine with transformers.js (`npm install @huggingface/transformers`), with no API key. Retrieve more passages than you keep, so the reranker has something to choose from:
+
+```js no-run
+const { CrossEncoderReranker } = require("@devilsdev/rag-pipeline-utils");
+
+const reranker = new CrossEncoderReranker(); // Xenova/ms-marco-MiniLM-L-6-v2
+const candidates = await retriever.retrieve({ query, topK: 30 });
+const top = await reranker.rerank(query, candidates, { topK: 5 });
+```
+
+From the CLI, `rag-pipeline query "..." --rerank` does the same. `EmbeddingReranker` reranks with any embedder instead, including the offline `LocalEmbedder` or a local model via `OllamaConnector`:
 
 ```js no-run
 const {

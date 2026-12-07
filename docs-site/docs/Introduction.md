@@ -121,7 +121,7 @@ See [Starter templates](./Starter-Templates.md).
 
 - **`createRagPipeline`**: embed, retrieve, filter, rerank and generate with any components that implement the stage contracts
 - **Connectors**: OpenAI, Anthropic, Cohere and Ollama, any AI SDK model (`createAiSdkAdapter`), and an offline TF-IDF `LocalEmbedder`
-- **Retrieval**: hybrid BM25 and vector search with reciprocal rank fusion, scoring, embedding and cascade rerankers, GraphRAG, and agentic RAG (query planning, iterative retrieval, self-critique)
+- **Retrieval**: hybrid BM25 and vector search with reciprocal rank fusion, scoring, embedding, local cross-encoder and cascade rerankers, GraphRAG, and agentic RAG (query planning, iterative retrieval, self-critique)
 - **Chunking**: sentence, fixed-size, recursive, semantic, structure-aware and Markdown by heading
 
 ### Production behaviour
@@ -150,7 +150,7 @@ Each stage is a plugin that implements one contract method: loader `load()`, emb
 | Embedder  | `LocalEmbedder`, `OpenAIConnector`, `OllamaConnector`, `CohereConnector`                                                                                    | `local`, `openai`, `ollama`, `cohere`                                |
 | Retriever | `MemoryRetriever`, `FileVectorStore`, `HybridRetriever`, `GraphRetriever`, `PgVectorRetriever`, `QdrantRetriever`, `PineconeRetriever`, `WeaviateRetriever` | `memory`, `file-store`, `pgvector`, `qdrant`, `pinecone`, `weaviate` |
 | LLM       | `OpenAIConnector`, `AnthropicConnector`, `OllamaConnector`                                                                                                  | `openai`, `anthropic`, `ollama`, `router`                            |
-| Reranker  | `ScoringReranker`, `EmbeddingReranker`, `CascadeReranker`, `CohereConnector`                                                                                | `scoring`                                                            |
+| Reranker  | `ScoringReranker`, `EmbeddingReranker`, `CrossEncoderReranker`, `CascadeReranker`, `CohereConnector`                                                        | `scoring`, `cross-encoder`                                           |
 
 Qdrant (`QdrantRetriever`), Pinecone (`PineconeRetriever`), Weaviate (`WeaviateRetriever`, 3.7.0) and PostgreSQL with pgvector (`PgVectorRetriever`, needs `npm install pg`) are built in. Connect other vector databases (Chroma and others) with a custom retriever plugin (see [Plugins](./Plugins.md)).
 

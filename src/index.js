@@ -185,6 +185,9 @@ const { createEmbeddingStream } = require('./streaming/embedding-stream');
 const { ScoringReranker } = require('./reranker/scoring-reranker');
 const { EmbeddingReranker } = require('./reranker/embedding-reranker');
 const { CascadeReranker } = require('./reranker/cascade-reranker');
+const {
+  CrossEncoderReranker,
+} = require('./reranker/cross-encoder-reranker');
 
 // GraphRAG
 const { KnowledgeGraph } = require('./graph/knowledge-graph');
@@ -383,6 +386,7 @@ module.exports = {
   ScoringReranker,
   EmbeddingReranker,
   CascadeReranker,
+  CrossEncoderReranker,
 
   // GraphRAG
   KnowledgeGraph,

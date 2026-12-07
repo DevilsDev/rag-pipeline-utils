@@ -110,6 +110,11 @@ const BUILT_INS = {
   reranker: {
     scoring: (cfg) =>
       new (require("../reranker/scoring-reranker").ScoringReranker)(cfg),
+    // A cross-encoder on this machine; needs @huggingface/transformers.
+    "cross-encoder": (cfg) =>
+      new (require("../reranker/cross-encoder-reranker").CrossEncoderReranker)(
+        cfg,
+      ),
   },
 };
 

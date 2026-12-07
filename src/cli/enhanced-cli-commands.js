@@ -167,6 +167,15 @@ class EnhancedCLI {
         "Hybrid only: weight of the keyword results in the fusion (default 1)",
         parseWeight,
       )
+      .option(
+        "--rerank [model]",
+        "Rerank the passages with a cross-encoder on this machine (needs @huggingface/transformers; default model Xenova/ms-marco-MiniLM-L-6-v2)",
+      )
+      .option(
+        "--rerank-candidates <n>",
+        "Passages retrieved for the reranker to choose --top-k from (default 30 for a cross-encoder)",
+        parsePositiveInteger,
+      )
       .option("--json", "Print the result as JSON")
       .option("--streaming", "Print the answer as it is generated")
       .option(
