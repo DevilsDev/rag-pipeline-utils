@@ -83,9 +83,10 @@ function nextMessage(worker) {
 }
 
 /**
- * @param {{timeoutMs: number, maxConcurrent?: number, maxQueue?: number, reuseHeapLimitMb?: number, file?: string, resourceLimits?: object}} options
+ * @param {{timeoutMs: number, maxConcurrent?: number, maxQueue?: number, reuseHeapLimitMb?: number, file?: string, resourceLimits?: object, workerData?: object}} options
  *   maxConcurrent and maxQueue default to 2 and 8, reuseHeapLimitMb to 256;
- *   file and resourceLimits to check-worker.js and a 512 MB heap
+ *   file and resourceLimits to check-worker.js and a 512 MB heap; workerData
+ *   is handed to each worker (check-worker.js reads `paraphrase` from it)
  * @returns {{run: (params: object) => Promise<object>, close: () => Promise<void>}}
  *   run(params, {signal}) rejects with a CheckTimeoutError at the time limit,
  *   a CheckQueueFullError when the queue is full, a CheckAbortedError when
@@ -99,6 +100,7 @@ function createCheckRunner({
   reuseHeapLimitMb = 256,
   file = WORKER_FILE,
   resourceLimits = RESOURCE_LIMITS,
+  workerData,
 }) {
   let idle = null;
   let closed = false;
@@ -142,7 +144,7 @@ function createCheckRunner({
   }
 
   function start() {
-    const worker = new Worker(file, { resourceLimits });
+    const worker = new Worker(file, { resourceLimits, workerData });
     worker.unref();
     // Errors are reported to the check that is running, if any
     worker.on("error", () => {});

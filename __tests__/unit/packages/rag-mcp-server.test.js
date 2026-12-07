@@ -81,15 +81,17 @@ describe("over stdio, with the MCP SDK client", () => {
     await client.close();
   });
 
-  test("lists search_documents and check_answer with input and output schemas", async () => {
+  test("lists search_documents, check_answer and repair_answer with input and output schemas", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       "check_answer",
+      "repair_answer",
       "search_documents",
     ]);
     const search = tools.find((t) => t.name === "search_documents");
     expect(search.inputSchema.required).toEqual(["query"]);
     expect(Object.keys(search.inputSchema.properties).sort()).toEqual([
+      "mode",
       "query",
       "topK",
     ]);
@@ -450,6 +452,7 @@ describe("package", () => {
     const all = { ...root.dependencies, ...root.peerDependencies };
     expect(all).not.toHaveProperty("@devilsdev/rag-mcp-server");
     expect(all).not.toHaveProperty("@modelcontextprotocol/sdk");
+    expect(all).not.toHaveProperty("@modelcontextprotocol/server");
     expect(root.dependencies).not.toHaveProperty("zod");
   });
 });
