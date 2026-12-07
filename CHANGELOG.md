@@ -14,6 +14,22 @@ page.
 > documents with top-level access restrictions in Qdrant, Pinecone,
 > Weaviate or pgvector: see [3.8.2](#382---2026-11-09).
 
+## [4.2.1] - 2026-12-07
+
+A patch release with no code changes: the npm page now lists every 4.2
+feature and carries keywords for the new ones, so the package shows up in
+searches like `ionic-rag`, `reranker` and `hybrid-search`.
+
+### Changed
+
+- **npm keywords.** Added ionic, ionic-rag, capacitor, on-device, local-llm,
+  offline, reranker, cross-encoder, bm25, hybrid-search, ai-agents and
+  tool-calling.
+- **README.** "New in 4.2" and "Why people reach for it" now cover answer
+  repair, agent tool-result checks, the local reranker and embeddings, PDF
+  and Word loaders, the MCP server's `repair_answer` tool and the on-device
+  Ionic example.
+
 ## [4.2.0] - 2026-12-07
 
 A minor release with no breaking changes, about trusting answers and running

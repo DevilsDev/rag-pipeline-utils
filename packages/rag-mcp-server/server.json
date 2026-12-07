@@ -9,13 +9,13 @@
     "subfolder": "packages/rag-mcp-server"
   },
   "websiteUrl": "https://devilsdev.github.io/rag-pipeline-utils/",
-  "version": "4.2.0",
+  "version": "4.2.1",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@devilsdev/rag-mcp-server",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
