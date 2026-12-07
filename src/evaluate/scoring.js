@@ -1616,12 +1616,20 @@ const conditionWords = (text) =>
  * ... if the injury requires treatment") is in the claim either way, so it
  * can't show the restriction was kept. A clause with no distinctive word
  * keeps all its words.
+ *
+ * A restriction nested in another with no punctuation between them ("if
+ * returned within 30 days unless damaged") is a clause of its own, and the
+ * outer one ends where it starts, so leaving out either is a dropped
+ * condition (4.2). One that follows "or" ("if over 65 or if disabled") is
+ * an alternative to the outer one, not a further restriction on it, and
+ * stays part of it: an answer keeping one alternative grants no more than
+ * the source.
  * @param {string} statement
- * @returns {Array<{text: string, words: string[]}>}
+ * @returns {Array<{text: string, words: string[], start: number}>}
  */
 function restrictingClauses(statement) {
   const lower = statement.toLowerCase();
-  const found = [];
+  const matches = [];
   for (const marker of RESTRICTING_MARKERS) {
     marker.lastIndex = 0;
     let m;
@@ -1635,23 +1643,47 @@ function restrictingClauses(statement) {
       const end = m[0].startsWith('with ')
         ? matchEnd
         : matchEnd + (until < 0 ? rest.length : until);
-      if (found.some((f) => start >= f.start && start < f.end)) continue;
-      const text = statement.slice(start, end).trim();
-      const words = conditionWords(text);
-      if (words.length > 0) found.push({ start, end, text, words });
+      matches.push({ index: m.index, matchEnd, start, end });
     }
   }
-  return found.map(({ start, end, text, words }) => {
-    const elsewhere = new Set(
-      conditionWords(statement.slice(0, start) + ' ' + statement.slice(end)),
-    );
-    const distinctive = words.filter((w) => !elsewhere.has(w));
-    return {
-      text,
-      words: distinctive.length > 0 ? distinctive : words,
-      start,
-    };
-  });
+  // In order; a marker inside another marker ("if" in "only if") is part
+  // of it
+  matches.sort((a, b) => a.index - b.index || b.matchEnd - a.matchEnd);
+  const found = [];
+  for (const match of matches) {
+    if (found.some((f) => match.index >= f.index && match.index < f.matchEnd)) {
+      continue;
+    }
+    let outer = null;
+    for (const f of found) {
+      if (match.start >= f.start && match.start < f.end) outer = f;
+    }
+    if (outer) {
+      // An alternative ("... or if ...") stays part of the outer clause
+      const between = lower.slice(outer.matchEnd, match.index);
+      if (/\bor\s*$/.test(between)) continue;
+      // A nested restriction: the outer clause ends where it starts
+      outer.end = Math.min(outer.end, match.start);
+    }
+    found.push({ ...match });
+  }
+  return found
+    .map((f) => {
+      const text = statement.slice(f.start, f.end).trim();
+      return { start: f.start, end: f.end, text, words: conditionWords(text) };
+    })
+    .filter(({ words }) => words.length > 0)
+    .map(({ start, end, text, words }) => {
+      const elsewhere = new Set(
+        conditionWords(statement.slice(0, start) + ' ' + statement.slice(end)),
+      );
+      const distinctive = words.filter((w) => !elsewhere.has(w));
+      return {
+        text,
+        words: distinctive.length > 0 ? distinctive : words,
+        start,
+      };
+    });
 }
 
 /** A statement boundary, kept when splitting, and the contrasting ones. */
