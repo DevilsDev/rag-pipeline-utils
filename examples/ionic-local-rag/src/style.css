@@ -1,0 +1,31 @@
+/* Ionic components set display on their host, which overrides the hidden attribute. */
+[hidden] {
+  display: none !important;
+}
+#model-status {
+  display: block;
+  margin-bottom: 8px;
+}
+#examples {
+  margin: 8px 0;
+}
+.supported {
+  background: rgba(45, 211, 111, 0.18);
+}
+.unsupported {
+  background: rgba(235, 68, 90, 0.22);
+  text-decoration: underline wavy rgba(235, 68, 90, 0.9);
+}
+.abstains {
+  font-style: italic;
+}
+blockquote {
+  margin: 0 0 12px;
+  padding-left: 12px;
+  border-left: 3px solid var(--ion-color-medium);
+  white-space: pre-wrap;
+}
+cite {
+  font-size: 0.85em;
+  color: var(--ion-color-medium);
+}

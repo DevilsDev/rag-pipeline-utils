@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>Local RAG</title>
+  </head>
+  <body>
+    <ion-app>
+      <ion-header>
+        <ion-toolbar>
+          <ion-title>Local RAG</ion-title>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content class="ion-padding">
+        <ion-note id="model-status" role="status"
+          >Checking the on-device model…</ion-note
+        >
+        <ion-button id="download" size="small" fill="outline" hidden
+          >Download model</ion-button
+        >
+
+        <ion-list lines="none">
+          <ion-item>
+            <ion-textarea
+              id="question"
+              label="Question"
+              label-placement="stacked"
+              auto-grow="true"
+              placeholder="How many vacation days do I get?"
+            ></ion-textarea>
+          </ion-item>
+          <ion-item id="typed-answer-item" hidden>
+            <ion-textarea
+              id="typed-answer"
+              label="Answer to check"
+              label-placement="stacked"
+              auto-grow="true"
+              placeholder="Type or paste an answer, or ask on a phone with an on-device model"
+            ></ion-textarea>
+          </ion-item>
+        </ion-list>
+        <div id="examples"></div>
+        <ion-button id="ask" expand="block">Ask</ion-button>
+
+        <ion-card id="result" hidden>
+          <ion-card-header>
+            <ion-card-subtitle id="verdict"></ion-card-subtitle>
+          </ion-card-header>
+          <ion-card-content>
+            <p id="answer"></p>
+          </ion-card-content>
+        </ion-card>
+
+        <ion-accordion-group id="passages-group" hidden>
+          <ion-accordion value="passages">
+            <ion-item slot="header"
+              ><ion-label id="passages-label">Passages</ion-label></ion-item
+            >
+            <div slot="content" id="passages" class="ion-padding"></div>
+          </ion-accordion>
+        </ion-accordion-group>
+      </ion-content>
+    </ion-app>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
