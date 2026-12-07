@@ -18,6 +18,14 @@ page.
 
 ### Added
 
+- **Example: fully local, checked RAG in an Ionic app**
+  (`examples/ionic-local-rag`). Retrieval (`chunkMarkdown`, `BM25Search`,
+  `packContext`), generation with the phone's own model through Ionic's
+  `@capacitor/local-llm` (Apple Intelligence on iOS 26+, Gemini Nano on
+  Android) and `checkAnswer` all run on the device, from the `/edge` build
+  in the app's web view. Each answer is shown sentence by sentence, with
+  what the passages don't support underlined. In a browser, or on a phone
+  without the model, it checks an answer you type.
 - **`repairAnswer()`: drop or rewrite what the sources don't support.**
   It checks an answer with `checkAnswer` and removes every unsupported
   sentence, keeping paragraph breaks and list items, then checks the
@@ -91,6 +99,23 @@ page.
   checked as its JSON text; it is now read field by field, with dates
   written out and false flags as negations, and results that report an
   error are skipped as before.
+
+### Changed
+
+- **The condition check reads nested restrictions.** A restriction nested
+  in another with no punctuation between them was read as part of it, so
+  "if returned within 30 days unless damaged" was one condition and an
+  answer keeping either half passed. Each is now a condition of its own:
+  "Customers get a full refund if returned within 30 days" is
+  `condition_mismatch` against that source, and `missing` lists
+  "unless damaged". A restriction after "or" ("if over 65 or if disabled") is
+  an alternative and stays part of the one before it, so keeping either
+  alternative still passes. On the dropped-condition benchmark the lexical
+  check now catches 3 more dropped waiting periods ("... if terminated
+  without cause after 3 years of service"), all in the held-out test
+  split, and flags nothing new among the 495 labelled cases of the
+  condition, loophole-hunt and judge edge-case fixtures. Turn the check
+  off with `conditionCheck: false` as before.
 
 ## [4.1.0] - 2026-12-05
 
