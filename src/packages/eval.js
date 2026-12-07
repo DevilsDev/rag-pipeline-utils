@@ -38,6 +38,10 @@ const { computeGroundedness } = require('../evaluate/groundedness');
 const { PipelineEvaluator } = require('../evaluate/pipeline-evaluator');
 const { evaluateRagDataset } = require('../evaluate/evaluator');
 const { checkAnswer, normalizeSources } = require('../grounding/check-answer');
+const {
+  normalizeToolResults,
+  renderToolResult,
+} = require('../grounding/tool-results');
 const { checkAbstention } = require('../grounding/abstention');
 const { ParaphraseChecker } = require('../grounding/paraphrase-model');
 const {
@@ -95,6 +99,8 @@ module.exports = {
   fromOpenAIFileCitations,
   verifyCitations,
   normalizeSources,
+  normalizeToolResults,
+  renderToolResult,
   CitationTracker,
   mapSentenceToSources,
   buildIDFWeights,

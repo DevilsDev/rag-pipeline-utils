@@ -63,6 +63,34 @@ page.
   cases the default model supports 33 of the 86 correct claims the lexical
   check fails, and none of the wrong ones it is asked about
   (`benchmarks/paraphrase-trial.js`).
+- **Check an agent's answer against what its tools returned.**
+  `checkAnswer({ toolResults })` takes tool call results in the shapes the
+  AI SDK, OpenAI, Anthropic, LangChain, Mastra, vitest-evals and MCP use
+  (or a whole conversation, whose other messages are skipped), alone or
+  with `sources`. A tool that returns passages gives one source per
+  passage; any other result is read as one sentence with a clause per
+  field (`order id: A-1042; status: shipped; not gift wrapped.`), with ISO
+  dates written out and false flags as negations, so the number, negation
+  and condition checks apply. Each source is cited by its tool call id and
+  carries `metadata.toolName`. The tool's input and results that report an
+  error are not evidence. `normalizeToolResults()` and `renderToolResult()`
+  are exported on their own. See
+  [Agents](https://devilsdev.github.io/rag-pipeline-utils/docs/Integrations#agents-check-against-what-the-tools-returned).
+- **`groundingMiddleware({ toolResults: true })` for AI SDK agents.** The
+  answer is also checked against the tool results in the prompt, and
+  `retriever` becomes optional: without one, nothing is retrieved and the
+  tool results alone are the sources. The report adds `toolResults` and
+  `toolCalls` (the step's own tool calls, which mark a preamble rather
+  than an answer); `repair` leaves a tool-calling step's text alone in
+  `generateText`.
+
+### Changed
+
+- **The Mastra scorers and the vitest-evals judge read tool results like
+  `checkAnswer`.** A structured result that isn't a list of passages was
+  checked as its JSON text; it is now read field by field, with dates
+  written out and false flags as negations, and results that report an
+  error are skipped as before.
 
 ## [4.1.0] - 2026-12-05
 
