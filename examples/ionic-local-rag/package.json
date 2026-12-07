@@ -1,0 +1,32 @@
+{
+  "name": "ionic-local-rag",
+  "version": "1.0.0",
+  "description": "A fully local, checked RAG app for Ionic: retrieval on the phone, an answer from the phone's own model, and checkAnswer on every answer.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test test/rag.test.js",
+    "test:browser": "vite build && node test/browser.js",
+    "ios": "vite build && cap sync ios && cap open ios",
+    "android": "vite build && cap sync android && cap open android"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/local-llm": "^2.0.0",
+    "@devilsdev/rag-pipeline-utils": "^4.1.0",
+    "@ionic/core": "^9.0.15"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/cli": "^9.1.0",
+    "@capacitor/ios": "^9.1.0",
+    "vite": "^8.4.1"
+  },
+  "license": "MIT"
+}

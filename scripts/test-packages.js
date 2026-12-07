@@ -277,6 +277,24 @@ check("rag-mcp-server installs and serves its tools over stdio", () => {
       "rag-mcp-server installed rag-guardrails, which it doesn't use",
     );
   }
+  // The server depends on the v2 server SDK only; the client comes from the
+  // version this repository tests with
+  const clientSdk = "@modelcontextprotocol/client";
+  const clientRange = require(path.join(ROOT, "package.json")).devDependencies[
+    clientSdk
+  ];
+  run(
+    NPM,
+    [
+      "install",
+      "--no-audit",
+      "--no-fund",
+      "--ignore-scripts",
+      "--no-save",
+      `${clientSdk}@${clientRange}`,
+    ],
+    dir,
+  );
   const docs = path.join(dir, "docs");
   fs.mkdirSync(docs);
   fs.writeFileSync(
@@ -294,19 +312,21 @@ check("rag-mcp-server installs and serves its tools over stdio", () => {
   const out = node(
     dir,
     [
-      "const { Client } = require('@modelcontextprotocol/sdk/client/index.js');",
-      "const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');",
+      "const { Client } = require('@modelcontextprotocol/client');",
+      "const { StdioClientTransport } = require('@modelcontextprotocol/client/stdio');",
       "(async () => {",
       `  const transport = new StdioClientTransport({ command: process.execPath, args: [${JSON.stringify(bin)}, ${JSON.stringify(docs)}], stderr: 'ignore' });`,
-      "  const client = new Client({ name: 'test-packages', version: '1.0.0' });",
+      "  const client = new Client({ name: 'test-packages', version: '1.0.0' }, { versionNegotiation: { mode: { pin: '2026-07-28' } } });",
       "  await client.connect(transport);",
       "  const { tools } = await client.listTools();",
       "  const names = tools.map((t) => t.name).sort().join(',');",
-      "  if (names !== 'check_answer,search_documents') throw new Error(names);",
+      "  if (names !== 'check_answer,repair_answer,search_documents') throw new Error(names);",
       "  const r = await client.callTool({ name: 'search_documents', arguments: { query: 'vacation days' } });",
       "  if (r.structuredContent.passages[0].id !== 'vacation.md#0') throw new Error(JSON.stringify(r));",
       "  const c = await client.callTool({ name: 'check_answer', arguments: { answer: 'Employees get twenty vacation days per year.' } });",
       "  if (!c.structuredContent.grounded) throw new Error(JSON.stringify(c));",
+      "  const f = await client.callTool({ name: 'repair_answer', arguments: { answer: 'Employees get twenty vacation days per year. They also get a company car.' } });",
+      "  if (f.structuredContent.answer !== 'Employees get twenty vacation days per year.') throw new Error(JSON.stringify(f));",
       "  await client.close();",
       "  console.log('ok');",
       "})().catch((e) => { console.error(e); process.exit(1); });",

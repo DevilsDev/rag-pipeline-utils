@@ -71,6 +71,10 @@ const { chunkMarkdown } = require('./chunking/strategies/markdown');
 // Citation & Grounding
 const { CitationTracker } = require('./citation/citation-tracker');
 const { checkAnswer, normalizeSources } = require('./grounding/check-answer');
+const {
+  normalizeToolResults,
+  renderToolResult,
+} = require('./grounding/tool-results');
 const { checkAbstention } = require('./grounding/abstention');
 const { ParaphraseChecker } = require('./grounding/paraphrase-model');
 const {
@@ -299,6 +303,8 @@ module.exports = {
   evaluationScores,
   toLangfuseScores,
   normalizeSources,
+  normalizeToolResults,
+  renderToolResult,
   createAiSdkAdapter,
   createMastraScorer,
   createMastraGuardrails,

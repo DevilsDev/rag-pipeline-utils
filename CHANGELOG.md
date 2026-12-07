@@ -18,6 +18,14 @@ page.
 
 ### Added
 
+- **Example: fully local, checked RAG in an Ionic app**
+  (`examples/ionic-local-rag`). Retrieval (`chunkMarkdown`, `BM25Search`,
+  `packContext`), generation with the phone's own model through Ionic's
+  `@capacitor/local-llm` (Apple Intelligence on iOS 26+, Gemini Nano on
+  Android) and `checkAnswer` all run on the device, from the `/edge` build
+  in the app's web view. Each answer is shown sentence by sentence, with
+  what the passages don't support underlined. In a browser, or on a phone
+  without the model, it checks an answer you type.
 - **`repairAnswer()`: drop or rewrite what the sources don't support.**
   It checks an answer with `checkAnswer` and removes every unsupported
   sentence, keeping paragraph breaks and list items, then checks the
@@ -81,6 +89,74 @@ page.
   cases the default model supports 33 of the 86 correct claims the lexical
   check fails, and none of the wrong ones it is asked about
   (`benchmarks/paraphrase-trial.js`).
+- **`repair_answer` in the MCP server.** It takes the same inputs as
+  `check_answer` and runs `repairAnswer`: the answer comes back with every
+  unsupported sentence removed, with the `removed` sentences and the
+  check `before` and `after`. It runs in the check worker, under the same
+  input and time limits as `check_answer`.
+- **Keyword and hybrid search in the MCP server.** `search_documents` takes
+  `mode: "vector" | "bm25" | "hybrid"`, the same modes as
+  `rag-pipeline query --mode`, and `--search-mode` (env
+  `RAG_MCP_SEARCH_MODE`) sets the default, which `check_answer` and
+  `repair_answer` also use to retrieve. The server builds a BM25 index next
+  to the TF-IDF one when it starts.
+- **`--paraphrase` for the MCP server.** It adds the local paraphrase check
+  (`ParaphraseChecker`) to `check_answer` and `repair_answer`, whose
+  results gain `paraphrased`: the sentences the model supported, with the
+  source and score. The model loads once at startup (and downloads the
+  first time), so a missing `@huggingface/transformers` stops the server
+  with a clear error instead of failing each check. Off by default.
+- **Check an agent's answer against what its tools returned.**
+  `checkAnswer({ toolResults })` takes tool call results in the shapes the
+  AI SDK, OpenAI, Anthropic, LangChain, Mastra, vitest-evals and MCP use
+  (or a whole conversation, whose other messages are skipped), alone or
+  with `sources`. A tool that returns passages gives one source per
+  passage; any other result is read as one sentence with a clause per
+  field (`order id: A-1042; status: shipped; not gift wrapped.`), with ISO
+  dates written out and false flags as negations, so the number, negation
+  and condition checks apply. Each source is cited by its tool call id and
+  carries `metadata.toolName`. The tool's input and results that report an
+  error are not evidence. `normalizeToolResults()` and `renderToolResult()`
+  are exported on their own. See
+  [Agents](https://devilsdev.github.io/rag-pipeline-utils/docs/Integrations#agents-check-against-what-the-tools-returned).
+- **`groundingMiddleware({ toolResults: true })` for AI SDK agents.** The
+  answer is also checked against the tool results in the prompt, and
+  `retriever` becomes optional: without one, nothing is retrieved and the
+  tool results alone are the sources. The report adds `toolResults` and
+  `toolCalls` (the step's own tool calls, which mark a preamble rather
+  than an answer); `repair` leaves a tool-calling step's text alone in
+  `generateText`.
+
+### Changed
+
+- **`@devilsdev/rag-mcp-server` speaks the 2026-07-28 MCP specification.**
+  It moves from `@modelcontextprotocol/sdk` 1.x to the v2 MCP TypeScript
+  SDK (`@modelcontextprotocol/server` 2.4) and serves stdio through
+  `serveStdio`, so a 2026-07-28 client connects with no handshake and a
+  client that opens with the 2025 `initialize` handshake works as before.
+  The tools' inputs and outputs are unchanged apart from the additions
+  under Added. `search_documents`'s output gains `mode`, and its `score` is a
+  BM25 or fused rank score in the new modes. Code that builds the server
+  with `createServer()` and connects it to a transport keeps working.
+- **The Mastra scorers and the vitest-evals judge read tool results like
+  `checkAnswer`.** A structured result that isn't a list of passages was
+  checked as its JSON text; it is now read field by field, with dates
+  written out and false flags as negations, and results that report an
+  error are skipped as before.
+- **The condition check reads nested restrictions.** A restriction nested
+  in another with no punctuation between them was read as part of it, so
+  "if returned within 30 days unless damaged" was one condition and an
+  answer keeping either half passed. Each is now a condition of its own:
+  "Customers get a full refund if returned within 30 days" is
+  `condition_mismatch` against that source, and `missing` lists
+  "unless damaged". A restriction after "or" ("if over 65 or if disabled") is
+  an alternative and stays part of the one before it, so keeping either
+  alternative still passes. On the dropped-condition benchmark the lexical
+  check now catches 3 more dropped waiting periods ("... if terminated
+  without cause after 3 years of service"), all in the held-out test
+  split, and flags nothing new among the 495 labelled cases of the
+  condition, loophole-hunt and judge edge-case fixtures. Turn the check
+  off with `conditionCheck: false` as before.
 
 ## [4.1.0] - 2026-12-05
 
