@@ -6,6 +6,8 @@
  */
 
 const fs = require("fs/promises");
+const { existsSync } = require("fs");
+const path = require("path");
 const { buildInitConfig } = require("../wizard/config-builder.js");
 const { runInitWizard, ask } = require("../wizard/init-wizard.js");
 const {
@@ -38,6 +40,34 @@ function inquirerPrompt({ input, output } = {}) {
 
 /** Grace period before the CLI forces an exit after a connection test. */
 const EXIT_GRACE_MS = 1000;
+
+/**
+ * The command to run the CLI again, the way this one was run. npx (npm
+ * exec) sets npm_command=exec. With the package installed in the project,
+ * `npx rag-pipeline` finds it; after a one-off `npx -p
+ * @devilsdev/rag-pipeline-utils`, a bare `npx rag-pipeline` looks for an
+ * npm package named rag-pipeline (a 404), so the -p form is repeated. A
+ * bare `rag-pipeline` after a local install is "command not found".
+ * @param {object} [env=process.env]
+ * @param {string} [cwd=process.cwd()]
+ * @returns {string}
+ */
+function nextCommand(env = process.env, cwd = process.cwd()) {
+  if (env.npm_command !== "exec") return "rag-pipeline";
+  // npx finds a bin in node_modules/.bin of this folder or a parent
+  for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
+    const bin = path.join(dir, "node_modules", ".bin");
+    if (
+      ["rag-pipeline", "rag-pipeline.cmd"].some((name) =>
+        existsSync(path.join(bin, name)),
+      )
+    ) {
+      return "npx rag-pipeline";
+    }
+    if (path.dirname(dir) === dir) break;
+  }
+  return "npx -p @devilsdev/rag-pipeline-utils rag-pipeline";
+}
 
 /**
  * Last-resort exit for `rag-pipeline init` after a connection test ran.
@@ -179,11 +209,7 @@ async function handleInit(globalOptions, options, deps = {}) {
       // openai is an optional peer dependency since 3.0.0
       console.log("Install the OpenAI SDK first: npm install openai");
     }
-    // Print the command the way this one was run: npx (npm exec) sets
-    // npm_command=exec, and a bare `rag-pipeline` after a local install
-    // is "command not found".
-    const runner = process.env.npm_command === "exec" ? "npx " : "";
-    console.log(`Next: ${runner}rag-pipeline ingest <file-or-directory>`);
+    console.log(`Next: ${nextCommand()} ingest <file-or-directory>`);
     outcome.written = true;
   } catch (error) {
     console.error(`❌ Initialization failed: ${error.message}`);
@@ -194,6 +220,7 @@ async function handleInit(globalOptions, options, deps = {}) {
 
 module.exports = {
   handleInit,
+  nextCommand,
   exitAfterConnectionTest,
   needsMissingOpenAI,
   buildInitConfig,

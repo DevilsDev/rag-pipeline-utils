@@ -116,7 +116,7 @@ const check = await checkAnswer({
 
 check.grounded; // true
 check.paraphrase.verdicts; // [{ sentence, verdict, sourceId, reason, lexicalReason, decidedBy: "paraphrase", score: 0.97 }]
-check.paraphrase.pairs; // passage and sentence pairs the model scored
+check.paraphrase.pairs; // a count: how many passage and sentence pairs the model scored
 ```
 
 It follows the judge's rules:

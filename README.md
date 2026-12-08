@@ -67,6 +67,16 @@ console.log(check.unsupported); // ["Full-time employees receive thirty days of 
 
 Both sentences are caught: the first states the wrong number, and the second drops the "with manager approval" its source requires, which makes it claim more than the handbook says. That runs locally, with no API key and nothing sent anywhere. Worried about paraphrases? Add `judge` and your LLM gets asked about the sentences that failed on wording alone, and nothing else. Or keep it local: `paraphrase: new ParaphraseChecker()` asks a small model on your machine instead (`npm install @huggingface/transformers`). [Try it on StackBlitz](https://stackblitz.com/github/DevilsDev/rag-pipeline-utils/tree/main/examples/use-cases?file=check-your-answer.js) with an answer of your own.
 
+Checking an agent? Pass its tool calls as `toolResults` ([shapes](https://devilsdev.github.io/rag-pipeline-utils/docs/api/rag-pipeline-utils/functions/normalizeToolResults)); structured results are read field by field:
+
+```js
+const output = { status: "shipped", carrier: "UPS", eta: "2026-12-10" };
+const toolResults = [{ toolName: "getOrder", output }];
+const answer =
+  "The order has shipped with UPS. It arrives on December 12, 2026.";
+(await checkAnswer({ answer, toolResults })).unsupported; // ["It arrives on December 12, 2026."]
+```
+
 ## A pipeline in a dozen lines
 
 No API key needed for this one either: a built-in TF-IDF embedder and an in-memory store. Swap in OpenAI, Anthropic, Ollama or any AI SDK model when you're ready.

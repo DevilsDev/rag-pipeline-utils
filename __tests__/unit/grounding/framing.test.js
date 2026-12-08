@@ -33,6 +33,7 @@ describe("isFraming", () => {
     "I'd suggest checking with your manager or HR for the answer.",
     "Please check with HR about this.",
     "You may want to confirm with your manager first.",
+    "For an answer, I'd suggest checking with your manager or HR, or looking for a separate workplace or office policy that covers pets.",
   ])("frames: %s", (sentence) => {
     expect(isFraming(sentence)).toBe(true);
   });
@@ -46,6 +47,7 @@ describe("isFraming", () => {
     "Employees must ask their manager for approval.",
     "Remote work is allowed two days per week with manager approval.",
     "These are the steps for returning equipment to the IT office in person:",
+    "Please check with HR, or looking for a policy that says you get 30 days.",
   ])("is a claim: %s", (sentence) => {
     expect(isFraming(sentence)).toBe(false);
   });
@@ -60,6 +62,45 @@ test("'They cover X, but nothing on pets' abstains", () => {
   expect(isAbstention("Nothing on the desk may be left overnight.")).toBe(
     false,
   );
+});
+
+// Claude's live answer to the out-of-scope question in the 4.3.0 recheck
+const PETS_LIVE =
+  "The reference documents don't say anything about bringing a dog (or any pet) to the office. They cover only remote work (equipment allowance, VPN use, how often you can work remotely) and paid vacation and leave.\n\nFor an answer, I'd suggest checking with your manager or HR, or looking for a separate workplace or office policy that covers pets.";
+
+describe("scope sentences next to an abstention", () => {
+  const {
+    checkAbstention,
+    isScope,
+  } = require("../../../src/grounding/abstention");
+
+  test("count as part of the abstention", () => {
+    expect(checkAbstention({ answer: PETS_LIVE }).sentences).toEqual([
+      "The reference documents don't say anything about bringing a dog (or any pet) to the office.",
+      "They cover only remote work (equipment allowance, VPN use, how often you can work remotely) and paid vacation and leave.",
+    ]);
+  });
+
+  test("don't on their own, or with a number", () => {
+    expect(isScope("The handbook covers remote work and paid leave.")).toBe(
+      true,
+    );
+    expect(
+      checkAbstention({ answer: "They cover only remote work and leave." })
+        .sentences,
+    ).toEqual([]);
+    expect(isScope("They cover 20 days of vacation.")).toBe(false);
+    expect(isScope("Employees cover their own travel.")).toBe(false);
+  });
+
+  test("the live answer is grounded with both options", () => {
+    const t = new CitationTracker({
+      allowAbstention: true,
+      allowFraming: true,
+    }).track(PETS_LIVE, [RETURNS]);
+    expect(t.groundednessScore).toBe(1);
+    expect(t.hallucinationReport.hallucinationRate).toBe(0);
+  });
 });
 
 describe("checkAnswer allowFraming", () => {
