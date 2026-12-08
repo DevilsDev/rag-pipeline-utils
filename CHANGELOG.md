@@ -51,6 +51,13 @@ on a clean machine, learning only from the README and the docs site).
 - **`toCite` accepts a file path.** `toCite("docs/vacation.md")` matches the
   chunk `docs/vacation.md#0` through its `metadata.source`, as `eval` does.
   `toBeGroundedIn` takes `allowAbstention`.
+- **Clearer messages.** A sentence stopped by the number, negation or
+  condition check now says "no model (judge or paraphrase check) is asked"
+  instead of naming a judge that may not be configured. The `init` wizard
+  says to set an llm's key "before query", not "before ingest/query",
+  since `ingest` doesn't use the llm. `rag-mcp-server --paraphrase` without
+  `@huggingface/transformers` also gives the `npx -p` command, since a
+  server started with `npx` has no project to install into.
 - **`eval` no longer passes while measuring nothing.** Each `sourceId` is
   checked against the index. One that matches no document gets a warning
   naming its cases and the likely id (`did you mean "docs/vacation.md"?`),
@@ -73,6 +80,11 @@ on a clean machine, learning only from the README and the docs site).
   `result.results?.[0]?.id`, since `results` is optional on
   `PipelineRunResult`. `npm run docs:validate` now flags
   `result.results[0]` in a `console.log`.
+- **Model cache and size.** The Evaluation page says where transformers.js
+  caches models (inside `node_modules`, one copy per project) and how to
+  share or cache them with `cacheDir`; the paraphrase model is "about 96
+  MB" everywhere (87 MB of weights plus the tokenizer). The
+  `chunkMarkdown` reference shows how to map chunks to documents.
 - **Install sizes.** The full package is about 14 MB installed, not 34 MB
   (that was the MCP server's figure). Every size in the README, Packages
   and Comparison pages is now a clean `npm install` without optional

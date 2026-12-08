@@ -249,6 +249,15 @@ function renderPath(path) {
  * @param {boolean} [options.includeHeadings=true] - Start each chunk with the headings above it.
  * @param {boolean} [options.decodeEntities=false] - Turn HTML entities such as `&amp;` into characters, outside code.
  * @returns {Array<{text: string, headings: string[]}>} The chunks in document order; `headings` lists the heading texts above each chunk, outermost first.
+ *
+ * @example
+ * // A retriever stores { id, content }: map each chunk to a document.
+ * // (loadDocuments(path) reads files and does this for you.)
+ * const docs = chunkMarkdown(markdown).map((chunk, i) => ({
+ *   id: `handbook.md#${i}`,
+ *   content: chunk.text,
+ *   metadata: { source: "handbook.md", headings: chunk.headings },
+ * }));
  */
 function chunkMarkdown(markdown, options = {}) {
   if (typeof markdown !== 'string' || !markdown.trim()) return [];

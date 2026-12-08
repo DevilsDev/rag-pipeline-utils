@@ -58,7 +58,7 @@ Options:
   --search-mode <mode>  Search when the client doesn't ask: vector (TF-IDF, the default),
                     bm25 (keywords) or hybrid (both, fused by rank; env RAG_MCP_SEARCH_MODE)
   --paraphrase      Check sentences the word-overlap check fails with a local paraphrase
-                    model (needs @huggingface/transformers; downloads about 87 MB once;
+                    model (needs @huggingface/transformers; downloads about 96 MB once;
                     env RAG_MCP_PARAPHRASE=1)
   --embedder <name> Embedder: local (TF-IDF, offline; the default and only option)
   --max-answer-chars <n>  Longest answer check_answer accepts (default ${DEFAULT_MAX_ANSWER_CHARS};
@@ -788,12 +788,21 @@ async function main(argv) {
     // peer or a failed download stops the server with a clear message
     // instead of failing every check. Each check worker then loads it from
     // the cache.
-    log("loading the paraphrase model (downloaded once, about 87 MB)");
+    log("loading the paraphrase model (downloaded once, about 96 MB)");
     const checker = new ParaphraseChecker();
     try {
       await checker.load();
     } catch (error) {
       log(`--paraphrase: ${error.message}`);
+      if (error.code === "MISSING_DEPENDENCY") {
+        // Started with npx there is no project to install into: say how to
+        // start the server with the model package alongside it
+        log(
+          "Started with npx? Add the package to the command instead: " +
+            "npx -y -p @huggingface/transformers -p @devilsdev/rag-mcp-server " +
+            "rag-mcp-server <folder> --paraphrase",
+        );
+      }
       return 1;
     } finally {
       await checker.dispose().catch(() => {});

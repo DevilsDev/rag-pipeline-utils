@@ -69,8 +69,8 @@ function softmax(row) {
 
 /**
  * Local paraphrase check for checkAnswer: an NLI cross-encoder (by default
- * Xenova/nli-deberta-v3-xsmall, about 80 MB as q8, downloaded once and
- * cached) that scores whether a source passage entails an answer sentence.
+ * Xenova/nli-deberta-v3-xsmall: about 96 MB as q8 with its tokenizer,
+ * downloaded once and cached) that scores whether a source passage entails an answer sentence.
  * Create one and reuse it: the model loads on the first check.
  *
  * @example
@@ -88,7 +88,9 @@ class ParaphraseChecker {
    * @param {number} [options.threshold=0.8] - Entailment probability, 0..1,
    *   from which a sentence counts as supported
    * @param {number} [options.batchSize=16] - Pairs per model call
-   * @param {string} [options.cacheDir] - Where downloaded models are kept
+   * @param {string} [options.cacheDir] - Where downloaded models are kept.
+   *   By default transformers.js uses `node_modules/@huggingface/transformers/.cache`,
+   *   one copy per project; point it outside `node_modules` to share it or cache it in CI
    * @param {boolean} [options.localFilesOnly=false] - Never download; use
    *   only models already in the cache or at a local path
    * @param {(name: string) => Promise<any>} [options.importTransformers] - Loads the library; for tests
