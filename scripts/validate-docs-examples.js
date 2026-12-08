@@ -23,8 +23,10 @@ const DOCS_DIRS = [
 // `results` is optional on PipelineRunResult, so these fail `tsc --strict`
 // in a copied snippet: write `result.results?.[0]` instead.
 const UNGUARDED_RESULTS = /\bresult\.results\[0\]/;
-// Generated API pages quote JSDoc; blog posts and versioned docs are history.
-const UNGUARDED_SKIP = /docs-site[\\/](docs[\\/]api|blog|versioned_docs)[\\/]/;
+// Generated API pages quote JSDoc; blog posts, versioned docs and the
+// changelog (copied to the site at build time) are history.
+const UNGUARDED_SKIP =
+  /(docs-site[\\/](docs[\\/]api|blog|versioned_docs)[\\/]|Changelog\.md$|CHANGELOG\.md$)/;
 
 let errors = 0;
 
