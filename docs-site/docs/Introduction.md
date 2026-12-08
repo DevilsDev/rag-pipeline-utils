@@ -193,7 +193,7 @@ Evaluate a test set from the command line with `rag-pipeline eval <dataset>`
 - **Correct answers stay grounded**: `allowAbstention` and `allowFraming` stop "The documents don't say…", lead-ins ("A few related points:") and referrals ("Please check with HR.") from counting as hallucinations. See [Evaluation](./Evaluation.md).
 - **`loadDocuments()`** reads PDF, Word and HTML files from code, with the ids `rag-pipeline ingest` uses. Word and HTML files with headings are chunked by section.
 - **`rag-pipeline eval` checks your `sourceIds`**, and fails when none match the index.
-- **4.3.1**: scope sentences and longer referrals next to an abstention stay grounded, `serve` reports the reranker, and `init` after `npx -p` prints a command that works.
+- **4.3.1 and 4.3.2**: scope sentences and referrals ("Check with HR.", "…that isn't included here") next to an abstention stay grounded, `serve` reports the reranker, and `init` after `npx -p` prints a command that works.
 
 Upgrading from 3.x? 4.0 removed only what 3.x deprecated: see [Upgrading to v4.0.0](./Migration.md#upgrading-to-v400). Full details are in the [changelog](./Changelog.md).
 

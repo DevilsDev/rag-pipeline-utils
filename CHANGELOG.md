@@ -16,6 +16,12 @@ page.
 
 ## [Unreleased]
 
+## [4.3.2] - 2026-12-08
+
+A patch release with no API changes. A recheck of 4.3.1 found that
+whether a referral after an abstention counted as framing depended on its
+exact wording. 4.3.2 accepts the wordings Claude used.
+
 ### Fixed
 
 - **More referrals count as framing.** With `allowFraming`, a bare

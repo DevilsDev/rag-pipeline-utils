@@ -29,7 +29,7 @@ Node.js 22+. CommonJS, ESM and TypeScript types out of the box.
 - **`eval` checks your `sourceIds`.** An id that matches nothing in the index gets a "did you mean `docs/vacation.md`?" warning, and eval fails when none match instead of passing with recall 0.
 - **The small packages stand alone.** `@devilsdev/rag-core` exports `LocalEmbedder`, and `@devilsdev/rag-guardrails` exports `validateInput`.
 
-  4.3.1 keeps scope sentences and longer referrals next to an abstention grounded, chunks HTML pages by heading, reports the reranker in `serve`, and fixes the `init` hint after `npx -p`. 4.2 added answer repair (`repairAnswer`, `createStreamGuard`), checks against agent tool results, a local paraphrase check and reranker, keyword and hybrid search, and the MCP server's `repair_answer` tool: see [4.2.0](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#420---2026-12-07).
+  4.3.1 and 4.3.2 keep scope sentences and referrals ("Check with HR.") next to an abstention grounded, chunks HTML pages by heading, reports the reranker in `serve`, and fixes the `init` hint after `npx -p`. 4.2 added answer repair (`repairAnswer`, `createStreamGuard`), checks against agent tool results, a local paraphrase check and reranker, keyword and hybrid search, and the MCP server's `repair_answer` tool: see [4.2.0](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#420---2026-12-07).
 
 Upgrading from 3.x? 4.0 removed only what 3.x deprecated: [Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
 
