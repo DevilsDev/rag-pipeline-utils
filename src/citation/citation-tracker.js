@@ -9,6 +9,7 @@ const {
 const { mapSentenceToSources, buildIDFWeights } = require('./source-mapper');
 const { detectHallucinations } = require('./hallucination-detector');
 const { checkAbstention } = require('../grounding/abstention');
+const { isFraming } = require('../grounding/framing');
 
 /**
  * Default configuration for the CitationTracker.
@@ -43,6 +44,13 @@ class CitationTracker extends EventEmitter {
    *   `abstention` and left out of groundednessScore and hallucinationRate,
    *   as with checkAnswer's allowAbstention. An answer that only abstains
    *   then has groundednessScore 1
+   * @param {boolean} [options.allowFraming=false] - true: a sentence that
+   *   frames or refers rather than makes a claim (a lead-in such as "A few
+   *   related points:", a bare "Yes, with some conditions.", or "I'd
+   *   suggest checking with your manager or HR.") is classified `framing`
+   *   and left out of groundednessScore and hallucinationRate, as with
+   *   checkAnswer's allowFraming. A sentence with a number never counts
+   *   as framing
    */
   constructor(options = {}) {
     super();
@@ -174,8 +182,8 @@ class CitationTracker extends EventEmitter {
       sentences.length > 0
         ? hallucinationReport.summary.grounded / sentences.length
         : 0;
-    if (this.config.allowAbstention) {
-      groundednessScore = this._leaveOutAbstentions(
+    if (this.config.allowAbstention || this.config.allowFraming) {
+      groundednessScore = this._leaveOutNonClaims(
         answer,
         hallucinationReport,
         groundednessScore,
@@ -205,29 +213,41 @@ class CitationTracker extends EventEmitter {
   }
 
   /**
-   * With allowAbstention: reclassify the sentences that abstain, in place,
-   * and return the groundedness of the others (1 when every sentence
-   * abstains, as checkAnswer does).
+   * With allowAbstention or allowFraming: reclassify the sentences that
+   * abstain (`abstention`) or frame (`framing`), in place, and return the
+   * groundedness of the others (1 when no sentence makes a claim, as
+   * checkAnswer does).
    * @private
    */
-  _leaveOutAbstentions(answer, report, groundednessScore) {
-    const abstaining = new Set(
-      checkAbstention({ answer }).sentences.map((t) => String(t).trim()),
-    );
-    if (abstaining.size === 0) return groundednessScore;
+  _leaveOutNonClaims(answer, report, groundednessScore) {
+    const abstaining = this.config.allowAbstention
+      ? new Set(
+          checkAbstention({ answer }).sentences.map((t) => String(t).trim()),
+        )
+      : new Set();
+    const framing = (text) => this.config.allowFraming && isFraming(text);
     const summary = {
       grounded: 0,
       likely_hallucination: 0,
       definite_hallucination: 0,
       abstention: 0,
+      framing: 0,
     };
+    let changed = false;
     for (const sentence of report.sentences) {
-      if (abstaining.has(String(sentence.text).trim())) {
+      const text = String(sentence.text).trim();
+      if (abstaining.has(text)) {
         sentence.classification = 'abstention';
+        changed = true;
+      } else if (sentence.classification !== 'grounded' && framing(text)) {
+        sentence.classification = 'framing';
+        changed = true;
       }
       summary[sentence.classification]++;
     }
-    const claims = report.sentences.length - summary.abstention;
+    if (!changed) return groundednessScore;
+    const claims =
+      report.sentences.length - summary.abstention - summary.framing;
     report.summary = summary;
     report.hallucinationRate =
       claims > 0

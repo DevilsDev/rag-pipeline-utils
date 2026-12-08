@@ -1,0 +1,157 @@
+/**
+ * allowFraming: lead-ins, bare verdicts and referrals make no claim
+ * (F-028 of the 4.2.1 new-user test run). The answers are Claude's, recorded
+ * by `rag-pipeline query --json` on the test run's handbook.
+ */
+const { isFraming } = require("../../../src/grounding/framing");
+const { isAbstention } = require("../../../src/grounding/abstention");
+const { checkAnswer } = require("../../../src/grounding/check-answer");
+const { CitationTracker } = require("../../../src/citation/citation-tracker");
+const { toBeGroundedIn } = require("../../../src/testing/matchers");
+
+const RETURNS = {
+  id: "docs/returns.md#0",
+  content:
+    "# Equipment returns\n## Returning company equipment\n\nLaptops can be returned to IT for a replacement within 30 days of issue, unless they are damaged. Damaged equipment must be reported to IT within 48 hours. Employees leaving the company must return all equipment on their last working day.",
+};
+
+const LAPTOP =
+  "Yes, with some conditions. According to the equipment returns policy, you can return a laptop to IT for a replacement if you do so within 30 days of issue, unless it is damaged.\n\nA few related points:\n- Damaged equipment must be reported to IT within 48 hours.\n- If you are leaving the company, all equipment must be returned on your last working day.\n\nThe documents don't say what happens if the laptop is damaged or if more than 30 days have passed, beyond the points above. For those cases, you would need to check with IT.";
+
+const PETS =
+  "The reference documents don't say anything about bringing a dog (or any pet) to the office. They cover remote work, vacation and leave, and equipment returns, but nothing on pets or animals in the workplace. I'd suggest checking with your manager or HR for the answer.";
+
+describe("isFraming", () => {
+  test.each([
+    "Yes, with some conditions.",
+    "Yes.",
+    "No, with a few exceptions.",
+    "It depends.",
+    "A few related points:",
+    "Here's what the handbook says:",
+    "For those cases, you would need to check with IT.",
+    "I'd suggest checking with your manager or HR for the answer.",
+    "Please check with HR about this.",
+    "You may want to confirm with your manager first.",
+  ])("frames: %s", (sentence) => {
+    expect(isFraming(sentence)).toBe(true);
+  });
+
+  test.each([
+    "No, guests are not allowed.",
+    "Yes, you get 20 days.",
+    "Contact HR within 2 days.",
+    "Check with your manager before working abroad.",
+    "You should check with your manager before working abroad.",
+    "Employees must ask their manager for approval.",
+    "Remote work is allowed two days per week with manager approval.",
+    "These are the steps for returning equipment to the IT office in person:",
+  ])("is a claim: %s", (sentence) => {
+    expect(isFraming(sentence)).toBe(false);
+  });
+});
+
+test("'They cover X, but nothing on pets' abstains", () => {
+  expect(
+    isAbstention(
+      "They cover remote work, vacation and leave, and equipment returns, but nothing on pets or animals in the workplace.",
+    ),
+  ).toBe(true);
+  expect(isAbstention("Nothing on the desk may be left overnight.")).toBe(
+    false,
+  );
+});
+
+describe("checkAnswer allowFraming", () => {
+  test("a correct answer with framing and a referral is grounded", async () => {
+    const base = { answer: LAPTOP, sources: [RETURNS], evaluate: false };
+    const before = await checkAnswer({ ...base, allowAbstention: true });
+    expect(before.unsupported).toEqual([
+      "Yes, with some conditions.",
+      "A few related points:",
+      "For those cases, you would need to check with IT.",
+    ]);
+    const after = await checkAnswer({
+      ...base,
+      allowAbstention: true,
+      allowFraming: true,
+    });
+    expect(after.unsupported).toEqual([]);
+    expect(after.grounded).toBe(true);
+    expect(after.groundedness).toBe(1);
+  });
+
+  test("a correct abstention with a referral is grounded", async () => {
+    const check = await checkAnswer({
+      answer: PETS,
+      sources: [RETURNS],
+      evaluate: false,
+      allowAbstention: true,
+      allowFraming: true,
+    });
+    expect(check.unsupported).toEqual([]);
+    expect(check.grounded).toBe(true);
+  });
+
+  test("a wrong claim is still unsupported", async () => {
+    const check = await checkAnswer({
+      answer:
+        "Yes, with some conditions. Laptops can be returned within 90 days. Please check with IT.",
+      sources: [RETURNS],
+      evaluate: false,
+      allowFraming: true,
+    });
+    expect(check.unsupported).toEqual([
+      "Laptops can be returned within 90 days.",
+    ]);
+    expect(check.groundedness).toBe(0);
+  });
+
+  test("off by default", async () => {
+    const check = await checkAnswer({
+      answer: "A few related points: Please check with IT.",
+      sources: [RETURNS],
+      evaluate: false,
+    });
+    expect(check.grounded).toBe(false);
+  });
+});
+
+describe("CitationTracker allowFraming", () => {
+  test("classifies framing and leaves it out of the scores", () => {
+    const t = new CitationTracker({
+      allowAbstention: true,
+      allowFraming: true,
+    }).track(LAPTOP, [RETURNS]);
+    expect(t.groundednessScore).toBe(1);
+    expect(t.hallucinationReport.hallucinationRate).toBe(0);
+    expect(t.hallucinationReport.summary.framing).toBe(3);
+    expect(t.hallucinationReport.summary.abstention).toBe(1);
+    expect(
+      t.hallucinationReport.sentences
+        .filter((s) => s.classification === "framing")
+        .map((s) => s.text),
+    ).toEqual([
+      "Yes, with some conditions.",
+      "A few related points:",
+      "For those cases, you would need to check with IT.",
+    ]);
+  });
+
+  test("an answer that only abstains and refers scores 1", () => {
+    const t = new CitationTracker({
+      allowAbstention: true,
+      allowFraming: true,
+    }).track(PETS, [RETURNS]);
+    expect(t.groundednessScore).toBe(1);
+    expect(t.hallucinationReport.hallucinationRate).toBe(0);
+  });
+});
+
+test("toBeGroundedIn takes allowFraming", () => {
+  const opts = { allowAbstention: true };
+  expect(toBeGroundedIn(LAPTOP, [RETURNS], opts).pass).toBe(false);
+  expect(
+    toBeGroundedIn(LAPTOP, [RETURNS], { ...opts, allowFraming: true }).pass,
+  ).toBe(true);
+});

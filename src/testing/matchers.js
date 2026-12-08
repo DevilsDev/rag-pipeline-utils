@@ -49,9 +49,12 @@ function track(answer, docs, options = {}) {
     return { tracked: { groundednessScore: 0, citations: [] }, sentences: [] };
   }
   const tracker = new CitationTracker({
-    ...(options.threshold != null && { similarityThreshold: options.threshold }),
+    ...(options.threshold != null && {
+      similarityThreshold: options.threshold,
+    }),
     ...(options.conditionCheck === false && { conditionCheck: false }),
     ...(options.allowAbstention && { allowAbstention: true }),
+    ...(options.allowFraming && { allowFraming: true }),
   });
   const tracked = tracker.track(answer, docs);
   const sentences =
@@ -68,11 +71,14 @@ const list = (items) => items.map((s) => `  - ${s}`).join('\n');
  *
  * @param {string|{answer: string, results?: Array}} received - An answer, or a run() result
  * @param {Array} [sources] - Defaults to the run() result's `results`
- * @param {{threshold?: number, conditionCheck?: boolean, allowAbstention?: boolean}} [options] - Support
+ * @param {{threshold?: number, conditionCheck?: boolean, allowAbstention?: boolean, allowFraming?: boolean}} [options] - Support
  *   threshold per sentence (default 0.5); `conditionCheck: false` skips the
  *   3.9 condition check, as in checkAnswer; `allowAbstention: true` leaves
  *   out sentences that say the sources don't hold the answer, so an answer
- *   that only abstains passes, as in checkAnswer
+ *   that only abstains passes, as in checkAnswer; `allowFraming: true`
+ *   leaves out lead-ins, bare verdicts and referrals ("A few related
+ *   points:", "Yes, with some conditions.", "Please check with HR."), as
+ *   in checkAnswer
  */
 function toBeGroundedIn(received, sources, options) {
   const answer = answerOf(received, 'toBeGroundedIn');
@@ -80,7 +86,10 @@ function toBeGroundedIn(received, sources, options) {
   const { tracked, sentences } = track(answer, docs, options);
   const unsupported = sentences
     .filter(
-      (s) => s.classification !== 'grounded' && s.classification !== 'abstention',
+      (s) =>
+        s.classification !== 'grounded' &&
+        s.classification !== 'abstention' &&
+        s.classification !== 'framing',
     )
     .map((s) => s.text);
   const pass = sentences.length > 0 && unsupported.length === 0;

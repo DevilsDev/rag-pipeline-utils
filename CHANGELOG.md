@@ -35,22 +35,32 @@ on a clean machine, learning only from the README and the docs site).
   `checkAnswer` already had: a sentence that says the sources don't hold the answer makes no claim, so it isn't
   counted against the answer. `CitationTracker` classifies it as
   `abstention`. Off by default, as before.
+- **`allowFraming` for sentences that make no claim.** `checkAnswer`,
+  `CitationTracker` (`citationOptions`), `toBeGroundedIn`,
+  `groundingMiddleware` and `createMastraScorer` take `allowFraming: true`
+  to leave out lead-ins ("A few related points:"), bare verdicts ("Yes,
+  with some conditions.") and referrals ("I'd suggest checking with your
+  manager or HR."). `CitationTracker` classifies them as `framing`. A
+  sentence with a number never counts. Off by default.
 - **`validateInput` in `@devilsdev/rag-guardrails`.** The Security Guide's
   input-validation example now imports from `rag-guardrails`.
 
 ### Fixed
 
 - **The starters report correct answers as grounded.** The Next.js, Mastra
-  and Workers starters turn on `allowAbstention`, so Claude's usual "The
-  documents don't say how this applies to part-time employees." no longer
-  drops a correct answer to groundedness 0.67, as their READMEs show.
+  and Workers starters turn on `allowAbstention` and `allowFraming`, so
+  Claude's usual "The documents don't say how this applies to part-time
+  employees." no longer drops a correct answer to groundedness 0.67, as
+  their READMEs show.
 - **`rag-pipeline query` doesn't count a correct "I don't know".** Its
-  citations (`--json`, `--explain`, `serve`) use `allowAbstention`, so an
-  answer that says the documents don't cover the question no longer has
-  `hallucinationRate: 1`.
+  citations (`--json`, `--explain`, `serve`) use `allowAbstention` and
+  `allowFraming`, so an answer that says the documents don't cover the
+  question no longer has `hallucinationRate: 1`, and a correct answer that
+  opens "Yes, with some conditions." and ends "check with IT" scores 1, not
+  0.43. "They cover X, but nothing on pets" now counts as abstaining.
 - **`toCite` accepts a file path.** `toCite("docs/vacation.md")` matches the
   chunk `docs/vacation.md#0` through its `metadata.source`, as `eval` does.
-  `toBeGroundedIn` takes `allowAbstention`.
+  `toBeGroundedIn` takes `allowAbstention` and `allowFraming`.
 - **Word files with headings are chunked by section.** A `.docx` whose
   paragraphs use Word's Heading styles is now chunked like Markdown: one
   section per chunk, starting with its headings. Before, the whole file

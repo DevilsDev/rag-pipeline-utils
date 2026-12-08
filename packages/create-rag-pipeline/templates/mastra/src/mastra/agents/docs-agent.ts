@@ -22,13 +22,15 @@ If they don't contain the answer, say you don't know. Keep answers short.`,
   // Scores each answer against the passages the tool returned: a lexical
   // check, no model calls. See it in Mastra Studio (npm run dev). A sentence
   // saying the documents don't cover something makes no claim, so it isn't
-  // counted against the answer (allowAbstention)
+  // counted against the answer (allowAbstention), and nor is a lead-in or a
+  // referral such as "Please check with HR." (allowFraming)
   scorers: {
     groundedness: {
       scorer: createMastraScorer({
         createScorer,
         metric: "groundedness",
         allowAbstention: true,
+        allowFraming: true,
       }),
     },
   },

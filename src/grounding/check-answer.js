@@ -15,6 +15,7 @@ const {
 const { runJudge } = require('./llm-judge');
 const { runParaphrase } = require('./paraphrase');
 const { checkAbstention } = require('./abstention');
+const { isFraming } = require('./framing');
 const { normalizeToolResults } = require('./tool-results');
 
 /**
@@ -226,6 +227,11 @@ function normalizeSources(sources) {
  *   they are not unsupported, and groundedness counts the other sentences
  *   (an answer that only abstains is grounded). `abstention` reports them
  *   either way
+ * @param {boolean} [params.allowFraming=false] - true: sentences that frame
+ *   or refer rather than make a claim (a lead-in such as "A few related
+ *   points:", a bare "Yes, with some conditions.", or "I'd suggest checking
+ *   with your manager or HR.") are not unsupported, and groundedness counts
+ *   the other sentences. A sentence with a number never counts as framing
  * @returns {Promise<AnswerCheck>}
  */
 async function checkAnswer({
@@ -240,6 +246,7 @@ async function checkAnswer({
   paraphrase,
   conditionCheck = true,
   allowAbstention = false,
+  allowFraming = false,
 } = {}) {
   if (typeof answer !== 'string') {
     throw new TypeError('answer must be a string');
@@ -340,11 +347,19 @@ async function checkAnswer({
   }
 
   let claimCount = sentences.length;
-  if (allowAbstention && abstention.sentences.length > 0) {
-    const abstaining = new Set(abstention.sentences.map((t) => t.trim()));
-    const isAbstaining = (text) => abstaining.has(String(text).trim());
-    unsupported = unsupported.filter((text) => !isAbstaining(text));
-    claimCount = sentences.filter((s) => !isAbstaining(s.text)).length;
+  const abstaining = new Set(
+    allowAbstention ? abstention.sentences.map((t) => t.trim()) : [],
+  );
+  const unsupportedSet = new Set(unsupported);
+  // A sentence makes no claim when it abstains, or frames and is not
+  // supported anyway
+  const noClaim = (text) =>
+    abstaining.has(String(text).trim()) ||
+    (allowFraming && unsupportedSet.has(text) && isFraming(text));
+  const leftOut = sentences.filter((s) => noClaim(s.text)).length;
+  if (leftOut > 0) {
+    unsupported = unsupported.filter((text) => !noClaim(text));
+    claimCount = sentences.length - leftOut;
     groundedness =
       claimCount > 0 ? (claimCount - unsupported.length) / claimCount : 1;
   }
@@ -368,7 +383,7 @@ async function checkAnswer({
     grounded:
       sentences.length > 0 &&
       unsupported.length === 0 &&
-      (claimCount > 0 || allowAbstention),
+      (claimCount > 0 || allowAbstention || allowFraming),
     groundedness,
     unsupported,
     citations: tracked.citations,
@@ -390,8 +405,7 @@ function emptyParaphraseReport(checker) {
   return {
     verdicts: [],
     ...(typeof checker.model === 'string' && { model: checker.model }),
-    threshold:
-      typeof checker.threshold === 'number' ? checker.threshold : 0.8,
+    threshold: typeof checker.threshold === 'number' ? checker.threshold : 0.8,
     pairs: 0,
   };
 }
