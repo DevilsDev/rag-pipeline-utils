@@ -35,9 +35,10 @@ const STACKBLITZ =
   "https://stackblitz.com/github/DevilsDev/rag-pipeline-utils/tree/main/examples/use-cases?file=check-your-answer.js";
 
 const NEW_IN_4 = [
-  "jsdom is an optional peer: run npm install jsdom only if you load .html files.",
-  "AuditLogger needs a logDir. The default folder in the working directory is gone.",
-  "Compliance reports name their scope: pass tenantId, or allTenants: true.",
+  'Correct answers stay grounded: allowAbstention and allowFraming stop "The documents don\'t say…", lead-ins and referrals from counting as hallucinations.',
+  "loadDocuments() reads PDF, Word and HTML from code, with the CLI's ids. Word and HTML files with headings are chunked by section.",
+  "rag-pipeline eval warns about sourceIds that match nothing in the index, and fails when none match.",
+  "4.3.1: serve reports the reranker, and init after npx -p prints a command that works.",
 ];
 
 // Same example as the README "Quick start". It runs in the test suite
@@ -182,10 +183,11 @@ function NewIn4() {
       <div className="container">
         <div className={styles.compare}>
           <div>
-            <p className={styles.eyebrow}>New in 4.0</p>
-            <h2>Removes what 3.x deprecated, and nothing else</h2>
+            <p className={styles.eyebrow}>New in 4.3</p>
+            <h2>Fixes from a new-user test run</h2>
             <p>
-              If 3.x printed no <code>RAG_DEP_*</code> warnings, upgrade as is.
+              No API breaks. Upgrading from 3.x? 4.0 removed only what 3.x
+              deprecated.
             </p>
             <ul>
               {NEW_IN_4.map((item) => (
@@ -195,9 +197,9 @@ function NewIn4() {
           </div>
           <Link
             className="button button--secondary button--lg"
-            to="/docs/Migration#upgrading-to-v400"
+            to="/blog/v4-3-1-release"
           >
-            Upgrading to 4.0
+            Read the 4.3.1 post
           </Link>
         </div>
       </div>
