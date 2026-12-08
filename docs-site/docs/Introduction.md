@@ -186,15 +186,16 @@ Evaluate a test set from the command line with `rag-pipeline eval <dataset>`
 
 ---
 
-## New in 4.0
+## New in 4.3
 
-4.0 removes what 3.x deprecated and changes nothing else. If 3.x printed no `RAG_DEP_*` warnings, upgrade as is.
+4.3 fixes what a new-user test run of 4.2.1 found. No API breaks.
 
-- **Smaller install**: jsdom is an optional peer dependency. Run `npm install jsdom` only if you load `.html` files.
-- **`AuditLogger` needs a `logDir`**: the default folder in the working directory is gone.
-- **Compliance reports name their scope**: pass `tenantId`, or `allTenants: true` for every tenant.
+- **Correct answers stay grounded**: `allowAbstention` and `allowFraming` stop "The documents don't say…", lead-ins ("A few related points:") and referrals ("check with HR") from counting as hallucinations. See [Evaluation](./Evaluation.md).
+- **`loadDocuments()`** reads PDF, Word and HTML files from code, with the ids `rag-pipeline ingest` uses. Word and HTML files with headings are chunked by section.
+- **`rag-pipeline eval` checks your `sourceIds`**, and fails when none match the index.
+- **4.3.1**: scope sentences and longer referrals next to an abstention stay grounded, `serve` reports the reranker, and `init` after `npx -p` prints a command that works.
 
-See [Upgrading to v4.0.0](./Migration.md#upgrading-to-v400).
+Upgrading from 3.x? 4.0 removed only what 3.x deprecated: see [Upgrading to v4.0.0](./Migration.md#upgrading-to-v400). Full details are in the [changelog](./Changelog.md).
 
 ## Experimental modules
 

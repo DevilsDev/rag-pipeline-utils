@@ -16,7 +16,11 @@ page.
 
 ## [Unreleased]
 
-Fixes from rechecking the 4.2.1 new-user test run against 4.3.0.
+## [4.3.1] - 2026-12-08
+
+A patch release with no API changes. It fixes what was left after
+rechecking the 4.2.1 new-user test run against 4.3.0. Re-ingest HTML
+files with headings to get the new section chunks.
 
 ### Fixed
 
