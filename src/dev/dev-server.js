@@ -9,7 +9,7 @@
  * Features:
  * - Local HTTP API over the configured pipeline:
  *     GET  /health  -> { status, uptime }
- *     POST /query   -> { question, topK? } => { answer, results, citations }
+ *     POST /query   -> { question, topK? } => { answer, results, citations, rerank? }
  *   Binds to 127.0.0.1 by default, JSON only, no CORS headers, request
  *   bodies limited to 64 KB, no static file serving.
  * - Automatic hot reloading of plugins and configuration
@@ -378,14 +378,17 @@ ${this.options.watchPaths.map((p) => `║   - ${p.padEnd(56)}║`).join('\n')}
     const { config, configDir } = loadCliConfig({
       config: this.options.configPath,
     });
-    // The HTTP response keeps its shape: answer, results, citations.
+    // The HTTP response keeps its shape: answer, results, citations, and
+    // rerank when the config has a reranker stage, as in `query --json`.
     const { timings, durationMs, ...result } = await query({
       config,
       configDir,
       question,
       topK,
     });
-    return result;
+    const { rerankUsed } = require('../cli/handlers/query-handler');
+    const rerank = rerankUsed(undefined, config);
+    return rerank ? { ...result, rerank } : result;
   }
 
   /** @private */

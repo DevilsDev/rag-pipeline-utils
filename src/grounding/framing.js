@@ -15,8 +15,12 @@
 const CONTACT =
   '(?:(?:your|the|a|an|their|our)\\s+)?(?:(?:line\\s+)?manager|supervisor|team\\s+lead|lead|boss|hr|human\\s+resources|it|it\\s+support|support|help\\s*desk|service\\s+desk|admin|administrator|people\\s+team|payroll|legal|facilities|office\\s+manager|landlord|doctor|lawyer|accountant|someone|the\\s+relevant\\s+team)';
 
+// A second piece of advice that points elsewhere: ", or looking for a
+// separate office policy that covers pets"
+const ALSO = `(?:\\s*,?\\s*or\\s+(?:look(?:ing)?\\s+for|check(?:ing)?|search(?:ing)?\\s+for|consult(?:ing)?|ask(?:ing)?\\s+for|find(?:ing)?)\\s+(?:a|an|the|any|your|another|other)\\s+[^.,;:!?]{0,60}?\\b(?:polic(?:y|ies)|documents?|handbooks?|guides?|guidelines|intranet|pages?|sources?|resources?)(?:\\s+(?:that|which)\\s+(?:covers?|mentions?|addresses?|explains?)\\s+[^.,;:!?]{1,40})?)?`;
+
 // What may follow the contact: nothing that could be a rule of its own
-const TAIL = `(?:\\s*(?:,\\s*)?(?:or|and)\\s+${CONTACT})?(?:\\s+(?:for|about|on)\\s+(?:the|more|any|further)?\\s*(?:answer|details?|information|guidance|specifics|this|that|it|these|those)(?:\\s+(?:cases?|questions?|points?))?)?(?:\\s+(?:first|directly|instead))?\\s*[.!]?\\s*$`;
+const TAIL = `(?:\\s*(?:,\\s*)?(?:or|and)\\s+${CONTACT})?(?:\\s+(?:for|about|on)\\s+(?:the|more|any|further)?\\s*(?:answer|details?|information|guidance|specifics|this|that|it|these|those)(?:\\s+(?:cases?|questions?|points?))?)?(?:\\s+(?:first|directly|instead))?${ALSO}\\s*[.!]?\\s*$`;
 
 // An optional short opening clause: "For those cases, ", "Otherwise, "
 const OPENING = '^\\s*(?:[^,.;:!?]{1,40},\\s*)?';

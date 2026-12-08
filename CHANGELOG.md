@@ -14,6 +14,41 @@ page.
 > documents with top-level access restrictions in Qdrant, Pinecone,
 > Weaviate or pgvector: see [3.8.2](#382---2026-11-09).
 
+## [Unreleased]
+
+Fixes from rechecking the 4.2.1 new-user test run against 4.3.0.
+
+### Fixed
+
+- **A correct abstention with a scope sentence or a longer referral is
+  grounded.** With `allowAbstention`, "They cover only remote work and paid
+  leave." next to "The documents don't say…" counts as part of the
+  abstention (on its own, or with a number, it doesn't). With `allowFraming`,
+  "I'd suggest checking with your manager or HR, or looking for a separate
+  office policy that covers pets." counts as a referral. Claude's live
+  answer to an out-of-scope question in the recheck goes from
+  `hallucinationRate` 1 to 0 in `rag-pipeline query`.
+- **`init` after a one-off `npx -p`.** In a folder without the package,
+  `init` now prints `Next: npx -p @devilsdev/rag-pipeline-utils
+rag-pipeline ingest …` instead of `npx rag-pipeline ingest`, which is an
+  npm 404 there.
+- **HTML pages with headings are chunked by section,** like Markdown and
+  Word: one chunk per section, starting with its headings, without the
+  page's scripts and styles. Re-ingest HTML files to get the new chunks.
+  Pages without headings are unchanged.
+- **`serve` reports the reranker.** With a reranker stage in `.ragrc.json`,
+  `POST /query` returns `rerank`, as `query --json` does.
+- **Mastra starter engines.** `^22.22.0 || >=24.11.0`, the range its
+  dependencies (`posthog-node`) need, so Node 22.18 to 22.21 no longer
+  gets an `EBADENGINE` warning the starter didn't mention.
+
+### Documentation
+
+- The README shows a `toolResults` example. The home page gives
+  `rag-eval`'s size as about 4 MB, as the README does. The Integrations page
+  gives the paraphrase model as about 96 MB. The Evaluation page says
+  `check.paraphrase.pairs` is a count.
+
 ## [4.3.0] - 2026-12-08
 
 A minor release with no breaking API changes. It fixes what a new-user

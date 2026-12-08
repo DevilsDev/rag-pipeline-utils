@@ -150,7 +150,7 @@ function CheckAnswer() {
             </p>
             <p>
               Only need the check? <code>npm install @devilsdev/rag-eval</code>{" "}
-              is about 6 MB and works next to LangChain, Mastra, the AI SDK or
+              is about 4 MB and works next to LangChain, Mastra, the AI SDK or
               LlamaIndex.
             </p>
             <div className={styles.inlineActions}>

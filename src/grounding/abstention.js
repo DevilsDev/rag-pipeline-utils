@@ -46,6 +46,26 @@ const ABSTENTION_PATTERNS = [
 ];
 
 /**
+ * A sentence that says what the sources cover, such as "They cover only
+ * remote work and paid leave." Next to an abstention it explains the gap,
+ * so it counts as part of the abstention; on its own it does not.
+ */
+const SCOPE_PATTERN = new RegExp(
+  `^\\s*(?:they|these|those|it|(?:the|these|those|your|our)\\s+(?:reference\\s+|provided\\s+|available\\s+|retrieved\\s+)?${SOURCE_NOUNS})\\s+(?:only\\s+|mainly\\s+|mostly\\s+)?(?:cover|covers|address|addresses|discuss|discusses|deal\\s+with|deals\\s+with|talk\\s+about|talks\\s+about|focus\\s+on|focuses\\s+on|are\\s+about|is\\s+about|are\\s+only\\s+about|is\\s+only\\s+about|describe|describes)\\b`,
+  'i',
+);
+
+/**
+ * Whether one sentence says what the sources cover (see SCOPE_PATTERN).
+ * @param {string} sentence
+ * @returns {boolean}
+ */
+function isScope(sentence) {
+  const text = String(sentence || '');
+  return !/\d/.test(text) && SCOPE_PATTERN.test(text);
+}
+
+/**
  * Whether one sentence abstains.
  * @param {string} sentence
  * @returns {boolean}
@@ -166,7 +186,11 @@ function checkAbstention({ answer, sources, question, minCoverage = 0.5 }) {
     throw new TypeError('answer must be a string');
   }
   const all = answer.trim() ? splitSentences(answer) : [];
-  const sentences = all.filter(isAbstention);
+  let sentences = all.filter(isAbstention);
+  // "They cover only remote work and leave." explains an abstention
+  if (sentences.length > 0) {
+    sentences = all.filter((s) => isAbstention(s) || isScope(s));
+  }
   const abstained = sentences.length > 0;
   const partial = abstained && sentences.length < all.length;
   const coverage = question ? questionCoverage(question, sources) : null;
@@ -181,4 +205,4 @@ function checkAbstention({ answer, sources, question, minCoverage = 0.5 }) {
   return { abstained, partial, sentences, coverage, covered, verdict };
 }
 
-module.exports = { checkAbstention, isAbstention, questionCoverage };
+module.exports = { checkAbstention, isAbstention, isScope, questionCoverage };
