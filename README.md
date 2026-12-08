@@ -22,15 +22,14 @@ npm install @devilsdev/rag-pipeline-utils
 
 Node.js 22+. CommonJS, ESM and TypeScript types out of the box.
 
-## New in 4.2
+## New in 4.3
 
-- **Fix answers, not just flag them.** `repairAnswer()` drops or rewrites the sentences the sources don't support, `createStreamGuard()` does it while streaming, and `groundingMiddleware({ repair })` does it in the AI SDK.
-- **Checked against tool results.** `checkAnswer({ toolResults })` checks an agent's answer against what its tools returned: `toolResults: [{ toolName: "get_account_status", result: { locked: true, unlocksInMinutes: 15 } }]`, with `sources: []` when there are no documents. The AI SDK's `steps.flatMap((s) => s.toolResults)`, Mastra's and MCP results work as they are ([shapes](https://devilsdev.github.io/rag-pipeline-utils/docs/api/rag-pipeline-utils/functions/normalizeToolResults)).
-- **Local paraphrase check and reranker.** `ParaphraseChecker` and `CrossEncoderReranker` run small models on your machine, with no API key: `npm install @huggingface/transformers`.
-- **Keyword and hybrid search.** `rag-pipeline query --mode bm25|hybrid` and `--rerank`, and the same modes in the MCP server.
-- **Nested restrictions.** "if returned within 30 days unless damaged" is two conditions, and dropping either one fails.
-- **MCP server on the 2026-07-28 spec.** A new `repair_answer` tool, keyword and hybrid search, and `--paraphrase` for the local check.
-- **Fully local RAG on a phone.** An [Ionic example](https://github.com/DevilsDev/rag-pipeline-utils/tree/main/examples/ionic-local-rag) retrieves, generates with the phone's own model and checks every answer on the device.
+- **Correct answers stay grounded.** `allowAbstention` and the new `allowFraming` stop "The documents don't say…", "A few related points:" and "Please check with HR." from counting as hallucinations, in `checkAnswer`, `CitationTracker`, `toBeGroundedIn`, the AI SDK middleware and Mastra scorers. `rag-pipeline query` and the starters turn them on.
+- **Load PDF, Word and HTML from code.** `loadDocuments("./docs")` returns chunks with the CLI's ids (`docs/vacation.md#0`), ready for `store()`. Word files with headings are chunked by section.
+- **`eval` checks your `sourceIds`.** An id that matches nothing in the index gets a "did you mean `docs/vacation.md`?" warning, and eval fails when none match instead of passing with recall 0.
+- **The small packages stand alone.** `@devilsdev/rag-core` exports `LocalEmbedder`, and `@devilsdev/rag-guardrails` exports `validateInput`.
+
+  4.2 added answer repair (`repairAnswer`, `createStreamGuard`), checks against agent tool results, a local paraphrase check and reranker, keyword and hybrid search, and the MCP server's `repair_answer` tool: see [4.2.0](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#420---2026-12-07).
 
 Upgrading from 3.x? 4.0 removed only what 3.x deprecated: [Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
 
