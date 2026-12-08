@@ -46,7 +46,7 @@ npm run deploy
 
 | Request                   | Response                                                                                                    |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `GET /ask?q=...`          | `{ answer, sources: [{ id, source, score }], groundedness, timing }`                                        |
+| `GET /ask?q=...`          | `{ answer, sources: [{ id, source, score, content }], groundedness, timing }`                               |
 | `GET /ask?q=...&stream=1` | Server-sent events: `token` events, then `done` with `groundedness` and `timing: { firstTokenMs, totalMs }` |
 
 A missing `q` is a `400`; a failed run (for example, a provider error or the 30-second timeout) is a `502` with `{ error }`.

@@ -59,6 +59,11 @@ on a clean machine, learning only from the README and the docs site).
 - **`query` names a configured reranker.** With a `cross-encoder` (or any
   other) reranker stage in `.ragrc.json`, the output says `Reranked by:`
   and `--json` has `rerank`, as with `--rerank`.
+- **Starters.** The Workers starter returns each passage's text in
+  `sources`, so a run without a key shows what matched. The Mastra
+  starter's `engines` asks for Node 22.18 or later, as Mastra's own
+  dependencies do, instead of a wall of `EBADENGINE` warnings on 22.14.
+  The `create-rag-pipeline` README gives each template's run command.
 - **Clearer messages.** A sentence stopped by the number, negation or
   condition check now says "no model (judge or paraphrase check) is asked"
   instead of naming a judge that may not be configured. The `init` wizard

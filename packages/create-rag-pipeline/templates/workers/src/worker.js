@@ -59,6 +59,7 @@ const sources = (results) =>
     id: d.id,
     source: d.metadata?.source,
     score: d.score,
+    content: d.content,
   }));
 
 /** The stream as server-sent events: `token` events, then one `done`. */
