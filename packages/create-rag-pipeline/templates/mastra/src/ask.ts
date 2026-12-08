@@ -35,6 +35,8 @@ const passages: Passage[] = (result.toolResults ?? []).flatMap((r: any) =>
 const check = await checkAnswer({
   answer: result.text,
   sources: passages.map((p) => ({ id: p.id, content: p.content })),
+  // "The documents don't say ..." makes no claim: not unsupported
+  allowAbstention: true,
   evaluate: false,
 });
 

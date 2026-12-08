@@ -48,6 +48,8 @@ export async function POST(request: Request) {
       retriever,
       embedder,
       topK: 3,
+      // "The documents don't say ..." makes no claim: not unsupported
+      allowAbstention: true,
       specificationVersion: "v4",
     }),
   });

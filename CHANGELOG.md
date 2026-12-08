@@ -24,21 +24,31 @@ on a clean machine, learning only from the README and the docs site).
 - **`loadDocuments(path, { baseDir })`.** Reads a file or a folder with the
   loaders `rag-pipeline ingest` uses (Markdown, text, CSV, and HTML, PDF and
   Word with their optional peers) and returns one document per chunk, ready
-  for `store()`: `{ id: "docs/vacation.md#0", content, metadata: { source,
-  chunk, page? } }`. The ids are the CLI's, so eval `sourceIds` match them.
+  for `store()`, with the CLI's ids (`docs/vacation.md#0`) and
+  `metadata.source`, `chunk` and `page`, so eval `sourceIds` match them.
   Full package only.
 - **`LocalEmbedder` in `@devilsdev/rag-core`.** `rag-core` alone now runs
   the README's pipeline. `rag-connectors` still exports it: the same class.
+- **`allowAbstention` wherever grounding is reported.** `CitationTracker`
+  (in `pipeline.run()` as `citationOptions: { allowAbstention: true }`),
+  `groundingMiddleware` and `createMastraScorer` take the option
+  `checkAnswer` already had: a sentence that says the sources don't hold the answer makes no claim, so it isn't
+  counted against the answer. `CitationTracker` classifies it as
+  `abstention`. Off by default, as before.
 - **`validateInput` in `@devilsdev/rag-guardrails`.** The Security Guide's
   input-validation example now imports from `rag-guardrails`.
 
 ### Fixed
 
+- **The starters report correct answers as grounded.** The Next.js, Mastra
+  and Workers starters turn on `allowAbstention`, so Claude's usual "The
+  documents don't say how this applies to part-time employees." no longer
+  drops a correct answer to groundedness 0.67, as their READMEs show.
 - **`eval` no longer passes while measuring nothing.** Each `sourceId` is
   checked against the index. One that matches no document gets a warning
   naming its cases and the likely id (`did you mean "docs/vacation.md"?`),
-  and a run where none match fails, instead of reporting `sourceRecall
-  0.000` and "Evaluation passed". With a retriever that can't list its
+  and a run where none match fails, instead of reporting source recall
+  0.000 and "Evaluation passed". With a retriever that can't list its
   documents, source ids no case retrieved are warned about. The warnings
   are in the console, `--json` (`warnings`), `--report` and `--output`
   (`sourceIdCheck`).
@@ -63,8 +73,7 @@ on a clean machine, learning only from the README and the docs site).
 - **CLI quick start uses `npx`.** The CLI page and Introduction install
   per project and run `npx rag-pipeline ...`, give
   `npx -p @devilsdev/rag-pipeline-utils rag-pipeline ...` for a one-off
-  run, and explain why bare `npx rag-pipeline` outside a project is an npm
-  404.
+  run, and explain why bare `npx rag-pipeline` outside a project is an npm 404.
 
 ## [4.2.1] - 2026-12-07
 

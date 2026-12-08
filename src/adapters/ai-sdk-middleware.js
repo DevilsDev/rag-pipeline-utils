@@ -52,6 +52,9 @@ const METADATA_KEY = 'ragPipeline';
  * @property {Function} [countTokens] - Token counter for maxContextTokens
  * @property {string} [systemPrompt] - Replaces the default RAG system prompt
  * @property {boolean} [check=true] - Run checkAnswer on the answer
+ * @property {boolean} [allowAbstention=false] - true: a sentence that says
+ *   the passages don't hold the answer ("The documents don't say...") makes
+ *   no claim, so it is not reported as unsupported; see checkAnswer
  * @property {boolean} [toolResults=false] - Also check the answer against
  *   what the agent's tools returned: every tool result in the call's
  *   prompt (the tool messages `generateText` and `streamText` add between
@@ -256,6 +259,7 @@ function groundingMiddleware(options = {}) {
     countTokens,
     systemPrompt,
     check = true,
+    allowAbstention = false,
     toolResults = false,
     judge,
     sources = true,
@@ -483,6 +487,7 @@ function groundingMiddleware(options = {}) {
         question: state.query,
         answer: text,
         sources: checkSources(state),
+        ...(allowAbstention && { allowAbstention: true }),
       };
       let checked;
       // A step that calls tools isn't the answer: its text (a preamble) is

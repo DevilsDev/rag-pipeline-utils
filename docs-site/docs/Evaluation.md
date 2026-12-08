@@ -163,6 +163,17 @@ check.verdict; // "correct_abstention"
 
 By default `checkAnswer` still counts an abstaining sentence as unsupported, as before 4.1. Pass `allowAbstention: true` to leave such sentences out: they are not in `unsupported`, `groundedness` counts only the other sentences, and an answer that only abstains is grounded. The claims in a partly abstaining answer are still checked.
 
+The same option is on every other place that reports grounding (new in 4.3.0):
+
+| Where                                            | Option                                       |
+| ------------------------------------------------ | -------------------------------------------- |
+| `pipeline.run()` with `citations: true`          | `citationOptions: { allowAbstention: true }` |
+| `new CitationTracker()`                          | `allowAbstention: true`                      |
+| `groundingMiddleware()` (AI SDK)                 | `allowAbstention: true`                      |
+| `createMastraScorer({ metric: "groundedness" })` | `allowAbstention: true`                      |
+
+With it, `CitationTracker` classifies an abstaining sentence as `abstention` in `hallucinationReport.sentences` and leaves it out of `groundednessScore` and `hallucinationRate`. The starters from `npm create rag-pipeline` turn it on, since "The documents don't say how this applies to part-time staff" is what a RAG app should say.
+
 ### Repair the answer: drop or rewrite unsupported sentences
 
 > **New in 4.2.0.**

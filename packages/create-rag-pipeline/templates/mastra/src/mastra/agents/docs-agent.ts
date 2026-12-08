@@ -20,10 +20,16 @@ If they don't contain the answer, say you don't know. Keep answers short.`,
   inputProcessors: [guardrails],
   outputProcessors: [guardrails],
   // Scores each answer against the passages the tool returned: a lexical
-  // check, no model calls. See it in Mastra Studio (npm run dev)
+  // check, no model calls. See it in Mastra Studio (npm run dev). A sentence
+  // saying the documents don't cover something makes no claim, so it isn't
+  // counted against the answer (allowAbstention)
   scorers: {
     groundedness: {
-      scorer: createMastraScorer({ createScorer, metric: "groundedness" }),
+      scorer: createMastraScorer({
+        createScorer,
+        metric: "groundedness",
+        allowAbstention: true,
+      }),
     },
   },
 });
