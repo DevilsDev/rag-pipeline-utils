@@ -51,13 +51,14 @@ run() result's `results`.
 
 #### Parameters
 
-| Parameter                  | Type                                                                                       |
-| -------------------------- | ------------------------------------------------------------------------------------------ |
-| `sources?`                 | `unknown`[]                                                                                |
-| `options?`                 | \{ `allowAbstention?`: `boolean`; `conditionCheck?`: `boolean`; `threshold?`: `number`; \} |
-| `options.allowAbstention?` | `boolean`                                                                                  |
-| `options.conditionCheck?`  | `boolean`                                                                                  |
-| `options.threshold?`       | `number`                                                                                   |
+| Parameter                  | Type                                                                                                                   |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `sources?`                 | `unknown`[]                                                                                                            |
+| `options?`                 | \{ `allowAbstention?`: `boolean`; `allowFraming?`: `boolean`; `conditionCheck?`: `boolean`; `threshold?`: `number`; \} |
+| `options.allowAbstention?` | `boolean`                                                                                                              |
+| `options.allowFraming?`    | `boolean`                                                                                                              |
+| `options.conditionCheck?`  | `boolean`                                                                                                              |
+| `options.threshold?`       | `number`                                                                                                               |
 
 #### Returns
 

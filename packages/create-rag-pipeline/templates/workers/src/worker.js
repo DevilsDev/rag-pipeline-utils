@@ -109,7 +109,7 @@ export default {
       topK: 3,
       citations: true,
       // "The documents don't say ..." makes no claim: not unsupported
-      citationOptions: { allowAbstention: true },
+      citationOptions: { allowAbstention: true, allowFraming: true },
       timeout: 30000,
     };
 

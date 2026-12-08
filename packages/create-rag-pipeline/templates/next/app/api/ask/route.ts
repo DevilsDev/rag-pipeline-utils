@@ -48,8 +48,10 @@ export async function POST(request: Request) {
       retriever,
       embedder,
       topK: 3,
-      // "The documents don't say ..." makes no claim: not unsupported
+      // "The documents don't say ..." and "Please check with HR." make no
+      // claim: not unsupported
       allowAbstention: true,
+      allowFraming: true,
       specificationVersion: "v4",
     }),
   });

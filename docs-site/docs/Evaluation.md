@@ -176,6 +176,14 @@ The same option is on every other place that reports grounding (new in 4.3.0):
 
 With it, `CitationTracker` classifies an abstaining sentence as `abstention` in `hallucinationReport.sentences` and leaves it out of `groundednessScore` and `hallucinationRate`. The starters from `npm create rag-pipeline` turn it on, since "The documents don't say how this applies to part-time staff" is what a RAG app should say.
 
+#### Framing and advice sentences
+
+> **New in 4.3.0.**
+
+Models also write sentences that make no claim about the sources: a lead-in ("A few related points:"), a bare verdict the next sentences explain ("Yes, with some conditions."), or a referral ("I'd suggest checking with your manager or HR."). No source supports them, so by default they count as unsupported, and a correct answer can score 0.43. Pass `allowFraming: true`, in the same places as `allowAbstention` (and in `toBeGroundedIn`), to leave them out the same way. `CitationTracker` classifies them as `framing`.
+
+The check is narrow on purpose. A sentence with a number never counts as framing, a verdict that carries a claim ("No, guests are not allowed.") is checked as usual, and a referral counts only when nothing follows the contact but "for the answer", "about this" or similar ("Check with your manager before working abroad." is checked as a claim). `rag-pipeline query` and the starters turn on both options.
+
 ### Repair the answer: drop or rewrite unsupported sentences
 
 > **New in 4.2.0.**

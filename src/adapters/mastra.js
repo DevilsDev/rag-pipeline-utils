@@ -106,13 +106,14 @@ const METRICS = {
   groundedness: {
     description:
       'Share of answer sentences supported by the retrieved context (words, numbers and negation), with no model calls.',
-    async score({ query, answer, sources, allowAbstention }) {
+    async score({ query, answer, sources, allowAbstention, allowFraming }) {
       if (!answer.trim()) return { score: 0, reason: 'The answer is empty.' };
       const check = await checkAnswer({
         question: query,
         answer,
         sources,
         ...(allowAbstention && { allowAbstention: true }),
+        ...(allowFraming && { allowFraming: true }),
       });
       return {
         score: check.groundedness,
@@ -179,6 +180,9 @@ const METRICS = {
  * @param {boolean} [options.allowAbstention=false] - groundedness only: a
  *   sentence that says the context doesn't hold the answer is not counted
  *   as unsupported; see checkAnswer
+ * @param {boolean} [options.allowFraming=false] - groundedness only: a
+ *   lead-in, a bare verdict or a referral ("Please check with HR.") is not
+ *   counted as unsupported; see checkAnswer
  * @returns {Object} A Mastra scorer
  */
 function createMastraScorer(options = {}) {
@@ -188,6 +192,7 @@ function createMastraScorer(options = {}) {
     context,
     getContext,
     allowAbstention = false,
+    allowFraming = false,
   } = options;
   if (typeof createScorer !== 'function') {
     throw new TypeError(
@@ -236,7 +241,7 @@ function createMastraScorer(options = {}) {
             'contextRecall needs a reference answer: pass groundTruth to runEvals.',
         };
       }
-      return def.score({ ...input, allowAbstention });
+      return def.score({ ...input, allowAbstention, allowFraming });
     })
     .generateScore(({ results }) => results.analyzeStepResult.score)
     .generateReason(({ results }) => results.analyzeStepResult.reason);

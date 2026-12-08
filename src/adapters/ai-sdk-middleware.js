@@ -55,6 +55,10 @@ const METADATA_KEY = 'ragPipeline';
  * @property {boolean} [allowAbstention=false] - true: a sentence that says
  *   the passages don't hold the answer ("The documents don't say...") makes
  *   no claim, so it is not reported as unsupported; see checkAnswer
+ * @property {boolean} [allowFraming=false] - true: a lead-in, a bare
+ *   verdict or a referral ("A few related points:", "Yes, with some
+ *   conditions.", "Please check with HR.") makes no claim, so it is not
+ *   reported as unsupported; see checkAnswer
  * @property {boolean} [toolResults=false] - Also check the answer against
  *   what the agent's tools returned: every tool result in the call's
  *   prompt (the tool messages `generateText` and `streamText` add between
@@ -260,6 +264,7 @@ function groundingMiddleware(options = {}) {
     systemPrompt,
     check = true,
     allowAbstention = false,
+    allowFraming = false,
     toolResults = false,
     judge,
     sources = true,
@@ -393,8 +398,7 @@ function groundingMiddleware(options = {}) {
     if (!state) {
       const userIndex = lastUserIndex(prompt);
       const callOptions =
-        (params.providerOptions && params.providerOptions[METADATA_KEY]) ||
-        {};
+        (params.providerOptions && params.providerOptions[METADATA_KEY]) || {};
       const query =
         typeof callOptions.query === 'string'
           ? callOptions.query
@@ -488,6 +492,7 @@ function groundingMiddleware(options = {}) {
         answer: text,
         sources: checkSources(state),
         ...(allowAbstention && { allowAbstention: true }),
+        ...(allowFraming && { allowFraming: true }),
       };
       let checked;
       // A step that calls tools isn't the answer: its text (a preamble) is
@@ -619,8 +624,9 @@ function groundingMiddleware(options = {}) {
         .filter((part) => part.type === 'text')
         .map((part) => part.text)
         .join('');
-      const toolCalls = content.filter((part) => part.type === 'tool-call')
-        .length;
+      const toolCalls = content.filter(
+        (part) => part.type === 'tool-call',
+      ).length;
       const { output, report } = await finish(
         text,
         state,

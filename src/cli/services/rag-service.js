@@ -425,8 +425,12 @@ async function query({
       topK,
       citations: Boolean(c.llm),
       // "The documents don't say ..." is the right answer to an out-of-scope
-      // question, not a hallucination (see checkAnswer's allowAbstention)
-      ...(c.llm && { citationOptions: { allowAbstention: true } }),
+      // question, not a hallucination, and "A few related points:" or
+      // "Please check with HR." makes no claim (see checkAnswer's
+      // allowAbstention and allowFraming)
+      ...(c.llm && {
+        citationOptions: { allowAbstention: true, allowFraming: true },
+      }),
       ...(timeout && { timeout }),
       ...(stream && { stream: true }),
     },

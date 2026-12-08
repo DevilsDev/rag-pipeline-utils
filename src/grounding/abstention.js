@@ -40,6 +40,8 @@ const ABSTENTION_PATTERNS = [
     `\\bnot\\s+(?:mentioned|covered|specified|stated|included|addressed|described|found|available|provided)\\s+(?:anywhere\\s+)?in\\s+(?:the\\s+|these\\s+|those\\s+|your\\s+|any\\s+(?:of\\s+the\\s+)?)?(?:provided\\s+|given\\s+|available\\s+)?${SOURCE_NOUNS}\\b`,
     'i',
   ),
+  // "They cover remote work and leave, but nothing on pets."
+  /\b(?:but|and)\s+(?:say\s+|have\s+|contain\s+|mention\s+)?nothing\s+(?:on|about|regarding|concerning)\b/i,
   /\b(?:cannot|can['’]t|unable\s+to)\s+(?:answer|tell|say|determine)\b.*\b(?:based\s+on|from|with)\s+(?:the\s+)?(?:provided|given|available)?\s*(?:context|documents?|sources?|information)\b/i,
 ];
 
