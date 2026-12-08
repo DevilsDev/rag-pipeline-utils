@@ -94,7 +94,7 @@ await retriever.store(
 const pipeline = createRagPipeline({ embedder, retriever });
 const result = await pipeline.run({ query: "How many vacation days?" });
 
-console.log(result.results[0].id); // "vacation"
+console.log(result.results?.[0]?.id); // "vacation"
 ```
 
 Rather start from a working app? `npm create rag-pipeline@latest` scaffolds one for Next.js with the AI SDK, Mastra, or Cloudflare Workers.
@@ -115,16 +115,16 @@ Rather start from a working app? `npm create rag-pipeline@latest` scaffolds one 
 
 ## Take only what you need
 
-The main package has everything. The smaller ones are there if install size matters:
+The main package has everything. The smaller ones are there if install size matters (sizes are a clean `npm install`, without optional peers):
 
 | Package                                                                                        | What you get                                             | Installed   |
 | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------- |
-| [`@devilsdev/rag-pipeline-utils`](https://www.npmjs.com/package/@devilsdev/rag-pipeline-utils) | Everything, including the CLI                            | about 34 MB |
-| [`@devilsdev/rag-core`](https://www.npmjs.com/package/@devilsdev/rag-core)                     | The pipeline, retrieval, caching and cost tracking       | about 6 MB  |
-| [`@devilsdev/rag-connectors`](https://www.npmjs.com/package/@devilsdev/rag-connectors)         | Model and vector store connectors                        | about 10 MB |
-| [`@devilsdev/rag-eval`](https://www.npmjs.com/package/@devilsdev/rag-eval)                     | Evaluation and answer checks                             | about 6 MB  |
-| [`@devilsdev/rag-guardrails`](https://www.npmjs.com/package/@devilsdev/rag-guardrails)         | Injection detection, ACL filtering and PII redaction     | about 6 MB  |
-| [`@devilsdev/rag-mcp-server`](https://www.npmjs.com/package/@devilsdev/rag-mcp-server)         | Search and check a folder of documents from Claude (MCP) | about 34 MB |
+| [`@devilsdev/rag-pipeline-utils`](https://www.npmjs.com/package/@devilsdev/rag-pipeline-utils) | Everything, including the CLI                            | about 14 MB |
+| [`@devilsdev/rag-core`](https://www.npmjs.com/package/@devilsdev/rag-core)                     | The pipeline, retrieval, caching and cost tracking       | about 4 MB  |
+| [`@devilsdev/rag-connectors`](https://www.npmjs.com/package/@devilsdev/rag-connectors)         | Model and vector store connectors                        | about 7 MB  |
+| [`@devilsdev/rag-eval`](https://www.npmjs.com/package/@devilsdev/rag-eval)                     | Evaluation and answer checks                             | about 4 MB  |
+| [`@devilsdev/rag-guardrails`](https://www.npmjs.com/package/@devilsdev/rag-guardrails)         | Injection detection, ACL filtering and PII redaction     | about 4 MB  |
+| [`@devilsdev/rag-mcp-server`](https://www.npmjs.com/package/@devilsdev/rag-mcp-server)         | Search and check a folder of documents from Claude (MCP) | about 32 MB |
 | [`create-rag-pipeline`](https://www.npmjs.com/package/create-rag-pipeline)                     | `npm create rag-pipeline`: Next.js, Mastra or Workers    | under 1 MB  |
 
 ## Go further

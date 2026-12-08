@@ -14,6 +14,34 @@ page.
 > documents with top-level access restrictions in Qdrant, Pinecone,
 > Weaviate or pgvector: see [3.8.2](#382---2026-11-09).
 
+## [Unreleased]
+
+Fixes from a new-user test run of 4.2.1 (every documented step followed
+on a clean machine, learning only from the README and the docs site).
+
+### Fixed
+
+- **`init` prints the next command the way you ran it.** Run through
+  `npx`, it now says `Next: npx rag-pipeline ingest ...`; a bare
+  `rag-pipeline` after a per-project install is "command not found".
+
+### Documentation
+
+- **Snippets type-check under `tsc --strict`.** The README, home page,
+  Introduction, Testing and LlamaIndex migration snippets read
+  `result.results?.[0]?.id`, since `results` is optional on
+  `PipelineRunResult`. `npm run docs:validate` now flags
+  `result.results[0]` in a `console.log`.
+- **Install sizes.** The full package is about 14 MB installed, not 34 MB
+  (that was the MCP server's figure). Every size in the README, Packages
+  and Comparison pages is now a clean `npm install` without optional
+  peers, measured by the new `scripts/measure-install-size.js`.
+- **CLI quick start uses `npx`.** The CLI page and Introduction install
+  per project and run `npx rag-pipeline ...`, give
+  `npx -p @devilsdev/rag-pipeline-utils rag-pipeline ...` for a one-off
+  run, and explain why bare `npx rag-pipeline` outside a project is an npm
+  404.
+
 ## [4.2.1] - 2026-12-07
 
 A patch release with no code changes: the npm page now lists every 4.2

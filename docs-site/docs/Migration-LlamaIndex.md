@@ -123,7 +123,7 @@ const result = await pipeline.run({
   options: { topK: 3, citations: true },
 });
 
-console.log(result.results[0].id); // "vacation"
+console.log(result.results?.[0]?.id); // "vacation"
 console.log(result.citations.groundednessScore); // 1
 ```
 

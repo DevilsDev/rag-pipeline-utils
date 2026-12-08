@@ -64,7 +64,7 @@ const result = await pipeline.run({
   query: "How many vacation days do I get?",
 });
 
-console.log(result.results[0].id); // "vacation"
+console.log(result.results?.[0]?.id); // "vacation"
 console.log(result.answer); // null: no LLM configured, so retrieval only
 ```
 
@@ -385,7 +385,7 @@ const result = await pipeline.run({
   query: "How many vacation days do I get?",
 });
 
-console.log(result.results[0].id); // "vacation"
+console.log(result.results?.[0]?.id); // "vacation"
 console.log(llm.calls.length); // 1
 ```
 

@@ -284,7 +284,7 @@ const result = await pipeline.run({
   options: { citations: true },
 });
 
-console.log(result.results[0].id); // "vacation"
+console.log(result.results?.[0]?.id); // "vacation"
 console.log(result.citations.groundednessScore); // 1
 console.log(llm.calls.length); // 1
 ```
@@ -303,7 +303,7 @@ const { pipeline } = await createTestPipeline({
 });
 
 const result = await pipeline.run({ query: "How long do cats sleep?" });
-console.log(result.results[0].id); // "cats"
+console.log(result.results?.[0]?.id); // "cats"
 console.log(result.answer); // null
 ```
 

@@ -7,14 +7,19 @@ The `rag-pipeline` command builds a local index from your documents and answers 
 ## Installation
 
 ```bash
-# Global
-npm install -g @devilsdev/rag-pipeline-utils
-rag-pipeline --version
-
-# Or per project
+# Per project (recommended)
 npm install --save-dev @devilsdev/rag-pipeline-utils
 npx rag-pipeline --help
+
+# Or a one-off run, with nothing installed
+npx -p @devilsdev/rag-pipeline-utils rag-pipeline --help
+
+# Or globally, to type rag-pipeline without npx
+npm install -g @devilsdev/rag-pipeline-utils
+rag-pipeline --version
 ```
+
+The command is `rag-pipeline`, but the package is `@devilsdev/rag-pipeline-utils`. Outside a project that installed it, `npx rag-pipeline` looks for a package named `rag-pipeline` and fails with an npm 404: use the `npx -p` form above. The examples on this page write `rag-pipeline`; after a per-project install, put `npx` in front.
 
 Requires Node.js 22 or newer (2.x runs on Node.js 18 and later).
 
@@ -23,9 +28,10 @@ Requires Node.js 22 or newer (2.x runs on Node.js 18 and later).
 ## Quick start
 
 ```bash
-rag-pipeline init                      # writes .ragrc.json (offline "local" template)
-rag-pipeline ingest ./docs             # index .md, .html, .csv and .txt files
-rag-pipeline query "How many vacation days do employees get?"
+npm install --save-dev @devilsdev/rag-pipeline-utils
+npx rag-pipeline init                  # writes .ragrc.json (offline "local" template)
+npx rag-pipeline ingest ./docs         # index .md, .txt and .csv files (see ingest for .html, .pdf, .docx)
+npx rag-pipeline query "How many vacation days do employees get?"
 ```
 
 With the default `local` template there is no language model, so `query` prints the best-matching passages. Use `--template openai`, `ollama` or `anthropic` (or edit the config) to generate answers. The `openai` embedder and LLM need the OpenAI SDK: `npm install openai` (an optional peer dependency since 3.0.0).
