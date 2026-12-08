@@ -100,7 +100,7 @@ With a judge, `grounded`, `groundedness` and `unsupported` combine both checks. 
 
 ### Paraphrases on your machine: the local check
 
-From 4.2.0, `paraphrase` does the judge's job for paraphrases with a small natural language inference (NLI) model that runs on your machine through transformers.js: no API key, no model call, nothing sent anywhere once the model is downloaded (about 87 MB for the default, `Xenova/nli-deberta-v3-xsmall`, cached after the first run). It needs `@huggingface/transformers`, the optional peer the [local embedder](./Concepts-Connectors#embedders) uses: `npm install @huggingface/transformers`.
+From 4.2.0, `paraphrase` does the judge's job for paraphrases with a small natural language inference (NLI) model that runs on your machine through transformers.js: no API key, no model call, nothing sent anywhere once the model is downloaded (about 96 MB for the default, `Xenova/nli-deberta-v3-xsmall`: 87 MB of weights plus its tokenizer, cached after the first run). It needs `@huggingface/transformers`, the optional peer the [local embedder](./Concepts-Connectors#embedders) uses: `npm install @huggingface/transformers`.
 
 ```js no-run
 import { checkAnswer, ParaphraseChecker } from "@devilsdev/rag-pipeline-utils";
@@ -126,7 +126,9 @@ It follows the judge's rules:
 - **Each sentence is compared with up to four passages** of two consecutive source sentences, those sharing the most words with it first, so long documents stay within the model's input length and a check takes milliseconds per sentence.
 - **With `judge` too, the judge only sees what the paraphrase check left unsupported**, so it is called less often, and not at all when the local check settles everything. Those sentences show `decidedBy: "paraphrase"` in `check.judge.verdicts`.
 
-`ParaphraseChecker` options: `model` (any text-classification NLI model on the Hugging Face Hub with ONNX weights and an `entailment` label), `dtype` (`"q8"` by default), `threshold`, `batchSize`, `cacheDir` and `localFilesOnly`. Call `load()` to download the model ahead of time and `dispose()` to free it. `paraphrase` also takes any object with an `entailment(pairs)` method that returns one probability per `[premise, hypothesis]` pair, which is how to use it on the `./edge` entry, where `ParaphraseChecker` isn't exported.
+`ParaphraseChecker` options: `model` (any text-classification NLI model on the Hugging Face Hub with ONNX weights and an `entailment` label), `dtype` (`"q8"` by default), `threshold`, `batchSize`, `cacheDir` and `localFilesOnly`. Call `load()` to download the model ahead of time and `dispose()` to free it.
+
+**Where the model is cached.** By default transformers.js keeps models in `node_modules/@huggingface/transformers/.cache/`, so each project downloads its own copy, and `rm -rf node_modules`, `npm ci` or a fresh CI checkout deletes it. Set `cacheDir` to a folder outside `node_modules` to share one copy between projects, or to cache it in CI (then `localFilesOnly: true` makes a run fail fast instead of downloading). `CrossEncoderReranker` (`--rerank`) takes the same `cacheDir`. The peer range is `@huggingface/transformers` 3.0.0 or later; 4.3.2 is the latest version checked. `paraphrase` also takes any object with an `entailment(pairs)` method that returns one probability per `[premise, hypothesis]` pair, which is how to use it on the `./edge` entry, where `ParaphraseChecker` isn't exported.
 
 How the default was chosen: [`benchmarks/paraphrase-trial.js`](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/benchmarks/paraphrase-trial.js) ran four NLI models on the project's own 788 labelled cases (the judge edge cases, the confirmed loophole-hunt cases and the dropped-condition cases). 86 correct claims fail the lexical check; the xsmall model supports 33 of them at the 0.8 threshold and passes none of the wrong claims it is asked about (their highest score was 0.05), at about 15 ms per pair on a CPU. The larger models did no better, and the largest passed one wrong claim. Results: [`benchmarks/results/paraphrase-trial.json`](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/benchmarks/results/paraphrase-trial.json).
 
@@ -162,6 +164,17 @@ check.verdict; // "correct_abstention"
 `coverage` is the share of the question's content words found in the sources, and the sources cover the question when it reaches `minCoverage` (default 0.5). It is a word-level signal: a source can use every word of the question and still not answer it. `partial` is true when some sentences abstain and others make claims, and `sentences` lists the abstaining ones.
 
 By default `checkAnswer` still counts an abstaining sentence as unsupported, as before 4.1. Pass `allowAbstention: true` to leave such sentences out: they are not in `unsupported`, `groundedness` counts only the other sentences, and an answer that only abstains is grounded. The claims in a partly abstaining answer are still checked.
+
+The same option is on every other place that reports grounding (new in 4.3.0):
+
+| Where                                            | Option                                       |
+| ------------------------------------------------ | -------------------------------------------- |
+| `pipeline.run()` with `citations: true`          | `citationOptions: { allowAbstention: true }` |
+| `new CitationTracker()`                          | `allowAbstention: true`                      |
+| `groundingMiddleware()` (AI SDK)                 | `allowAbstention: true`                      |
+| `createMastraScorer({ metric: "groundedness" })` | `allowAbstention: true`                      |
+
+With it, `CitationTracker` classifies an abstaining sentence as `abstention` in `hallucinationReport.sentences` and leaves it out of `groundednessScore` and `hallucinationRate`. The starters from `npm create rag-pipeline` turn it on, since "The documents don't say how this applies to part-time staff" is what a RAG app should say.
 
 ### Repair the answer: drop or rewrite unsupported sentences
 
@@ -637,7 +650,7 @@ Each case records the scores it has:
 | `sourceRecall`     | Share of the case's `sourceIds` that were retrieved; needs `sourceIds`                                                     |
 | `abstention`       | Share of cases whose answer abstained, or didn't, as the case's `expectAbstain` says; needs `expectAbstain` (new in 4.1.0) |
 
-`abstention` uses the same check as [`checkAbstention`](#i-dont-know-abstentions): a case with `expectAbstain: true` scores 1 when the answer says the documents don't hold the answer, and a case with `expectAbstain: false` scores 1 when it doesn't. Add a few questions your documents can't answer, so a pipeline that starts making things up fails the run, and gate it with `--min abstention=1`. Each such case in the report also records `expectAbstain` and `abstained`.
+`abstention` uses the same check as [`checkAbstention`](#i-dont-know-abstentions): a case with `expectAbstain: true` scores 1 when the answer says the documents don't hold the answer, and a case with `expectAbstain: false` scores 1 when it doesn't. Add a few questions your documents can't answer, so a pipeline that starts making things up fails the run, and gate it with `--min abstention=1`. Each such case in the report also records `expectAbstain` and `abstained`. Abstention is read from the answer, so it needs an `llm` stage: without one, these cases are not scored, and `rag-pipeline eval` warns that they weren't.
 
 ```json
 [
@@ -733,7 +746,7 @@ With zero retrieved documents, `track()` does not throw; every sentence is repor
 
 A sentence that some document supports below the threshold is a `likely_hallucination`, with its best score; one that no document shares a content word with is a `definite_hallucination`.
 
-From 3.9.0, identical sources count once in the IDF word weights, and each sentence's weights come only from the sources that share a content word with it, so a duplicated or unrelated source doesn't change a verdict; checks against a single source are unaffected. `computeFaithfulness` (and so groundedness and `PipelineEvaluator`) uses the same IDF weights as `checkAnswer` and `CitationTracker`; pass `useIDFWeighting: false` for the scores of earlier versions. Context recall still scores without IDF. Before 3.9.0, a sentence below the threshold was a `definite_hallucination` with score 0, so hallucination classes changed in many cases while `hallucinationRate`, groundedness and which sentences are unsupported didn't. Baselines saved with earlier versions for multi-source answers or hallucination classes need regenerating.
+From 3.9.0, identical sources count once in the IDF word weights, and each sentence's weights come only from the sources that share a content word with it, so a duplicated source, or one that shares no word with the sentence, doesn't change a verdict; checks against a single source are unaffected. A source that shares some words does: it changes which words count as rare. A sentence can score just under the 0.5 threshold against its own document alone and just over it against the whole retrieved set, or the reverse. Check an answer against the passages it was generated from, as retrieved, not against one document picked afterwards. `computeFaithfulness` (and so groundedness and `PipelineEvaluator`) uses the same IDF weights as `checkAnswer` and `CitationTracker`; pass `useIDFWeighting: false` for the scores of earlier versions. Context recall still scores without IDF. Before 3.9.0, a sentence below the threshold was a `definite_hallucination` with score 0, so hallucination classes changed in many cases while `hallucinationRate`, groundedness and which sentences are unsupported didn't. Baselines saved with earlier versions for multi-source answers or hallucination classes need regenerating.
 
 ### Verify the citations a model returns
 

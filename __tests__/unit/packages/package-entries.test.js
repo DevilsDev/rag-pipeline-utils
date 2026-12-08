@@ -22,13 +22,28 @@ test.each(Object.entries(ENTRIES))(
   },
 );
 
+// Exports kept in a second package so its importers don't break: rag-core
+// gained LocalEmbedder in 4.3 so that it alone runs the README pipeline, and
+// rag-connectors still re-exports it (the same class, checked above).
+const ALSO_IN = { LocalEmbedder: ["core", "connectors"] };
+
 test("no export is in two packages", () => {
   const seen = new Map();
   for (const [name, entry] of Object.entries(ENTRIES)) {
     for (const key of Object.keys(entry)) {
+      if (ALSO_IN[key] && ALSO_IN[key].includes(name)) continue;
       expect([key, seen.get(key)]).toEqual([key, undefined]);
       seen.set(key, name);
     }
+  }
+});
+
+test("the allowed duplicates are in exactly their packages", () => {
+  for (const [key, names] of Object.entries(ALSO_IN)) {
+    const holders = Object.entries(ENTRIES)
+      .filter(([, entry]) => key in entry)
+      .map(([name]) => name);
+    expect(holders).toEqual(names);
   }
 });
 

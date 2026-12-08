@@ -14,7 +14,7 @@
     "eval": "rag-pipeline eval eval/tests.json --min sourceRecall=1"
   },
   "dependencies": {
-    "@devilsdev/rag-pipeline-utils": "^3.7.1"
+    "@devilsdev/rag-pipeline-utils": "^4.2.1"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

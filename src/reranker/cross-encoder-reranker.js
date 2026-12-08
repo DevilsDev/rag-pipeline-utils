@@ -104,7 +104,9 @@ class CrossEncoderReranker extends EventEmitter {
    *   passage is cut at the end
    * @param {number} [options.minScore] - Leave out documents scoring below
    *   this, 0..1
-   * @param {string} [options.cacheDir] - Where downloaded models are kept
+   * @param {string} [options.cacheDir] - Where downloaded models are kept.
+   *   By default transformers.js uses `node_modules/@huggingface/transformers/.cache`,
+   *   one copy per project; point it outside `node_modules` to share it or cache it in CI
    * @param {boolean} [options.localFilesOnly=false] - Never download; use
    *   only models already in the cache or at a local path
    * @param {(name: string) => Promise<any>} [options.importTransformers] - Loads the library; for tests

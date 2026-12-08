@@ -13,7 +13,7 @@ It checks every sentence of an answer against the sources it was given, numbers,
 npm install @devilsdev/rag-pipeline-utils
 ```
 
-Node.js 22 or later. CommonJS, ESM and TypeScript types out of the box. If you only need the answer checks, `npm install @devilsdev/rag-eval` installs them alone (about 6 MB; see [Packages](./Packages.md)).
+Node.js 22 or later. CommonJS, ESM and TypeScript types out of the box. If you only need the answer checks, `npm install @devilsdev/rag-eval` installs them alone (about 4 MB; see [Packages](./Packages.md)).
 
 ---
 
@@ -90,7 +90,7 @@ const result = await pipeline.run({
   query: "How many vacation days do I get?",
 });
 
-console.log(result.results[0].id); // "vacation"
+console.log(result.results?.[0]?.id); // "vacation"
 console.log(result.answer); // null
 ```
 
@@ -161,20 +161,21 @@ PostgreSQL with pgvector needs `npm install pg`, and `OpenAIConnector` needs `np
 ## Command line
 
 ```bash
-# Install globally, with the OpenAI SDK the openai template uses
-npm install -g @devilsdev/rag-pipeline-utils openai
+# Install in your project, with the OpenAI SDK the openai template uses
+npm install --save-dev @devilsdev/rag-pipeline-utils openai
 
 # Write .ragrc.json in the current directory (OpenAI embeddings and LLM)
-rag-pipeline init --no-interactive --template openai
+npx rag-pipeline init --no-interactive --template openai
 
-# Ingest documents (.md, .csv, .txt; .html needs `npm install jsdom`)
-rag-pipeline ingest ./docs
+# Ingest documents (.md, .csv, .txt; .html needs `npm install jsdom`,
+# .pdf and .docx need `npm install unpdf mammoth`)
+npx rag-pipeline ingest ./docs
 
 # Query your knowledge base
-rag-pipeline query "What is the plugin architecture?"
+npx rag-pipeline query "What is the plugin architecture?"
 
 # Serve the pipeline as a local HTTP API (GET /health, POST /query)
-rag-pipeline serve --port 3000
+npx rag-pipeline serve --port 3000
 ```
 
 Evaluate a test set from the command line with `rag-pipeline eval <dataset>`

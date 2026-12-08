@@ -144,3 +144,38 @@ describe("toContainNoPII", () => {
     expect(message()).toContain("- employeeId: EMP-12345");
   });
 });
+
+// 4.2.1 new-user test run: F-028 (abstention) and F-029 (file paths)
+describe("toBeGroundedIn allowAbstention", () => {
+  const answer = `${POLICY.content} The documents don't say anything about pets.`;
+
+  test("an abstaining sentence fails by default and passes with the option", () => {
+    expect(answer).not.toBeGroundedIn([POLICY]);
+    expect(answer).toBeGroundedIn([POLICY], { allowAbstention: true });
+    expect("The documents don't say anything about pets.").toBeGroundedIn(
+      [POLICY],
+      { allowAbstention: true },
+    );
+  });
+
+  test("a wrong claim still fails with the option", () => {
+    expect(
+      "Employees get thirty-five vacation days. The documents don't say anything about pets.",
+    ).not.toBeGroundedIn([POLICY], { allowAbstention: true });
+  });
+});
+
+describe("toCite with a file path", () => {
+  const chunk = {
+    id: "docs/vacation.md#0",
+    content: POLICY.content,
+    metadata: { source: "docs/vacation.md" },
+  };
+
+  test("matches the chunk id or its metadata.source", () => {
+    const result = { answer: POLICY.content, results: [chunk, REMOTE] };
+    expect(result).toCite("docs/vacation.md#0");
+    expect(result).toCite("docs/vacation.md");
+    expect(result).not.toCite("docs/remote.md");
+  });
+});

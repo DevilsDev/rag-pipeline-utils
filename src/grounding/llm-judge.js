@@ -324,11 +324,11 @@ const REASON_TEXT = {
   [REASONS.supported]: 'supported by word overlap with a source',
   [REASONS.lowOverlap]: 'not enough word overlap with any source',
   [REASONS.numberMismatch]:
-    'states a number its source does not contain; the judge is not asked',
+    'states a number its source does not contain; no model (judge or paraphrase check) is asked',
   [REASONS.polarityMismatch]:
-    'negated where its source is not, or the reverse; the judge is not asked',
+    'negated where its source is not, or the reverse; no model (judge or paraphrase check) is asked',
   [REASONS.conditionMismatch]:
-    'leaves out a condition its source states (an approval, exception or eligibility rule); the judge is not asked',
+    'leaves out a condition its source states (an approval, exception or eligibility rule); no model (judge or paraphrase check) is asked',
   [REASONS.noSources]: 'no sources to check against',
 };
 

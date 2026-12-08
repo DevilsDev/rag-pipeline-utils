@@ -395,8 +395,13 @@ function reportEnvironment(checks, log) {
     if (check.envVar && check.set) {
       log(`  ✔ ${check.envVar} is set (${used})`);
     } else if (check.envVar) {
+      // The embedder runs at ingest and query; an llm only at query
+      // (and eval, generate-dataset)
+      const commands = check.stages.includes("embedder")
+        ? "ingest and query"
+        : "query";
       log(
-        `  ⚠ ${check.envVar} is not set (${used}). Set it before ingest/query:`,
+        `  ⚠ ${check.envVar} is not set (${used}). Set it before ${commands}:`,
       );
       log(`      export ${check.envVar}=<your key>        # bash/zsh`);
       log(`      $env:${check.envVar} = "<your key>"      # PowerShell`);

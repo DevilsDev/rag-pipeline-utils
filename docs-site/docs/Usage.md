@@ -157,6 +157,32 @@ For an index that persists to disk, use `FileVectorStore` as the retriever (see 
 
 The pipeline object only exposes `run()`, `cleanup()` and `cacheStats()`; there is no separate ingest method. Index documents by embedding them and calling your retriever's `store()` (as in the example above), or use the CLI's `rag-pipeline ingest <path>`, which loads, embeds and stores files into a local `FileVectorStore` index.
 
+To read files from code, `loadDocuments(path)` uses the CLI's own loaders and returns documents ready for `store()`, one per chunk:
+
+```js no-run
+import {
+  createRagPipeline,
+  loadDocuments,
+  LocalEmbedder,
+  MemoryRetriever,
+} from "@devilsdev/rag-pipeline-utils";
+
+// A file or a folder: .md, .txt and .csv as they are; .html needs
+// `npm install jsdom`; .pdf and .docx need `npm install unpdf mammoth`.
+const docs = await loadDocuments("./docs");
+// [{ id: "docs/vacation.md#0", content: "...", metadata: { source: "docs/vacation.md", chunk: 0 } }, ...]
+
+const embedder = new LocalEmbedder();
+embedder.train(docs.map((doc) => doc.content));
+const retriever = new MemoryRetriever();
+await retriever.store(
+  docs.map((doc) => ({ ...doc, vector: embedder.embed(doc.content) })),
+);
+const pipeline = createRagPipeline({ embedder, retriever });
+```
+
+Ids are `<source>#<chunk>`, with `source` relative to the working directory (or to `baseDir`: `loadDocuments("./docs", { baseDir })`), the same ids `rag-pipeline ingest` stores. So an eval case's `sourceIds: ["docs/vacation.md"]` matches them. PDF chunks also carry `metadata.page`. In a folder, `.pdf` and `.docx` files are skipped with one `RAG_SKIPPED_MISSING_PEER` warning per type when their parser isn't installed; an `.html` file without jsdom, or a single `.pdf` or `.docx` file without its parser, throws an error with code `MISSING_DEPENDENCY`.
+
 ### **Querying & Response Generation**
 
 ```javascript

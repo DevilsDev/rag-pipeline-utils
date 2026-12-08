@@ -59,6 +59,7 @@ const sources = (results) =>
     id: d.id,
     source: d.metadata?.source,
     score: d.score,
+    content: d.content,
   }));
 
 /** The stream as server-sent events: `token` events, then one `done`. */
@@ -104,7 +105,13 @@ export default {
     }
 
     const pipeline = pipelineFor(env, await getIndex());
-    const options = { topK: 3, citations: true, timeout: 30000 };
+    const options = {
+      topK: 3,
+      citations: true,
+      // "The documents don't say ..." makes no claim: not unsupported
+      citationOptions: { allowAbstention: true },
+      timeout: 30000,
+    };
 
     if (url.searchParams.get("stream") === "1") {
       const stream = await pipeline.run({

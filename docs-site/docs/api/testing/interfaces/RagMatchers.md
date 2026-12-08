@@ -51,12 +51,13 @@ run() result's `results`.
 
 #### Parameters
 
-| Parameter                 | Type                                                        |
-| ------------------------- | ----------------------------------------------------------- |
-| `sources?`                | `unknown`[]                                                 |
-| `options?`                | \{ `conditionCheck?`: `boolean`; `threshold?`: `number`; \} |
-| `options.conditionCheck?` | `boolean`                                                   |
-| `options.threshold?`      | `number`                                                    |
+| Parameter                  | Type                                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------------------ |
+| `sources?`                 | `unknown`[]                                                                                |
+| `options?`                 | \{ `allowAbstention?`: `boolean`; `conditionCheck?`: `boolean`; `threshold?`: `number`; \} |
+| `options.allowAbstention?` | `boolean`                                                                                  |
+| `options.conditionCheck?`  | `boolean`                                                                                  |
+| `options.threshold?`       | `number`                                                                                   |
 
 #### Returns
 

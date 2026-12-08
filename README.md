@@ -25,7 +25,7 @@ Node.js 22+. CommonJS, ESM and TypeScript types out of the box.
 ## New in 4.2
 
 - **Fix answers, not just flag them.** `repairAnswer()` drops or rewrites the sentences the sources don't support, `createStreamGuard()` does it while streaming, and `groundingMiddleware({ repair })` does it in the AI SDK.
-- **Checked against tool results.** `checkAnswer({ toolResults })` checks an agent's answer against what its tools returned.
+- **Checked against tool results.** `checkAnswer({ toolResults })` checks an agent's answer against what its tools returned: `toolResults: [{ toolName: "get_account_status", result: { locked: true, unlocksInMinutes: 15 } }]`, with `sources: []` when there are no documents. The AI SDK's `steps.flatMap((s) => s.toolResults)`, Mastra's and MCP results work as they are ([shapes](https://devilsdev.github.io/rag-pipeline-utils/docs/api/rag-pipeline-utils/functions/normalizeToolResults)).
 - **Local paraphrase check and reranker.** `ParaphraseChecker` and `CrossEncoderReranker` run small models on your machine, with no API key: `npm install @huggingface/transformers`.
 - **Keyword and hybrid search.** `rag-pipeline query --mode bm25|hybrid` and `--rerank`, and the same modes in the MCP server.
 - **Nested restrictions.** "if returned within 30 days unless damaged" is two conditions, and dropping either one fails.
@@ -94,7 +94,7 @@ await retriever.store(
 const pipeline = createRagPipeline({ embedder, retriever });
 const result = await pipeline.run({ query: "How many vacation days?" });
 
-console.log(result.results[0].id); // "vacation"
+console.log(result.results?.[0]?.id); // "vacation"
 ```
 
 Rather start from a working app? `npm create rag-pipeline@latest` scaffolds one for Next.js with the AI SDK, Mastra, or Cloudflare Workers.
@@ -108,23 +108,23 @@ Rather start from a working app? `npm create rag-pipeline@latest` scaffolds one 
 - **Plays well with your stack.** Grounding middleware for any Vercel AI SDK model, agents checked against their tool results, Mastra scorers and guardrails, Jest and Vitest matchers, and scorers for promptfoo, Evalite and Braintrust.
 - **Guardrails with receipts.** Prompt-injection detection and PII redaction with [published precision and recall](https://devilsdev.github.io/rag-pipeline-utils/docs/Benchmarks#guardrail-accuracy), plus ACL filtering before anything reaches the model.
 - **Ready for production.** Keyword and hybrid search, reranking (a local cross-encoder included), token budgets, timeouts and cancellation, retries, caching, and OpenTelemetry (or Langfuse) traces with the scores attached.
-- **Connectors included.** OpenAI, Anthropic, Cohere, Ollama, pgvector, Qdrant, Pinecone and Weaviate, local embeddings and reranking with no API key, and PDF and Word loaders. Anything with an `embed()` or `generate()` method works too.
+- **Connectors included.** OpenAI, Anthropic, Cohere, Ollama, pgvector, Qdrant, Pinecone and Weaviate, local embeddings and reranking with no API key, and [PDF, Word and HTML loaders](https://devilsdev.github.io/rag-pipeline-utils/docs/Usage#indexing-documents) (`loadDocuments`, or `rag-pipeline ingest`). Anything with an `embed()` or `generate()` method works too.
 - **A real CLI.** `init`, `ingest`, `query` (vector, keyword or hybrid, with `--rerank`), `eval` and `serve`, against a local index, offline if you like.
 - **Runs at the edge.** A `/edge` build for Cloudflare Workers, Vercel Edge and Deno, and on phones: the Ionic example runs it all on the device.
 - **Talk to it from Claude.** `@devilsdev/rag-mcp-server` lets Claude search a folder of your docs, check its own answers and repair them.
 
 ## Take only what you need
 
-The main package has everything. The smaller ones are there if install size matters:
+The main package has everything. The smaller ones are there if install size matters (sizes are a clean `npm install`, without optional peers):
 
 | Package                                                                                        | What you get                                             | Installed   |
 | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------- |
-| [`@devilsdev/rag-pipeline-utils`](https://www.npmjs.com/package/@devilsdev/rag-pipeline-utils) | Everything, including the CLI                            | about 34 MB |
-| [`@devilsdev/rag-core`](https://www.npmjs.com/package/@devilsdev/rag-core)                     | The pipeline, retrieval, caching and cost tracking       | about 6 MB  |
-| [`@devilsdev/rag-connectors`](https://www.npmjs.com/package/@devilsdev/rag-connectors)         | Model and vector store connectors                        | about 10 MB |
-| [`@devilsdev/rag-eval`](https://www.npmjs.com/package/@devilsdev/rag-eval)                     | Evaluation and answer checks                             | about 6 MB  |
-| [`@devilsdev/rag-guardrails`](https://www.npmjs.com/package/@devilsdev/rag-guardrails)         | Injection detection, ACL filtering and PII redaction     | about 6 MB  |
-| [`@devilsdev/rag-mcp-server`](https://www.npmjs.com/package/@devilsdev/rag-mcp-server)         | Search and check a folder of documents from Claude (MCP) | about 34 MB |
+| [`@devilsdev/rag-pipeline-utils`](https://www.npmjs.com/package/@devilsdev/rag-pipeline-utils) | Everything, including the CLI                            | about 14 MB |
+| [`@devilsdev/rag-core`](https://www.npmjs.com/package/@devilsdev/rag-core)                     | The pipeline, a built-in embedder, retrieval and caching | about 4 MB  |
+| [`@devilsdev/rag-connectors`](https://www.npmjs.com/package/@devilsdev/rag-connectors)         | Model and vector store connectors                        | about 7 MB  |
+| [`@devilsdev/rag-eval`](https://www.npmjs.com/package/@devilsdev/rag-eval)                     | Evaluation and answer checks                             | about 4 MB  |
+| [`@devilsdev/rag-guardrails`](https://www.npmjs.com/package/@devilsdev/rag-guardrails)         | Injection detection, ACL filtering and PII redaction     | about 4 MB  |
+| [`@devilsdev/rag-mcp-server`](https://www.npmjs.com/package/@devilsdev/rag-mcp-server)         | Search and check a folder of documents from Claude (MCP) | about 32 MB |
 | [`create-rag-pipeline`](https://www.npmjs.com/package/create-rag-pipeline)                     | `npm create rag-pipeline`: Next.js, Mastra or Workers    | under 1 MB  |
 
 ## Go further

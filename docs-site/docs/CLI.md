@@ -7,14 +7,19 @@ The `rag-pipeline` command builds a local index from your documents and answers 
 ## Installation
 
 ```bash
-# Global
-npm install -g @devilsdev/rag-pipeline-utils
-rag-pipeline --version
-
-# Or per project
+# Per project (recommended)
 npm install --save-dev @devilsdev/rag-pipeline-utils
 npx rag-pipeline --help
+
+# Or a one-off run, with nothing installed
+npx -p @devilsdev/rag-pipeline-utils rag-pipeline --help
+
+# Or globally, to type rag-pipeline without npx
+npm install -g @devilsdev/rag-pipeline-utils
+rag-pipeline --version
 ```
+
+The command is `rag-pipeline`, but the package is `@devilsdev/rag-pipeline-utils`. Outside a project that installed it, `npx rag-pipeline` looks for a package named `rag-pipeline` and fails with an npm 404: use the `npx -p` form above. The examples on this page write `rag-pipeline`; after a per-project install, put `npx` in front.
 
 Requires Node.js 22 or newer (2.x runs on Node.js 18 and later).
 
@@ -23,9 +28,10 @@ Requires Node.js 22 or newer (2.x runs on Node.js 18 and later).
 ## Quick start
 
 ```bash
-rag-pipeline init                      # writes .ragrc.json (offline "local" template)
-rag-pipeline ingest ./docs             # index .md, .html, .csv and .txt files
-rag-pipeline query "How many vacation days do employees get?"
+npm install --save-dev @devilsdev/rag-pipeline-utils
+npx rag-pipeline init                  # writes .ragrc.json (offline "local" template)
+npx rag-pipeline ingest ./docs         # index .md, .txt and .csv files (see ingest for .html, .pdf, .docx)
+npx rag-pipeline query "How many vacation days do employees get?"
 ```
 
 With the default `local` template there is no language model, so `query` prints the best-matching passages. Use `--template openai`, `ollama` or `anthropic` (or edit the config) to generate answers. The `openai` embedder and LLM need the OpenAI SDK: `npm install openai` (an optional peer dependency since 3.0.0).
@@ -187,8 +193,9 @@ rag-pipeline ingest ./docs --rebuild
 ```
 
 - Supported files: `.md`, `.markdown`, `.html`, `.htm`, `.csv`, `.txt`, and, new in 4.1.0, `.pdf` and `.docx`.
-- **New in 4.1.0:** PDF files are read with unpdf and Word files with mammoth, both optional peer dependencies: run `npm install unpdf mammoth` in your project. A PDF is read page by page, and each chunk keeps its page in `metadata.page`, which `query` shows next to the file (`docs/handbook.pdf, page 2`). Reading a folder without these packages skips its PDF or Word files with one warning (`RAG_SKIPPED_MISSING_PEER`); ingesting one such file on its own fails with `MISSING_DEPENDENCY`. Scanned pages with no text layer give no text, so run OCR on them first. Older `.doc` files are not read; save them as `.docx`.
+- **New in 4.1.0:** PDF files are read with unpdf and Word files with mammoth, both optional peer dependencies: run `npm install unpdf mammoth` in your project. A PDF is read page by page, and each chunk keeps its page in `metadata.page`, which `query` shows next to the file (`docs/handbook.pdf, page 2`). Reading a folder without these packages skips its PDF or Word files with one warning per file type (`RAG_SKIPPED_MISSING_PEER`); ingesting one such file on its own fails with `MISSING_DEPENDENCY`. Scanned pages with no text layer give no text, so run OCR on them first. Older `.doc` files are not read; save them as `.docx`.
 - HTML files are read with jsdom, an optional peer dependency since 4.0: run `npm install jsdom` in your project to ingest `.html` and `.htm` files. Without it, `ingest` stops at the first HTML file with an error that says so (code `MISSING_DEPENDENCY`). With `npx`, add it with `npx -p jsdom -p @devilsdev/rag-pipeline-utils rag-pipeline ingest ./docs`.
+- Word files with headings (Word's Heading 1 to 6 styles) are chunked by section like Markdown, new in 4.3.0; a Word file without headings, and HTML files, are chunked as plain text by sentence.
 - Markdown files are chunked along their headings: each chunk holds one section, starts with the headings above it, and keeps code blocks and tables whole when they fit ([Chunking Markdown](./Concepts-Core#chunking-markdown-along-its-headings), new in 4.1.0). Ingest Markdown again after upgrading to get the new chunks.
 - Chunks are stored as `<source path>#<chunk number>`; ingesting a file again replaces its previous chunks.
 - The index records which embedder built it. Changing the embedder requires `--rebuild`, which discards the index first.
@@ -232,20 +239,20 @@ rag-pipeline query "remote work" --top-k 5 --json
 rag-pipeline query "error ZX-4417" --mode hybrid --bm25-weight 2
 ```
 
-| Option                    | Description                                                                                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--top-k <n>`             | Passages to retrieve (default 3)                                                                                                                 |
-| `--mode <mode>`           | How passages are found: `vector` (embeddings, the default), `bm25` (keywords) or `hybrid` (both, fused). See [Search modes](#search-modes)       |
-| `--vector-weight <n>`     | With `--mode hybrid`: weight of the vector results in the fusion (default 1)                                                                     |
-| `--bm25-weight <n>`       | With `--mode hybrid`: weight of the keyword results in the fusion (default 1)                                                                    |
-| `--rerank [model]`        | Rerank the passages with a cross-encoder on this machine, by default `Xenova/ms-marco-MiniLM-L-6-v2`. See [Reranking](#reranking)                |
-| `--rerank-candidates <n>` | Passages retrieved for the reranker to choose `--top-k` from (default 30 with a cross-encoder)                                                   |
-| `--json`                  | Print `{ answer, results, citations }` as JSON (`answer` is `null` and `citations` absent without an `llm`)                                      |
-| `--streaming`             | Print the answer as the model generates it (needs an `llm` stage)                                                                                |
-| `--timeout <ms>`          | Abort the query after this many milliseconds, a streamed answer included; exits `1` with `Execution timeout`                                     |
-| `--trace`                 | Time spent in each stage: embed, retrieve, rerank, generate. With `--streaming`, also the time to first token; with a `router`, the chosen model |
-| `--explain`               | Each passage's rank and score, and which passages support each sentence of the answer; sentences no passage supports are flagged                 |
-| `--stats`                 | Latency, passage count and estimated tokens; estimated cost when the `llm` model is in the [pricing table](./API-Reference.md#pricing_metadata)  |
+| Option                    | Description                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--top-k <n>`             | Passages to retrieve, at most (default 3). `bm25` and `hybrid` return only passages that share a word with the query, so they may return fewer; `vector` always returns `n` (with the `local` embedder, a passage scored `0.000` shares no word with the query)                                                                                                                               |
+| `--mode <mode>`           | How passages are found: `vector` (embeddings, the default), `bm25` (keywords) or `hybrid` (both, fused). See [Search modes](#search-modes)                                                                                                                                                                                                                                                    |
+| `--vector-weight <n>`     | With `--mode hybrid`: weight of the vector results in the fusion (default 1)                                                                                                                                                                                                                                                                                                                  |
+| `--bm25-weight <n>`       | With `--mode hybrid`: weight of the keyword results in the fusion (default 1)                                                                                                                                                                                                                                                                                                                 |
+| `--rerank [model]`        | Rerank the passages with a cross-encoder on this machine, by default `Xenova/ms-marco-MiniLM-L-6-v2`. See [Reranking](#reranking)                                                                                                                                                                                                                                                             |
+| `--rerank-candidates <n>` | Passages retrieved for the reranker to choose `--top-k` from (default 30 with a cross-encoder)                                                                                                                                                                                                                                                                                                |
+| `--json`                  | Print `{ answer, results, citations }` as JSON (`answer` is `null` and `citations` absent without an `llm`). `citations` is a [`CitationTracker`](./Evaluation.md) result: `{ citations: [{ sentence, sources }], groundednessScore, hallucinationReport }`. A sentence that says the documents don't hold the answer is classified `abstention` and isn't counted against the answer (4.3.0) |
+| `--streaming`             | Print the answer as the model generates it (needs an `llm` stage)                                                                                                                                                                                                                                                                                                                             |
+| `--timeout <ms>`          | Abort the query after this many milliseconds, a streamed answer included; exits `1` with `Execution timeout`                                                                                                                                                                                                                                                                                  |
+| `--trace`                 | Time spent in each stage: embed, retrieve, rerank, generate. With `--streaming`, also the time to first token; with a `router`, the chosen model                                                                                                                                                                                                                                              |
+| `--explain`               | Each passage's rank and score, and which passages support each sentence of the answer; sentences no passage supports are flagged                                                                                                                                                                                                                                                              |
+| `--stats`                 | Latency, passage count and estimated tokens; estimated cost when the `llm` model is in the [pricing table](./API-Reference.md#pricing_metadata)                                                                                                                                                                                                                                               |
 
 ```bash
 rag-pipeline query "How many vacation days do I get?" --explain --trace
@@ -302,12 +309,20 @@ rag-pipeline eval tests.json --output eval-main.json
 
 # On a pull request: compare with it, require minimums, write a summary
 rag-pipeline eval tests.json --baseline eval-main.json \
+  --min sourceRecall=0.9 --report eval-summary.md
+
+# With an llm stage, also require faithful answers
+rag-pipeline eval tests.json --baseline eval-main.json \
   --min faithfulness=0.8 --min sourceRecall=0.9 --report eval-summary.md
 ```
 
+The default `init` config (the offline `local` template) has no `llm`, so only `sourceRecall` is measured, and `--min faithfulness=0.8` fails the run with "Faithfulness was not measured". Add that minimum once the config has an `llm` stage.
+
 The test set is a `.json` file (an array of cases, or `{ "cases": [...] }`) or a `.jsonl` file with one case per line. Each case has a `prompt`, and optionally `expected` (the reference answer), `sourceIds`, `id`, `tags` and `expectAbstain` (`true` when the right answer is "I don't know"; new in 4.1.0); see the [dataset format](./Evaluation.md#dataset-format). It is validated before anything runs, and every problem is listed with its case.
 
-A source id matches a retrieved passage's `id` or its `metadata.source`, so with the CLI's index you can name files: `"sourceIds": ["docs/vacation.md"]` matches the chunk `docs/vacation.md#0`.
+A source id matches a retrieved passage's `id` or its `metadata.source`, so with the CLI's index you can name files: `"sourceIds": ["docs/vacation.md"]` matches the chunk `docs/vacation.md#0`. Source paths are relative to the folder that holds `.ragrc.json`, wherever you run `ingest` from, so `docs/vacation.md`, not `vacation.md`, when the documents are in `docs/` next to it.
+
+`eval` checks every source id against the index before it scores. A source id that matches no document gets a warning that names its cases and, when one indexed path ends with it, the id you probably meant: `! sourceId "vacation.md" (3 cases) matches nothing in the index; did you mean "docs/vacation.md"?`. If none of the test set's source ids match, the run fails, since its `sourceRecall` would measure nothing. With a retriever that can't list its documents (Qdrant, Pinecone and the like), the warning names source ids that no case retrieved, and the run doesn't fail on it. The warnings are also in `--json` output (`warnings`), the `--report` summary, and the `--output` report (`sourceIdCheck`).
 
 | Option                 | Description                                                                                                                |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -325,7 +340,7 @@ A source id matches a retrieved passage's `id` or its `metadata.source`, so with
 
 `--no-condition-check` is new in 3.9.0, with the condition check it turns off.
 
-The metrics are `faithfulness`, `relevance`, `contextPrecision`, `contextRecall` (cases with `expected`), `groundedness`, `citationCoverage`, `sourceRecall` (cases with `sourceIds`) and `abstention` (cases with `expectAbstain`, new in 4.1.0); see [Run a test set and compare configurations](./Evaluation.md#run-a-test-set-and-compare-configurations). Without an `llm` stage only `sourceRecall` is measured.
+The metrics are `faithfulness`, `relevance`, `contextPrecision`, `contextRecall` (cases with `expected`), `groundedness`, `citationCoverage`, `sourceRecall` (cases with `sourceIds`) and `abstention` (cases with `expectAbstain`, new in 4.1.0); see [Run a test set and compare configurations](./Evaluation.md#run-a-test-set-and-compare-configurations). Without an `llm` stage only `sourceRecall` is measured: there is no answer, so `expectAbstain` cases are not scored, and `eval` prints a warning naming them.
 
 Model answers vary from run to run. Run the same configuration a few times to see how far the scores move, and set `--tolerance` above that.
 

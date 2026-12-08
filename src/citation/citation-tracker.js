@@ -8,6 +8,7 @@ const {
 } = require('../evaluate/scoring');
 const { mapSentenceToSources, buildIDFWeights } = require('./source-mapper');
 const { detectHallucinations } = require('./hallucination-detector');
+const { checkAbstention } = require('../grounding/abstention');
 
 /**
  * Default configuration for the CitationTracker.
@@ -36,6 +37,12 @@ class CitationTracker extends EventEmitter {
    *   leaves out a restricting condition of its source is no longer marked
    *   down (the 3.9 condition check), for scores comparable with a baseline
    *   saved on 3.8 or earlier
+   * @param {boolean} [options.allowAbstention=false] - true: a sentence that
+   *   says the sources don't hold the answer ("The documents don't say how
+   *   this applies to part-time staff") makes no claim, so it is classified
+   *   `abstention` and left out of groundednessScore and hallucinationRate,
+   *   as with checkAnswer's allowAbstention. An answer that only abstains
+   *   then has groundednessScore 1
    */
   constructor(options = {}) {
     super();
@@ -163,9 +170,17 @@ class CitationTracker extends EventEmitter {
     });
 
     // 8. Compute groundedness score
-    const groundedCount = hallucinationReport.summary.grounded;
-    const groundednessScore =
-      sentences.length > 0 ? groundedCount / sentences.length : 0;
+    let groundednessScore =
+      sentences.length > 0
+        ? hallucinationReport.summary.grounded / sentences.length
+        : 0;
+    if (this.config.allowAbstention) {
+      groundednessScore = this._leaveOutAbstentions(
+        answer,
+        hallucinationReport,
+        groundednessScore,
+      );
+    }
 
     // 9. Emit 'tracked' event
     const result = {
@@ -187,6 +202,39 @@ class CitationTracker extends EventEmitter {
 
     // 10. Return result
     return result;
+  }
+
+  /**
+   * With allowAbstention: reclassify the sentences that abstain, in place,
+   * and return the groundedness of the others (1 when every sentence
+   * abstains, as checkAnswer does).
+   * @private
+   */
+  _leaveOutAbstentions(answer, report, groundednessScore) {
+    const abstaining = new Set(
+      checkAbstention({ answer }).sentences.map((t) => String(t).trim()),
+    );
+    if (abstaining.size === 0) return groundednessScore;
+    const summary = {
+      grounded: 0,
+      likely_hallucination: 0,
+      definite_hallucination: 0,
+      abstention: 0,
+    };
+    for (const sentence of report.sentences) {
+      if (abstaining.has(String(sentence.text).trim())) {
+        sentence.classification = 'abstention';
+      }
+      summary[sentence.classification]++;
+    }
+    const claims = report.sentences.length - summary.abstention;
+    report.summary = summary;
+    report.hallucinationRate =
+      claims > 0
+        ? (summary.likely_hallucination + summary.definite_hallucination) /
+          claims
+        : 0;
+    return claims > 0 ? summary.grounded / claims : 1;
   }
 }
 

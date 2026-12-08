@@ -106,9 +106,14 @@ const METRICS = {
   groundedness: {
     description:
       'Share of answer sentences supported by the retrieved context (words, numbers and negation), with no model calls.',
-    async score({ query, answer, sources }) {
+    async score({ query, answer, sources, allowAbstention }) {
       if (!answer.trim()) return { score: 0, reason: 'The answer is empty.' };
-      const check = await checkAnswer({ question: query, answer, sources });
+      const check = await checkAnswer({
+        question: query,
+        answer,
+        sources,
+        ...(allowAbstention && { allowAbstention: true }),
+      });
       return {
         score: check.groundedness,
         reason: check.grounded
@@ -171,6 +176,9 @@ const METRICS = {
  * @param {Array} [options.context] - Fixed passages to score against (strings, { id, content }, LangChain Documents, LlamaIndex nodes)
  * @param {Function} [options.getContext] - `(run) => passages`; defaults to the results of the agent's tool calls
  * @param {string} [options.id] - Scorer id (default `rag-<metric>`)
+ * @param {boolean} [options.allowAbstention=false] - groundedness only: a
+ *   sentence that says the context doesn't hold the answer is not counted
+ *   as unsupported; see checkAnswer
  * @returns {Object} A Mastra scorer
  */
 function createMastraScorer(options = {}) {
@@ -179,6 +187,7 @@ function createMastraScorer(options = {}) {
     metric = 'groundedness',
     context,
     getContext,
+    allowAbstention = false,
   } = options;
   if (typeof createScorer !== 'function') {
     throw new TypeError(
@@ -227,7 +236,7 @@ function createMastraScorer(options = {}) {
             'contextRecall needs a reference answer: pass groundTruth to runEvals.',
         };
       }
-      return def.score(input);
+      return def.score({ ...input, allowAbstention });
     })
     .generateScore(({ results }) => results.analyzeStepResult.score)
     .generateReason(({ results }) => results.analyzeStepResult.reason);

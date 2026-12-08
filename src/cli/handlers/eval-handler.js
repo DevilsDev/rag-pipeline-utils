@@ -24,7 +24,27 @@ const {
 const {
   evaluationVerdict,
   renderEvaluationReport,
+  reportWarnings,
 } = require("../../evaluate/report.js");
+const {
+  knownFromIndex,
+  knownFromReport,
+  checkSourceIds,
+} = require("../../evaluate/source-ids.js");
+
+/**
+ * The documents a dataset's sourceIds can match: the index's, when the
+ * retriever can list them (file-store), otherwise null.
+ */
+async function indexedIds(retriever) {
+  if (!retriever || typeof retriever.list !== "function") return null;
+  try {
+    const entries = await retriever.list();
+    return Array.isArray(entries) ? knownFromIndex(entries) : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Reads a dataset from .json (array or { cases }) or .jsonl (a case per line). */
 function readDataset(file) {
@@ -86,6 +106,11 @@ function printText({ report, comparison, verdict, quiet }) {
       for (const w of comparison.warnings) console.log(`  ! ${w}`);
     }
   }
+  const warnings = reportWarnings(report);
+  if (warnings.length > 0) {
+    console.log("");
+    for (const w of warnings) console.log(`! ${w}`);
+  }
   if (verdict.passed) {
     console.log("\n✅ Evaluation passed");
   } else {
@@ -122,7 +147,10 @@ async function handleEval(globalOptions, datasetPath, options = {}) {
     }
 
     const { config, configDir } = loadCliConfig(globalOptions);
-    const { pipeline, captured } = createPipeline({ config, configDir });
+    const { pipeline, captured, retriever } = createPipeline({
+      config,
+      configDir,
+    });
     const quiet = Boolean(globalOptions.quiet) || Boolean(options.json);
     let done = 0;
     const report = await runEvaluation(checked.cases, pipeline, {
@@ -151,6 +179,17 @@ async function handleEval(globalOptions, datasetPath, options = {}) {
     ) {
       reportCliError("Evaluation failed", keyError, globalOptions);
       return;
+    }
+
+    // A sourceId that matches no document scores 0 without any error: say
+    // which ones, and fail when none match (evaluationVerdict).
+    if (checked.cases.some((c) => c.sourceIds && c.sourceIds.length > 0)) {
+      const indexed = await indexedIds(retriever);
+      report.sourceIdCheck = checkSourceIds(
+        checked.cases,
+        indexed || knownFromReport(report),
+        indexed ? "index" : "retrieved",
+      );
     }
 
     const comparison = baseline
@@ -191,6 +230,7 @@ async function handleEval(globalOptions, datasetPath, options = {}) {
             passed: verdict.passed,
             reasons: verdict.reasons,
             thresholds: verdict.thresholds,
+            warnings: reportWarnings(report),
             summary: report.summary,
             ...(comparison && { comparison: rest }),
           },

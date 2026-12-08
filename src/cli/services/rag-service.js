@@ -8,7 +8,10 @@
  */
 
 const { buildComponents } = require("../../config/component-factory");
-const { readDocuments } = require("../../loader/document-reader");
+const {
+  readDocuments,
+  chunkMetadata,
+} = require("../../loader/document-reader");
 const { embedQuery } = require("../../utils/embed-query");
 const { createRagPipeline } = require("../../core/create-pipeline");
 const { performance } = require("perf_hooks");
@@ -123,12 +126,6 @@ async function embedAndStore({
   });
   await store.save?.();
   return vectors;
-}
-
-/** Chunk metadata: its source file, its index, and its page when it has one. */
-function chunkMetadata(source, chunk, pages) {
-  const page = pages?.[chunk];
-  return page === undefined ? { source, chunk } : { source, chunk, page };
 }
 
 /**
@@ -427,6 +424,9 @@ async function query({
     options: {
       topK,
       citations: Boolean(c.llm),
+      // "The documents don't say ..." is the right answer to an out-of-scope
+      // question, not a hallucination (see checkAnswer's allowAbstention)
+      ...(c.llm && { citationOptions: { allowAbstention: true } }),
       ...(timeout && { timeout }),
       ...(stream && { stream: true }),
     },
@@ -496,7 +496,12 @@ function createPipeline({ config, configDir }) {
     llm: c.llm,
     reranker: c.reranker,
   });
-  return { pipeline, hasLlm: Boolean(loaded.llm), captured };
+  return {
+    pipeline,
+    hasLlm: Boolean(loaded.llm),
+    captured,
+    retriever: loaded.retriever,
+  };
 }
 
 module.exports = {

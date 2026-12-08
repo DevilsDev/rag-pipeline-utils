@@ -36,3 +36,15 @@ YAML front matter is dropped.
 `object`[]
 
 The chunks in document order; `headings` lists the heading texts above each chunk, outermost first.
+
+## Example
+
+```ts
+// A retriever stores { id, content }: map each chunk to a document.
+// (loadDocuments(path) reads files and does this for you.)
+const docs = chunkMarkdown(markdown).map((chunk, i) => ({
+  id: `handbook.md#${i}`,
+  content: chunk.text,
+  metadata: { source: "handbook.md", headings: chunk.headings },
+}));
+```

@@ -70,6 +70,51 @@ describe("DOCXLoader", () => {
     ]);
   });
 
+  test("a document with headings is chunked by section, headings first, like Markdown", async () => {
+    const docs = await new DOCXLoader().load(fixture("headings.docx"));
+    const chunks = docs.flatMap((d) => d.chunk());
+    expect(chunks).toHaveLength(3);
+    expect(chunks[0]).toBe(
+      "# Remote work policy\n## How often\n\nRemote work is allowed two days per week with manager approval. New employees work from the office for their first month.",
+    );
+    expect(
+      chunks[1].startsWith("# Remote work policy\n## Equipment at home\n\n"),
+    ).toBe(true);
+  });
+
+  test("headingsMarkdown maps headings and paragraphs, tables included; null without headings", () => {
+    const { headingsMarkdown } = require("../../../src/loader/docx-loader");
+    const text = (value) => ({ type: "text", value });
+    const run = (...children) => ({ type: "run", children });
+    const para = (styleName, ...words) => ({
+      type: "paragraph",
+      styleName,
+      children: [run(...words.map(text))],
+    });
+    const doc = {
+      type: "document",
+      children: [
+        para("Heading 1", "Leave"),
+        para(null, "Ask HR ", "& your manager."),
+        para("heading 2", "Sick"),
+        {
+          type: "table",
+          children: [{ type: "tableRow", children: [para(null, "<Call in>")] }],
+        },
+        para(null, "  "),
+      ],
+    };
+    expect(headingsMarkdown(doc)).toBe(
+      "# Leave\n\nAsk HR & your manager.\n\n## Sick\n\n<Call in>",
+    );
+    expect(
+      headingsMarkdown({
+        type: "document",
+        children: [para(null, "No headings.")],
+      }),
+    ).toBeNull();
+  });
+
   test("rejects with MISSING_DEPENDENCY and the install command when mammoth is missing", async () => {
     jest.doMock("mammoth", () => {
       const error = new Error("Cannot find module 'mammoth'");

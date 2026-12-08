@@ -184,9 +184,14 @@ check("ESM imports have the named exports", () => {
 });
 
 check("the type declarations compile", () => {
+  // An export in two packages (LocalEmbedder: rag-core and rag-connectors)
+  // is imported once, from the first, or TypeScript reports a duplicate.
+  const imported = new Set();
   const names = PACKAGES.map((p) => [
     p.name,
-    Object.keys(require(path.join(ROOT, "src", p.entry))),
+    Object.keys(require(path.join(ROOT, "src", p.entry))).filter((name) =>
+      imported.has(name) ? false : imported.add(name),
+    ),
   ]);
   fs.writeFileSync(
     path.join(all, "check.ts"),

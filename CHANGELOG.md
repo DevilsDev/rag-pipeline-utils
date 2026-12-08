@@ -14,6 +14,109 @@ page.
 > documents with top-level access restrictions in Qdrant, Pinecone,
 > Weaviate or pgvector: see [3.8.2](#382---2026-11-09).
 
+## [Unreleased]
+
+Fixes from a new-user test run of 4.2.1 (every documented step followed
+on a clean machine, learning only from the README and the docs site).
+
+### Added
+
+- **`loadDocuments(path, { baseDir })`.** Reads a file or a folder with the
+  loaders `rag-pipeline ingest` uses (Markdown, text, CSV, and HTML, PDF and
+  Word with their optional peers) and returns one document per chunk, ready
+  for `store()`, with the CLI's ids (`docs/vacation.md#0`) and
+  `metadata.source`, `chunk` and `page`, so eval `sourceIds` match them.
+  Full package only.
+- **`LocalEmbedder` in `@devilsdev/rag-core`.** `rag-core` alone now runs
+  the README's pipeline. `rag-connectors` still exports it: the same class.
+- **`allowAbstention` wherever grounding is reported.** `CitationTracker`
+  (in `pipeline.run()` as `citationOptions: { allowAbstention: true }`),
+  `groundingMiddleware` and `createMastraScorer` take the option
+  `checkAnswer` already had: a sentence that says the sources don't hold the answer makes no claim, so it isn't
+  counted against the answer. `CitationTracker` classifies it as
+  `abstention`. Off by default, as before.
+- **`validateInput` in `@devilsdev/rag-guardrails`.** The Security Guide's
+  input-validation example now imports from `rag-guardrails`.
+
+### Fixed
+
+- **The starters report correct answers as grounded.** The Next.js, Mastra
+  and Workers starters turn on `allowAbstention`, so Claude's usual "The
+  documents don't say how this applies to part-time employees." no longer
+  drops a correct answer to groundedness 0.67, as their READMEs show.
+- **`rag-pipeline query` doesn't count a correct "I don't know".** Its
+  citations (`--json`, `--explain`, `serve`) use `allowAbstention`, so an
+  answer that says the documents don't cover the question no longer has
+  `hallucinationRate: 1`.
+- **`toCite` accepts a file path.** `toCite("docs/vacation.md")` matches the
+  chunk `docs/vacation.md#0` through its `metadata.source`, as `eval` does.
+  `toBeGroundedIn` takes `allowAbstention`.
+- **Word files with headings are chunked by section.** A `.docx` whose
+  paragraphs use Word's Heading styles is now chunked like Markdown: one
+  section per chunk, starting with its headings. Before, the whole file
+  was one run of text with the headings run into the sentences. Re-ingest
+  Word files to get the new chunks. Files without headings are unchanged.
+- **`query` names a configured reranker.** With a `cross-encoder` (or any
+  other) reranker stage in `.ragrc.json`, the output says `Reranked by:`
+  and `--json` has `rerank`, as with `--rerank`.
+- **Starters.** The Workers starter returns each passage's text in
+  `sources`, so a run without a key shows what matched. The Mastra
+  starter's `engines` asks for Node 22.18 or later, as Mastra's own
+  dependencies do, instead of a wall of `EBADENGINE` warnings on 22.14.
+  The `create-rag-pipeline` README gives each template's run command.
+- **Clearer messages.** A sentence stopped by the number, negation or
+  condition check now says "no model (judge or paraphrase check) is asked"
+  instead of naming a judge that may not be configured. The `init` wizard
+  says to set an llm's key "before query", not "before ingest/query",
+  since `ingest` doesn't use the llm. `rag-mcp-server --paraphrase` without
+  `@huggingface/transformers` also gives the `npx -p` command, since a
+  server started with `npx` has no project to install into.
+- **`eval` no longer passes while measuring nothing.** Each `sourceId` is
+  checked against the index. One that matches no document gets a warning
+  naming its cases and the likely id (`did you mean "docs/vacation.md"?`),
+  and a run where none match fails, instead of reporting source recall
+  0.000 and "Evaluation passed". With a retriever that can't list its
+  documents, source ids no case retrieved are warned about. The warnings
+  are in the console, `--json` (`warnings`), `--report` and `--output`
+  (`sourceIdCheck`).
+- **`eval` says when `expectAbstain` cases go unscored.** Without an `llm`
+  stage there is no answer to check, and the run now prints a warning
+  naming those cases.
+- **`init` prints the next command the way you ran it.** Run through
+  `npx`, it now says `Next: npx rag-pipeline ingest ...`; a bare
+  `rag-pipeline` after a per-project install is "command not found".
+
+### Documentation
+
+- **Snippets type-check under `tsc --strict`.** The README, home page,
+  Introduction, Testing and LlamaIndex migration snippets read
+  `result.results?.[0]?.id`, since `results` is optional on
+  `PipelineRunResult`. `npm run docs:validate` now flags
+  `result.results[0]` in a `console.log`.
+- **Reference fixes.** The API Reference's run result is
+  `PipelineRunResult`, with `results` and `answer` optional, as the types
+  say. The README shows a `toolResults` example. `createStreamGuard` and
+  `repairAnswer` document `toolResults`. The Evaluation page explains how
+  the other retrieved sources can move a sentence across the threshold.
+  `/docs/` now redirects to the Introduction.
+- **CLI page.** One list of the formats `ingest` reads and the peers each
+  needs; `--top-k` is a maximum, and `bm25` and `hybrid` may return fewer;
+  the CI example shows the retrieval-only command first, since
+  `--min faithfulness` needs an `llm` stage.
+- **Model cache and size.** The Evaluation page says where transformers.js
+  caches models (inside `node_modules`, one copy per project) and how to
+  share or cache them with `cacheDir`; the paraphrase model is "about 96
+  MB" everywhere (87 MB of weights plus the tokenizer). The
+  `chunkMarkdown` reference shows how to map chunks to documents.
+- **Install sizes.** The full package is about 14 MB installed, not 34 MB
+  (that was the MCP server's figure). Every size in the README, Packages
+  and Comparison pages is now a clean `npm install` without optional
+  peers, measured by the new `scripts/measure-install-size.js`.
+- **CLI quick start uses `npx`.** The CLI page and Introduction install
+  per project and run `npx rag-pipeline ...`, give
+  `npx -p @devilsdev/rag-pipeline-utils rag-pipeline ...` for a one-off
+  run, and explain why bare `npx rag-pipeline` outside a project is an npm 404.
+
 ## [4.2.1] - 2026-12-07
 
 A patch release with no code changes: the npm page now lists every 4.2

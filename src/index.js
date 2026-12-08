@@ -67,6 +67,7 @@ const { PipelineEvaluator } = require('./evaluate/pipeline-evaluator');
 // Chunking
 const { ChunkingEngine } = require('./chunking/chunking-engine');
 const { chunkMarkdown } = require('./chunking/strategies/markdown');
+const { loadDocuments } = require('./loader/document-reader');
 
 // Citation & Grounding
 const { CitationTracker } = require('./citation/citation-tracker');
@@ -289,6 +290,7 @@ module.exports = {
   // Chunking
   ChunkingEngine,
   chunkMarkdown,
+  loadDocuments,
 
   // Citation & Grounding
   CitationTracker,

@@ -25,6 +25,7 @@ const { CostTracker } = require('../cost/cost-tracker');
 const { TokenBudget } = require('../cost/token-budget');
 const { createModelRouter, classifyQuery } = require('../cost/model-router');
 const { MemoryRetriever } = require('../connectors/memory-retriever');
+const { LocalEmbedder } = require('../connectors/local-embedder');
 const { BaseConnector } = require('../connectors/base-connector');
 const {
   evaluationScores,
@@ -59,5 +60,6 @@ module.exports = {
   createModelRouter,
   classifyQuery,
   MemoryRetriever,
+  LocalEmbedder,
   BaseConnector,
 };

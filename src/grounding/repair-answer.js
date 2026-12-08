@@ -351,6 +351,9 @@ const unsupportedSet = (result) =>
  *   judge for paraphrases
  * @param {boolean} [params.conditionCheck=true] - As in checkAnswer. Other
  *   checkAnswer options are passed on too
+ * @param {Array<*>} [params.toolResults] - What an agent's tools returned,
+ *   checked as sources as in checkAnswer (see normalizeToolResults). With
+ *   it, `sources` may be an empty array
  * @param {number} [params.maxPasses=3] - Checks of the repaired answer
  *   (dropping a sentence can remove a condition another sentence relied
  *   on; each pass drops what the last one found)
@@ -494,6 +497,9 @@ async function repairAnswer({
  * @param {import('./check-answer').JudgeLLM} [params.judge] - checkAnswer's
  *   judge, asked about a sentence the lexical check fails
  * @param {boolean} [params.conditionCheck=true] - As in checkAnswer
+ * @param {Array<*>} [params.toolResults] - What an agent's tools returned,
+ *   checked as sources as in checkAnswer (see normalizeToolResults). With
+ *   it, `sources` may be an empty array
  * @returns {StreamGuard}
  */
 function createStreamGuard({ sources, question, ...options } = {}) {

@@ -179,7 +179,11 @@ async function handleInit(globalOptions, options, deps = {}) {
       // openai is an optional peer dependency since 3.0.0
       console.log("Install the OpenAI SDK first: npm install openai");
     }
-    console.log("Next: rag-pipeline ingest <file-or-directory>");
+    // Print the command the way this one was run: npx (npm exec) sets
+    // npm_command=exec, and a bare `rag-pipeline` after a local install
+    // is "command not found".
+    const runner = process.env.npm_command === "exec" ? "npx " : "";
+    console.log(`Next: ${runner}rag-pipeline ingest <file-or-directory>`);
     outcome.written = true;
   } catch (error) {
     console.error(`❌ Initialization failed: ${error.message}`);

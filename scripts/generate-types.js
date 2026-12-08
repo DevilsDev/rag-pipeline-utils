@@ -496,7 +496,7 @@ export interface RagMatchers<R = unknown> {
    */
   toBeGroundedIn(
     sources?: unknown[],
-    options?: { threshold?: number; conditionCheck?: boolean },
+    options?: { threshold?: number; conditionCheck?: boolean; allowAbstention?: boolean },
   ): R;
   /** The answer cites each of the given source ids. */
   toCite(ids: string | string[], sources?: unknown[]): R;

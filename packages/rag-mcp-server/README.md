@@ -80,7 +80,7 @@ Sentences that abstain ("the documents don't say") are kept. When no sentence is
 
 ### Paraphrase check
 
-`--paraphrase` (or `RAG_MCP_PARAPHRASE=1`) adds the library's [local paraphrase check](https://devilsdev.github.io/rag-pipeline-utils/docs/Evaluation) to `check_answer` and `repair_answer`: a small natural language inference model (`Xenova/nli-deberta-v3-xsmall`) rules on the sentences the lexical check fails for lack of word overlap, on your machine and with no API key. Their results gain `paraphrased`, the sentences the model supported, each with the `sourceId` it supported it from and the model's `score`. It needs [`@huggingface/transformers`](https://www.npmjs.com/package/@huggingface/transformers), an optional peer, and downloads the model (about 87 MB) once, when the server starts:
+`--paraphrase` (or `RAG_MCP_PARAPHRASE=1`) adds the library's [local paraphrase check](https://devilsdev.github.io/rag-pipeline-utils/docs/Evaluation) to `check_answer` and `repair_answer`: a small natural language inference model (`Xenova/nli-deberta-v3-xsmall`) rules on the sentences the lexical check fails for lack of word overlap, on your machine and with no API key. Their results gain `paraphrased`, the sentences the model supported, each with the `sourceId` it supported it from and the model's `score`. It needs [`@huggingface/transformers`](https://www.npmjs.com/package/@huggingface/transformers), an optional peer, and downloads the model (about 96 MB) once, when the server starts:
 
 ```bash
 npx -y -p @huggingface/transformers -p @devilsdev/rag-mcp-server rag-mcp-server /absolute/path/to/docs --paraphrase
