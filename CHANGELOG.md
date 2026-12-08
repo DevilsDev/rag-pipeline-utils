@@ -31,6 +31,9 @@ page.
 
 - The site's Introduction gives the referral example as "Please check with
   HR.", as the README does.
+- The site's Starter templates page gives the Node.js versions the starters
+  need: 22 or later, and 22.22 or later (or 24.11 or later) for `mastra`, as
+  the `create-rag-pipeline` README does.
 
 ## [4.3.1] - 2026-12-08
 

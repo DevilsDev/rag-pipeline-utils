@@ -22,6 +22,8 @@ Without `--template`, it asks which starter to use.
 | `mastra`  | A Mastra agent with a `search_documents` tool, a groundedness scorer (no model calls) and guardrails (prompt injection in, PII redaction out)                   | `npm run ask -- "..."` |
 | `workers` | A Cloudflare Worker: `GET /ask` as JSON or as a token stream, with citations and a groundedness score, on the library's `/edge` build                           | `npm run dev`          |
 
+The starters need Node.js 22 or later. The `mastra` starter needs Node.js 22.22 or later (or 24.11 or later), as its Mastra dependencies do.
+
 All three index the sample documents in memory with the built-in TF-IDF embedder, so there is no database and no embedding API to set up. Replace the documents (`docs/` in `next` and `mastra`, `src/docs.js` in `workers`) with your own.
 
 ## Add a model
