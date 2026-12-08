@@ -16,6 +16,25 @@ page.
 
 ## [Unreleased]
 
+### Fixed
+
+- **More referrals count as framing.** With `allowFraming`, a bare
+  imperative referral ("Check with HR.", "For those cases, check with
+  IT.") and a referral that ends with a clause saying the sources lack it
+  ("…or look for a separate pet policy that isn't included here") now make
+  no claim, like "Please check with HR." already did. Three of Claude's
+  live answers to an out-of-scope question in the 4.3.1 recheck go from
+  `hallucinationRate` 1 to 0. A referral followed by anything else ("Check
+  with your manager before working abroad.") is still checked as a claim.
+
+### Documentation
+
+- The site's Introduction gives the referral example as "Please check with
+  HR.", as the README does.
+- The site's Starter templates page gives the Node.js versions the starters
+  need: 22 or later, and 22.22 or later (or 24.11 or later) for `mastra`, as
+  the `create-rag-pipeline` README does.
+
 ## [4.3.1] - 2026-12-08
 
 A patch release with no API changes. It fixes what was left after

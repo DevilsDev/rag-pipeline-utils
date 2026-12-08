@@ -34,6 +34,13 @@ describe("isFraming", () => {
     "Please check with HR about this.",
     "You may want to confirm with your manager first.",
     "For an answer, I'd suggest checking with your manager or HR, or looking for a separate workplace or office policy that covers pets.",
+    // F-032 of the 4.3.1 recheck: bare imperatives and "not here" clauses
+    "Check with HR.",
+    "Check with your manager or HR.",
+    "For those cases, check with IT.",
+    "For an answer, check with your manager or HR, or look for a separate workplace or pet policy.",
+    "To find out, I'd suggest checking with your manager or HR, or looking for a separate workplace or pet policy that isn't included here.",
+    "Ask HR, which is not covered in these documents.",
   ])("frames: %s", (sentence) => {
     expect(isFraming(sentence)).toBe(true);
   });
@@ -48,6 +55,10 @@ describe("isFraming", () => {
     "Remote work is allowed two days per week with manager approval.",
     "These are the steps for returning equipment to the IT office in person:",
     "Please check with HR, or looking for a policy that says you get 30 days.",
+    "Ask your manager for approval before travelling.",
+    "Contact HR to file the claim.",
+    "Check the laptop for damage before returning it.",
+    "Check with HR because pets are not allowed.",
   ])("is a claim: %s", (sentence) => {
     expect(isFraming(sentence)).toBe(false);
   });
@@ -195,4 +206,27 @@ test("toBeGroundedIn takes allowFraming", () => {
   expect(
     toBeGroundedIn(LAPTOP, [RETURNS], { ...opts, allowFraming: true }).pass,
   ).toBe(true);
+});
+
+// Claude's live answers to the out-of-scope question in the 4.3.1 recheck
+// (F-032): each scored hallucinationRate 1 on 4.3.1
+describe.each([
+  "The reference documents don't say anything about bringing a dog (or any pet) to the office. They cover only remote work (equipment allowance, VPN use, how many days you can work remotely) and vacation and leave. For an answer, check with your manager or HR, or look for a separate workplace or pet policy.",
+  "The reference documents don't say anything about bringing a dog (or any other pet) to the office. They cover only remote work (home office equipment, VPN use, how often remote work is allowed) and vacation and leave.\n\nTo find out, I'd suggest checking with your manager or HR, or looking for a separate workplace or pet policy that isn't included here.",
+  "The reference documents don't say anything about bringing a dog (or any pet) to the office. They only cover remote work (equipment allowance, VPN use, and how many days per week you can work remotely) and vacation and leave.\n\nFor an answer, you'd need to check with your manager or HR, or look for a separate workplace or pets policy that isn't included here.",
+])("4.3.1 live answer %#", (answer) => {
+  test("is grounded with both options", async () => {
+    const t = new CitationTracker({
+      allowAbstention: true,
+      allowFraming: true,
+    }).track(answer, [RETURNS]);
+    expect(t.hallucinationReport.hallucinationRate).toBe(0);
+    const r = await checkAnswer({
+      answer,
+      sources: [RETURNS],
+      allowAbstention: true,
+      allowFraming: true,
+    });
+    expect(r.grounded).toBe(true);
+  });
 });
