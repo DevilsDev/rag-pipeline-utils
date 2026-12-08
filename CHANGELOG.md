@@ -19,6 +19,19 @@ page.
 Fixes from a new-user test run of 4.2.1 (every documented step followed
 on a clean machine, learning only from the README and the docs site).
 
+### Added
+
+- **`loadDocuments(path, { baseDir })`.** Reads a file or a folder with the
+  loaders `rag-pipeline ingest` uses (Markdown, text, CSV, and HTML, PDF and
+  Word with their optional peers) and returns one document per chunk, ready
+  for `store()`: `{ id: "docs/vacation.md#0", content, metadata: { source,
+  chunk, page? } }`. The ids are the CLI's, so eval `sourceIds` match them.
+  Full package only.
+- **`LocalEmbedder` in `@devilsdev/rag-core`.** `rag-core` alone now runs
+  the README's pipeline. `rag-connectors` still exports it: the same class.
+- **`validateInput` in `@devilsdev/rag-guardrails`.** The Security Guide's
+  input-validation example now imports from `rag-guardrails`.
+
 ### Fixed
 
 - **`init` prints the next command the way you ran it.** Run through

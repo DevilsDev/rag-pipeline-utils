@@ -2,7 +2,7 @@
 
 /**
  * @devilsdev/rag-guardrails: prompt-injection detection and the pre-
- * retrieval, retrieval and post-generation guards.
+ * retrieval, retrieval and post-generation guards, and validateInput.
  */
 
 const { PreRetrievalGuard } = require('../guardrails/pre-retrieval-guard');
@@ -20,6 +20,7 @@ const {
 const { RetrievalGuard } = require('../guardrails/retrieval-guard');
 const { PostGenerationGuard } = require('../guardrails/post-generation-guard');
 const { GuardrailsPipeline } = require('../guardrails/guardrails-pipeline');
+const { validateInput } = require('../security/validator');
 
 module.exports = {
   PreRetrievalGuard,
@@ -33,4 +34,5 @@ module.exports = {
   RetrievalGuard,
   PostGenerationGuard,
   GuardrailsPipeline,
+  validateInput,
 };

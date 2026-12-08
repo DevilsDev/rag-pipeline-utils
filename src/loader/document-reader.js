@@ -136,4 +136,60 @@ async function readDocuments(inputPath, options = {}) {
   return documents;
 }
 
-module.exports = { readDocuments, SUPPORTED_EXTENSIONS };
+/**
+ * The metadata of one stored chunk: its source file, its chunk number and,
+ * for files with pages (PDF), its page.
+ * @param {string} source
+ * @param {number} chunk
+ * @param {Array<number|undefined>} [pages]
+ * @returns {{source: string, chunk: number, page?: number}}
+ */
+function chunkMetadata(source, chunk, pages) {
+  const page = pages?.[chunk];
+  return page === undefined ? { source, chunk } : { source, chunk, page };
+}
+
+/**
+ * Load a file, or every supported file under a directory, as documents ready
+ * for a retriever's `store()`: the same loaders, chunks and ids as
+ * `rag-pipeline ingest`.
+ *
+ * Reads `.md`, `.markdown`, `.txt` and `.csv` with no extra packages.
+ * `.html` and `.htm` need `npm install jsdom`; `.pdf` and `.docx` need
+ * `npm install unpdf mammoth`. Reading a directory skips `.pdf` and `.docx`
+ * files whose parser is missing, with one `RAG_SKIPPED_MISSING_PEER`
+ * warning per type; a single such file, or any HTML file without jsdom,
+ * throws an error with code `MISSING_DEPENDENCY`.
+ *
+ * Each chunk's id is `<source>#<n>`, where `source` is the file's path
+ * relative to `baseDir` with forward slashes (`docs/vacation.md#0`), so an
+ * eval case's `sourceIds: ["docs/vacation.md"]` matches it.
+ *
+ * @example
+ * const docs = await loadDocuments("./docs");
+ * const embedder = new LocalEmbedder();
+ * embedder.train(docs.map((d) => d.content));
+ * await retriever.store(docs);
+ *
+ * @param {string} inputPath - File or directory
+ * @param {object} [options]
+ * @param {string} [options.baseDir=process.cwd()] - Sources and ids are relative to this
+ * @returns {Promise<Array<{id: string, content: string, metadata: {source: string, chunk: number, page?: number}}>>}
+ */
+async function loadDocuments(inputPath, options = {}) {
+  const files = await readDocuments(inputPath, options);
+  return files.flatMap(({ source, chunks, pages }) =>
+    chunks.map((content, i) => ({
+      id: `${source}#${i}`,
+      content,
+      metadata: chunkMetadata(source, i, pages),
+    })),
+  );
+}
+
+module.exports = {
+  readDocuments,
+  loadDocuments,
+  chunkMetadata,
+  SUPPORTED_EXTENSIONS,
+};

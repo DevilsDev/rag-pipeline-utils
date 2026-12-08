@@ -349,11 +349,12 @@ const encryptedConfig = encryption.encrypt(sensitiveConfig);
 **Input Validation with built-in helpers**:
 
 ```javascript no-run
+// All three are in @devilsdev/rag-guardrails, and in the full package
 import {
   validateInput,
   PreRetrievalGuard,
   detectInjection,
-} from "@devilsdev/rag-pipeline-utils";
+} from "@devilsdev/rag-guardrails";
 
 // Length and disallowed-token check: returns { valid, reasons, sanitized }
 const basic = validateInput(userQuery, { maxLength: 2000 });
