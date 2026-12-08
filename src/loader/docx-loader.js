@@ -2,13 +2,13 @@
  * Loader for Word (.docx) documents
  */
 
-const fs = require('fs/promises');
-const path = require('path');
-const { missingPeer } = require('../utils/optional-peer');
+const fs = require("fs/promises");
+const path = require("path");
+const { missingPeer } = require("../utils/optional-peer");
 
 const MAMMOTH_HINT =
-  'DOCXLoader: loading .docx files needs mammoth, an optional peer ' +
-  'dependency. Run `npm install mammoth` in your project.';
+  "DOCXLoader: loading .docx files needs mammoth, an optional peer " +
+  "dependency. Run `npm install mammoth` in your project.";
 
 const MAX_LEN = 1_000_000;
 
@@ -17,22 +17,22 @@ const MAX_LEN = 1_000_000;
 // when it is installed and leave it out otherwise.
 function loadMammoth() {
   try {
-    return require('mammoth'); // eslint-disable-line global-require
+    return require("mammoth"); // eslint-disable-line global-require
   } catch (error) {
-    throw missingPeer(error, 'mammoth', MAMMOTH_HINT);
+    throw missingPeer(error, "mammoth", MAMMOTH_HINT);
   }
 }
 
 /** The text of a mammoth document element and its children. */
 function elementText(element) {
-  if (element.type === 'text') return element.value || '';
-  if (element.type === 'break' || element.type === 'tab') return ' ';
-  return (element.children || []).map(elementText).join('');
+  if (element.type === "text") return element.value || "";
+  if (element.type === "break" || element.type === "tab") return " ";
+  return (element.children || []).map(elementText).join("");
 }
 
 /** Heading level 1 to 6 of a paragraph styled "Heading N", else 0. */
 function headingLevel(paragraph) {
-  const name = paragraph.styleName || paragraph.styleId || '';
+  const name = paragraph.styleName || paragraph.styleId || "";
   const match = /^heading\s*([1-6])$/i.exec(name.trim());
   return match ? Number(match[1]) : 0;
 }
@@ -48,18 +48,18 @@ function headingsMarkdown(document) {
   const blocks = [];
   let headings = 0;
   const visit = (element) => {
-    if (element.type === 'paragraph') {
-      const text = elementText(element).replace(/\s+/g, ' ').trim();
+    if (element.type === "paragraph") {
+      const text = elementText(element).replace(/\s+/g, " ").trim();
       if (!text) return;
       const level = headingLevel(element);
       if (level) headings += 1;
-      blocks.push(level ? `${'#'.repeat(level)} ${text}` : text);
+      blocks.push(level ? `${"#".repeat(level)} ${text}` : text);
       return;
     }
     (element.children || []).forEach(visit);
   };
   visit(document);
-  return headings > 0 ? blocks.join('\n\n') : null;
+  return headings > 0 ? blocks.join("\n\n") : null;
 }
 
 /**
@@ -102,11 +102,11 @@ class DOCXLoader {
     const { value } = await mammoth.extractRawText({ buffer });
 
     // One paragraph per line; the sentence chunker merges them into chunks.
-    const text = String(value || '')
+    const text = String(value || "")
       .split(/\n+/)
-      .map((p) => p.replace(/\s+/g, ' ').trim())
+      .map((p) => p.replace(/\s+/g, " ").trim())
       .filter(Boolean)
-      .join('\n')
+      .join("\n")
       .slice(0, MAX_LEN);
 
     return [
@@ -123,7 +123,7 @@ class DOCXLoader {
    * @returns {string[]}
    */
   _chunkSections(markdown, maxLen = 1000) {
-    const { chunkMarkdown } = require('../chunking/strategies/markdown');
+    const { chunkMarkdown } = require("../chunking/strategies/markdown");
     return chunkMarkdown(markdown, { chunkSize: maxLen }).map((c) => c.text);
   }
 
@@ -135,8 +135,8 @@ class DOCXLoader {
    */
   _chunkText(input, maxLen = 500) {
     if (!input || !String(input).trim()) return [];
-    const { ChunkingEngine } = require('../chunking/chunking-engine');
-    const engine = new ChunkingEngine({ strategy: 'sentence', maxLen });
+    const { ChunkingEngine } = require("../chunking/chunking-engine");
+    const engine = new ChunkingEngine({ strategy: "sentence", maxLen });
     return engine.chunk(input);
   }
 }
