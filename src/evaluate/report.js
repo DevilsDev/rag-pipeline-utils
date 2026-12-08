@@ -8,6 +8,7 @@
  */
 
 const { EVALUATION_METRICS } = require('./compare');
+const { describeUnmatched } = require('./source-ids');
 
 const LABELS = {
   faithfulness: 'Faithfulness',
@@ -33,8 +34,41 @@ const signed = (value) =>
     : '-';
 
 /**
+ * Warnings about the run itself: source ids that match nothing (when the
+ * report has a `sourceIdCheck`, as `rag-pipeline eval` adds), and
+ * `expectAbstain` cases that were not scored because there is no answer.
+ *
+ * @param {Object} report - A runEvaluation() report
+ * @returns {string[]}
+ */
+function reportWarnings(report) {
+  const warnings = [];
+  if (report.sourceIdCheck) {
+    warnings.push(...describeUnmatched(report.sourceIdCheck));
+  }
+  const unscored = (report.cases || []).filter(
+    (c) =>
+      c.success &&
+      typeof c.expectAbstain === 'boolean' &&
+      !(c.scores && Number.isFinite(c.scores.abstention)),
+  );
+  if (unscored.length > 0) {
+    warnings.push(
+      `${unscored.length} expectAbstain case${unscored.length === 1 ? ' was' : 's were'} not scored: abstention is measured on the answer, so it needs an llm stage (${unscored
+        .slice(0, 5)
+        .map((c) => c.id)
+        .join(', ')}${unscored.length > 5 ? ', …' : ''})`,
+    );
+  }
+  return warnings;
+}
+
+/**
  * Decides whether a run passes: no case failed, every metric in `min` is at
  * or above its minimum, and the comparison (if any) found no regression.
+ * A report whose `sourceIdCheck` (from the index) finds that none of the
+ * dataset's source ids match a document fails too: its sourceRecall
+ * measures nothing.
  *
  * @param {Object} input
  * @param {Object} input.report - A runEvaluation() report
@@ -70,6 +104,17 @@ function evaluationVerdict({ report, comparison, min = {} } = {}) {
     }
     return { metric, min: minimum, actual, passed };
   });
+  const check = report.sourceIdCheck;
+  if (
+    check &&
+    check.from === 'index' &&
+    check.total > 0 &&
+    check.unmatched.length === check.total
+  ) {
+    reasons.push(
+      `none of the ${check.total} sourceIds match a document in the index, so source recall measures nothing (source paths are relative to the folder of .ragrc.json)`,
+    );
+  }
   if (comparison) {
     for (const [metric, m] of Object.entries(comparison.metrics)) {
       if (m.regressed) {
@@ -199,9 +244,13 @@ function renderMarkdown(input, verdict, title) {
     }
     out.push('', '</details>', '');
   }
-  if (comparison && comparison.warnings.length > 0) {
+  const warnings = [
+    ...reportWarnings(report),
+    ...((comparison && comparison.warnings) || []),
+  ];
+  if (warnings.length > 0) {
     out.push('<details open><summary>Warnings</summary>', '');
-    for (const w of comparison.warnings) out.push(`- ${mdCell(w)}`);
+    for (const w of warnings) out.push(`- ${mdCell(w)}`);
     out.push('', '</details>', '');
   }
   return out.join('\n');
@@ -316,9 +365,13 @@ function renderHtml(input, verdict, title) {
   }
   parts.push('</tbody></table></div>');
 
-  if (comparison && comparison.warnings.length > 0) {
+  const warnings = [
+    ...reportWarnings(report),
+    ...((comparison && comparison.warnings) || []),
+  ];
+  if (warnings.length > 0) {
     parts.push(
-      `<h2>Warnings</h2><ul>${comparison.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`,
+      `<h2>Warnings</h2><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`,
     );
   }
   parts.push('</main></body></html>');
@@ -348,6 +401,7 @@ function renderEvaluationReport(input, options = {}) {
 
 module.exports = {
   evaluationVerdict,
+  reportWarnings,
   renderEvaluationReport,
   REPORT_MARKER: MARKER,
 };

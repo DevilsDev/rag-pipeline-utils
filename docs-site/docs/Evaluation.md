@@ -637,7 +637,7 @@ Each case records the scores it has:
 | `sourceRecall`     | Share of the case's `sourceIds` that were retrieved; needs `sourceIds`                                                     |
 | `abstention`       | Share of cases whose answer abstained, or didn't, as the case's `expectAbstain` says; needs `expectAbstain` (new in 4.1.0) |
 
-`abstention` uses the same check as [`checkAbstention`](#i-dont-know-abstentions): a case with `expectAbstain: true` scores 1 when the answer says the documents don't hold the answer, and a case with `expectAbstain: false` scores 1 when it doesn't. Add a few questions your documents can't answer, so a pipeline that starts making things up fails the run, and gate it with `--min abstention=1`. Each such case in the report also records `expectAbstain` and `abstained`.
+`abstention` uses the same check as [`checkAbstention`](#i-dont-know-abstentions): a case with `expectAbstain: true` scores 1 when the answer says the documents don't hold the answer, and a case with `expectAbstain: false` scores 1 when it doesn't. Add a few questions your documents can't answer, so a pipeline that starts making things up fails the run, and gate it with `--min abstention=1`. Each such case in the report also records `expectAbstain` and `abstained`. Abstention is read from the answer, so it needs an `llm` stage: without one, these cases are not scored, and `rag-pipeline eval` warns that they weren't.
 
 ```json
 [

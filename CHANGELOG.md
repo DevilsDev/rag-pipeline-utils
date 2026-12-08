@@ -34,6 +34,17 @@ on a clean machine, learning only from the README and the docs site).
 
 ### Fixed
 
+- **`eval` no longer passes while measuring nothing.** Each `sourceId` is
+  checked against the index. One that matches no document gets a warning
+  naming its cases and the likely id (`did you mean "docs/vacation.md"?`),
+  and a run where none match fails, instead of reporting `sourceRecall
+  0.000` and "Evaluation passed". With a retriever that can't list its
+  documents, source ids no case retrieved are warned about. The warnings
+  are in the console, `--json` (`warnings`), `--report` and `--output`
+  (`sourceIdCheck`).
+- **`eval` says when `expectAbstain` cases go unscored.** Without an `llm`
+  stage there is no answer to check, and the run now prints a warning
+  naming those cases.
 - **`init` prints the next command the way you ran it.** Run through
   `npx`, it now says `Next: npx rag-pipeline ingest ...`; a bare
   `rag-pipeline` after a per-project install is "command not found".

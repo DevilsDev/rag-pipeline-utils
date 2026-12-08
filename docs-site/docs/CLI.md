@@ -313,7 +313,9 @@ rag-pipeline eval tests.json --baseline eval-main.json \
 
 The test set is a `.json` file (an array of cases, or `{ "cases": [...] }`) or a `.jsonl` file with one case per line. Each case has a `prompt`, and optionally `expected` (the reference answer), `sourceIds`, `id`, `tags` and `expectAbstain` (`true` when the right answer is "I don't know"; new in 4.1.0); see the [dataset format](./Evaluation.md#dataset-format). It is validated before anything runs, and every problem is listed with its case.
 
-A source id matches a retrieved passage's `id` or its `metadata.source`, so with the CLI's index you can name files: `"sourceIds": ["docs/vacation.md"]` matches the chunk `docs/vacation.md#0`.
+A source id matches a retrieved passage's `id` or its `metadata.source`, so with the CLI's index you can name files: `"sourceIds": ["docs/vacation.md"]` matches the chunk `docs/vacation.md#0`. Source paths are relative to the folder that holds `.ragrc.json`, wherever you run `ingest` from, so `docs/vacation.md`, not `vacation.md`, when the documents are in `docs/` next to it.
+
+`eval` checks every source id against the index before it scores. A source id that matches no document gets a warning that names its cases and, when one indexed path ends with it, the id you probably meant: `! sourceId "vacation.md" (3 cases) matches nothing in the index; did you mean "docs/vacation.md"?`. If none of the test set's source ids match, the run fails, since its `sourceRecall` would measure nothing. With a retriever that can't list its documents (Qdrant, Pinecone and the like), the warning names source ids that no case retrieved, and the run doesn't fail on it. The warnings are also in `--json` output (`warnings`), the `--report` summary, and the `--output` report (`sourceIdCheck`).
 
 | Option                 | Description                                                                                                                |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -331,7 +333,7 @@ A source id matches a retrieved passage's `id` or its `metadata.source`, so with
 
 `--no-condition-check` is new in 3.9.0, with the condition check it turns off.
 
-The metrics are `faithfulness`, `relevance`, `contextPrecision`, `contextRecall` (cases with `expected`), `groundedness`, `citationCoverage`, `sourceRecall` (cases with `sourceIds`) and `abstention` (cases with `expectAbstain`, new in 4.1.0); see [Run a test set and compare configurations](./Evaluation.md#run-a-test-set-and-compare-configurations). Without an `llm` stage only `sourceRecall` is measured.
+The metrics are `faithfulness`, `relevance`, `contextPrecision`, `contextRecall` (cases with `expected`), `groundedness`, `citationCoverage`, `sourceRecall` (cases with `sourceIds`) and `abstention` (cases with `expectAbstain`, new in 4.1.0); see [Run a test set and compare configurations](./Evaluation.md#run-a-test-set-and-compare-configurations). Without an `llm` stage only `sourceRecall` is measured: there is no answer, so `expectAbstain` cases are not scored, and `eval` prints a warning naming them.
 
 Model answers vary from run to run. Run the same configuration a few times to see how far the scores move, and set `--tolerance` above that.
 

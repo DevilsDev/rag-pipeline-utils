@@ -493,7 +493,12 @@ function createPipeline({ config, configDir }) {
     llm: c.llm,
     reranker: c.reranker,
   });
-  return { pipeline, hasLlm: Boolean(loaded.llm), captured };
+  return {
+    pipeline,
+    hasLlm: Boolean(loaded.llm),
+    captured,
+    retriever: loaded.retriever,
+  };
 }
 
 module.exports = {
