@@ -41,7 +41,7 @@ function createRagPipeline(config?: {
   cache?: boolean | CacheBackend | CacheOptions;
   telemetry?: boolean | TelemetryOptions;
 }): {
-  run(input: RunInput): Promise<RunResult | AsyncIterable<StreamChunk>>;
+  run(input: RunInput): Promise<PipelineRunResult | AsyncIterable<StreamChunk>>;
   cleanup(): void;
   cacheStats(): object | null;
 };
@@ -117,7 +117,7 @@ async run(params: {
   query?: string;
   queryVector?: number[];
   options?: RunOptions;
-}): Promise<RunResult | AsyncIterable<StreamChunk>>
+}): Promise<PipelineRunResult | AsyncIterable<StreamChunk>>
 ```
 
 **Parameters:**
@@ -139,14 +139,18 @@ async run(params: {
 | `options.maxContextTokens` | `number`                    | No       | Fit the documents the LLM sees into this many tokens; see [packContext](#packcontext) |
 | `options.countTokens`      | `(text) => number`          | No       | Token counter for `maxContextTokens` (default: about four characters per token)       |
 
-**Returns:** `Promise<RunResult>` (or an async iterable when `stream` is true)
+**Returns:** `Promise<PipelineRunResult>` (or an async iterable when `stream` is true)
 
 ```typescript
-interface RunResult {
+// Declared as PipelineRunResult. answer, results, citations and evaluation
+// are optional: a failed run resolves { success: false, error } without
+// them, so read result.results?.[0] or check result.success first.
+interface PipelineRunResult {
   success: boolean;
   query: string;
-  results: Document[];
-  answer: string | null; // null when no llm is configured
+  error?: string; // when success is false
+  results?: Document[];
+  answer?: string | null; // null when no llm is configured
   citations?: object; // when options.citations is set and an llm is configured
   evaluation?: object; // when options.evaluate is set
   cache?: object; // "hit" | "miss" | "skip" per layer, when a cache is configured

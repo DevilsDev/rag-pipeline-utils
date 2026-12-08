@@ -25,7 +25,7 @@ Node.js 22+. CommonJS, ESM and TypeScript types out of the box.
 ## New in 4.2
 
 - **Fix answers, not just flag them.** `repairAnswer()` drops or rewrites the sentences the sources don't support, `createStreamGuard()` does it while streaming, and `groundingMiddleware({ repair })` does it in the AI SDK.
-- **Checked against tool results.** `checkAnswer({ toolResults })` checks an agent's answer against what its tools returned.
+- **Checked against tool results.** `checkAnswer({ toolResults })` checks an agent's answer against what its tools returned: `toolResults: [{ toolName: "get_account_status", result: { locked: true, unlocksInMinutes: 15 } }]`, with `sources: []` when there are no documents. The AI SDK's `steps.flatMap((s) => s.toolResults)`, Mastra's and MCP results work as they are ([shapes](https://devilsdev.github.io/rag-pipeline-utils/docs/api/rag-pipeline-utils/functions/normalizeToolResults)).
 - **Local paraphrase check and reranker.** `ParaphraseChecker` and `CrossEncoderReranker` run small models on your machine, with no API key: `npm install @huggingface/transformers`.
 - **Keyword and hybrid search.** `rag-pipeline query --mode bm25|hybrid` and `--rerank`, and the same modes in the MCP server.
 - **Nested restrictions.** "if returned within 30 days unless damaged" is two conditions, and dropping either one fails.

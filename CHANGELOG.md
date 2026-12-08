@@ -93,6 +93,12 @@ on a clean machine, learning only from the README and the docs site).
   `result.results?.[0]?.id`, since `results` is optional on
   `PipelineRunResult`. `npm run docs:validate` now flags
   `result.results[0]` in a `console.log`.
+- **Reference fixes.** The API Reference's run result is
+  `PipelineRunResult`, with `results` and `answer` optional, as the types
+  say. The README shows a `toolResults` example. `createStreamGuard` and
+  `repairAnswer` document `toolResults`. The Evaluation page explains how
+  the other retrieved sources can move a sentence across the threshold.
+  `/docs/` now redirects to the Introduction.
 - **CLI page.** One list of the formats `ingest` reads and the peers each
   needs; `--top-k` is a maximum, and `bm25` and `hybrid` may return fewer;
   the CI example shows the retrieval-only command first, since

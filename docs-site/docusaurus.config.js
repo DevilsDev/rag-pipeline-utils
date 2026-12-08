@@ -78,6 +78,11 @@ const config = {
 
   plugins: [
     [
+      // /docs/ has no page of its own: send it to the Introduction.
+      "@docusaurus/plugin-client-redirects",
+      { redirects: [{ from: "/docs", to: "/docs/Introduction" }] },
+    ],
+    [
       // /llms.txt (an index) and /llms-full.txt (every docs page as plain
       // Markdown) for AI coding assistants; see https://llmstxt.org.
       "docusaurus-plugin-llms",
