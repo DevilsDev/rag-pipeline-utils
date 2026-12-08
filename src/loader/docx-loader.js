@@ -23,8 +23,41 @@ function loadMammoth() {
   }
 }
 
+const decode = (text) =>
+  text
+    .replace(/<[^>]*>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, '\'')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /**
- * DOCXLoader reads the text of a Word document, paragraph by paragraph.
+ * A document's headings and paragraphs as Markdown, from mammoth's HTML,
+ * or null when it has no headings (Word styles Heading 1 to 6).
+ * @param {string} html
+ * @returns {string|null}
+ */
+function headingsMarkdown(html) {
+  if (!/<h[1-6][\s>]/i.test(html)) return null;
+  const blocks = [];
+  const pattern = /<(h[1-6]|p|li)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+  for (const [, tag, inner] of html.matchAll(pattern)) {
+    const text = decode(inner);
+    if (!text) continue;
+    const level = /^h([1-6])$/i.exec(tag);
+    blocks.push(level ? `${'#'.repeat(Number(level[1]))} ${text}` : text);
+  }
+  return blocks.join('\n\n');
+}
+
+/**
+ * DOCXLoader reads the text of a Word document. A document with headings
+ * (Word's Heading 1 to 6 styles) is chunked along them like Markdown: each
+ * chunk holds one section and starts with the headings above it. Without
+ * headings, its paragraphs are chunked by sentence.
  * Older .doc files are not supported: save them as .docx first.
  * Implements the Loader interface.
  */
@@ -40,6 +73,14 @@ class DOCXLoader {
     const absPath = path.resolve(filePath);
     const buffer = await fs.readFile(absPath);
     const mammoth = loadMammoth();
+
+    const html = await mammoth.convertToHtml({ buffer });
+    const markdown = headingsMarkdown(String(html.value || ''));
+    if (markdown) {
+      const text = markdown.slice(0, MAX_LEN);
+      return [{ chunk: () => this._chunkSections(text) }];
+    }
+
     const { value } = await mammoth.extractRawText({ buffer });
 
     // One paragraph per line; the sentence chunker merges them into chunks.
@@ -58,6 +99,17 @@ class DOCXLoader {
   }
 
   /**
+   * Chunk Markdown by section, as MarkdownLoader does
+   * @param {string} markdown
+   * @param {number} [maxLen=1000]
+   * @returns {string[]}
+   */
+  _chunkSections(markdown, maxLen = 1000) {
+    const { chunkMarkdown } = require('../chunking/strategies/markdown');
+    return chunkMarkdown(markdown, { chunkSize: maxLen }).map((c) => c.text);
+  }
+
+  /**
    * Chunk document text using the ChunkingEngine
    * @param {string} input
    * @param {number} maxLen
@@ -73,4 +125,5 @@ class DOCXLoader {
 
 module.exports = {
   DOCXLoader,
+  headingsMarkdown,
 };

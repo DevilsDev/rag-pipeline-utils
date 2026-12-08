@@ -51,6 +51,14 @@ on a clean machine, learning only from the README and the docs site).
 - **`toCite` accepts a file path.** `toCite("docs/vacation.md")` matches the
   chunk `docs/vacation.md#0` through its `metadata.source`, as `eval` does.
   `toBeGroundedIn` takes `allowAbstention`.
+- **Word files with headings are chunked by section.** A `.docx` whose
+  paragraphs use Word's Heading styles is now chunked like Markdown: one
+  section per chunk, starting with its headings. Before, the whole file
+  was one run of text with the headings run into the sentences. Re-ingest
+  Word files to get the new chunks. Files without headings are unchanged.
+- **`query` names a configured reranker.** With a `cross-encoder` (or any
+  other) reranker stage in `.ragrc.json`, the output says `Reranked by:`
+  and `--json` has `rerank`, as with `--rerank`.
 - **Clearer messages.** A sentence stopped by the number, negation or
   condition check now says "no model (judge or paraphrase check) is asked"
   instead of naming a judge that may not be configured. The `init` wizard
@@ -80,6 +88,10 @@ on a clean machine, learning only from the README and the docs site).
   `result.results?.[0]?.id`, since `results` is optional on
   `PipelineRunResult`. `npm run docs:validate` now flags
   `result.results[0]` in a `console.log`.
+- **CLI page.** One list of the formats `ingest` reads and the peers each
+  needs; `--top-k` is a maximum, and `bm25` and `hybrid` may return fewer;
+  the CI example shows the retrieval-only command first, since
+  `--min faithfulness` needs an `llm` stage.
 - **Model cache and size.** The Evaluation page says where transformers.js
   caches models (inside `node_modules`, one copy per project) and how to
   share or cache them with `cacheDir`; the paraphrase model is "about 96

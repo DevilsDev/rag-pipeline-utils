@@ -193,8 +193,9 @@ rag-pipeline ingest ./docs --rebuild
 ```
 
 - Supported files: `.md`, `.markdown`, `.html`, `.htm`, `.csv`, `.txt`, and, new in 4.1.0, `.pdf` and `.docx`.
-- **New in 4.1.0:** PDF files are read with unpdf and Word files with mammoth, both optional peer dependencies: run `npm install unpdf mammoth` in your project. A PDF is read page by page, and each chunk keeps its page in `metadata.page`, which `query` shows next to the file (`docs/handbook.pdf, page 2`). Reading a folder without these packages skips its PDF or Word files with one warning (`RAG_SKIPPED_MISSING_PEER`); ingesting one such file on its own fails with `MISSING_DEPENDENCY`. Scanned pages with no text layer give no text, so run OCR on them first. Older `.doc` files are not read; save them as `.docx`.
+- **New in 4.1.0:** PDF files are read with unpdf and Word files with mammoth, both optional peer dependencies: run `npm install unpdf mammoth` in your project. A PDF is read page by page, and each chunk keeps its page in `metadata.page`, which `query` shows next to the file (`docs/handbook.pdf, page 2`). Reading a folder without these packages skips its PDF or Word files with one warning per file type (`RAG_SKIPPED_MISSING_PEER`); ingesting one such file on its own fails with `MISSING_DEPENDENCY`. Scanned pages with no text layer give no text, so run OCR on them first. Older `.doc` files are not read; save them as `.docx`.
 - HTML files are read with jsdom, an optional peer dependency since 4.0: run `npm install jsdom` in your project to ingest `.html` and `.htm` files. Without it, `ingest` stops at the first HTML file with an error that says so (code `MISSING_DEPENDENCY`). With `npx`, add it with `npx -p jsdom -p @devilsdev/rag-pipeline-utils rag-pipeline ingest ./docs`.
+- Word files with headings (Word's Heading 1 to 6 styles) are chunked by section like Markdown, new in 4.3.0; a Word file without headings, and HTML files, are chunked as plain text by sentence.
 - Markdown files are chunked along their headings: each chunk holds one section, starts with the headings above it, and keeps code blocks and tables whole when they fit ([Chunking Markdown](./Concepts-Core#chunking-markdown-along-its-headings), new in 4.1.0). Ingest Markdown again after upgrading to get the new chunks.
 - Chunks are stored as `<source path>#<chunk number>`; ingesting a file again replaces its previous chunks.
 - The index records which embedder built it. Changing the embedder requires `--rebuild`, which discards the index first.
@@ -240,7 +241,7 @@ rag-pipeline query "error ZX-4417" --mode hybrid --bm25-weight 2
 
 | Option                    | Description                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--top-k <n>`             | Passages to retrieve (default 3)                                                                                                                                                                                                                                                                                                                                                              |
+| `--top-k <n>`             | Passages to retrieve, at most (default 3). `bm25` and `hybrid` return only passages that share a word with the query, so they may return fewer; `vector` always returns `n`, and a passage with score `0.000` shares no word with it                                                                                                                                                          |
 | `--mode <mode>`           | How passages are found: `vector` (embeddings, the default), `bm25` (keywords) or `hybrid` (both, fused). See [Search modes](#search-modes)                                                                                                                                                                                                                                                    |
 | `--vector-weight <n>`     | With `--mode hybrid`: weight of the vector results in the fusion (default 1)                                                                                                                                                                                                                                                                                                                  |
 | `--bm25-weight <n>`       | With `--mode hybrid`: weight of the keyword results in the fusion (default 1)                                                                                                                                                                                                                                                                                                                 |
@@ -308,8 +309,14 @@ rag-pipeline eval tests.json --output eval-main.json
 
 # On a pull request: compare with it, require minimums, write a summary
 rag-pipeline eval tests.json --baseline eval-main.json \
+  --min sourceRecall=0.9 --report eval-summary.md
+
+# With an llm stage, also require faithful answers
+rag-pipeline eval tests.json --baseline eval-main.json \
   --min faithfulness=0.8 --min sourceRecall=0.9 --report eval-summary.md
 ```
+
+The default `init` config (the offline `local` template) has no `llm`, so only `sourceRecall` is measured, and `--min faithfulness=0.8` fails the run with "Faithfulness was not measured". Add that minimum once the config has an `llm` stage.
 
 The test set is a `.json` file (an array of cases, or `{ "cases": [...] }`) or a `.jsonl` file with one case per line. Each case has a `prompt`, and optionally `expected` (the reference answer), `sourceIds`, `id`, `tags` and `expectAbstain` (`true` when the right answer is "I don't know"; new in 4.1.0); see the [dataset format](./Evaluation.md#dataset-format). It is validated before anything runs, and every problem is listed with its case.
 

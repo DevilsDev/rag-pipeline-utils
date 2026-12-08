@@ -193,6 +193,22 @@ function describeSearch({ mode, weights }) {
  * @param {string} question - Query text
  * @param {object} options - Command-specific options
  */
+/**
+ * The reranker this query used: the --rerank model, or the config's
+ * reranker stage (a cross-encoder's model, defaulted, or the stage's name).
+ * @returns {{model?: string, name?: string}|undefined}
+ */
+function rerankUsed(rerank, config) {
+  if (rerank?.model) return { model: rerank.model };
+  const stage = (config.pipeline || []).find((s) => s.stage === "reranker");
+  if (!stage || !stage.name) return undefined;
+  if (stage.name === "cross-encoder") {
+    const { DEFAULT_CONFIG } = require("../../reranker/cross-encoder-reranker");
+    return { model: stage.config?.model || DEFAULT_CONFIG.model };
+  }
+  return { name: stage.name };
+}
+
 async function handleQuery(globalOptions, question, options = {}) {
   try {
     const { config, configDir } = loadCliConfig(globalOptions);
@@ -238,6 +254,7 @@ async function handleQuery(globalOptions, question, options = {}) {
     });
 
     const llmStage = (config.pipeline || []).find((s) => s.stage === "llm");
+    const reranked = rerankUsed(rerank, config);
     // A routed run is priced at the model the router chose.
     const model = result.route ? result.route.model : llmStage?.config?.model;
     const stats = options.stats
@@ -252,7 +269,7 @@ async function handleQuery(globalOptions, question, options = {}) {
           {
             ...rest,
             ...(search.mode !== "vector" && { search }),
-            ...(rerank?.model && { rerank: { model: rerank.model } }),
+            ...(reranked && { rerank: reranked }),
             ...(options.trace && {
               trace: { stages: stageTimings(timings), totalMs: durationMs },
             }),
@@ -282,7 +299,9 @@ async function handleQuery(globalOptions, question, options = {}) {
     if (search.mode !== "vector" && !quiet) {
       console.log(`\nSearch: ${describeSearch(search)}`);
     }
-    if (rerank?.model && !quiet) console.log(`Reranked by: ${rerank.model}`);
+    if (reranked && !quiet) {
+      console.log(`Reranked by: ${reranked.model || reranked.name}`);
+    }
     if (options.explain) printExplanation(explained);
     if (options.trace) printTrace(result);
     if (options.stats) printStats(stats);
@@ -291,4 +310,4 @@ async function handleQuery(globalOptions, question, options = {}) {
   }
 }
 
-module.exports = { handleQuery, explanation, computeStats };
+module.exports = { handleQuery, explanation, computeStats, rerankUsed };

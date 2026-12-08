@@ -70,6 +70,28 @@ describe("DOCXLoader", () => {
     ]);
   });
 
+  test("a document with headings is chunked by section, headings first, like Markdown", async () => {
+    const docs = await new DOCXLoader().load(fixture("headings.docx"));
+    const chunks = docs.flatMap((d) => d.chunk());
+    expect(chunks).toHaveLength(3);
+    expect(chunks[0]).toBe(
+      "# Remote work policy\n## How often\n\nRemote work is allowed two days per week with manager approval. New employees work from the office for their first month.",
+    );
+    expect(
+      chunks[1].startsWith("# Remote work policy\n## Equipment at home\n\n"),
+    ).toBe(true);
+  });
+
+  test("headingsMarkdown maps headings, paragraphs and list items; null without headings", () => {
+    const { headingsMarkdown } = require("../../../src/loader/docx-loader");
+    expect(
+      headingsMarkdown(
+        '<a id="x"></a><h1>Leave</h1><p>Ask <strong>HR</strong> &amp; your manager.</p><h2>Sick</h2><ul><li>Call in</li></ul>',
+      ),
+    ).toBe("# Leave\n\nAsk HR & your manager.\n\n## Sick\n\nCall in");
+    expect(headingsMarkdown("<p>No headings.</p>")).toBeNull();
+  });
+
   test("rejects with MISSING_DEPENDENCY and the install command when mammoth is missing", async () => {
     jest.doMock("mammoth", () => {
       const error = new Error("Cannot find module 'mammoth'");
