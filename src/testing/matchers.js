@@ -51,6 +51,7 @@ function track(answer, docs, options = {}) {
   const tracker = new CitationTracker({
     ...(options.threshold != null && { similarityThreshold: options.threshold }),
     ...(options.conditionCheck === false && { conditionCheck: false }),
+    ...(options.allowAbstention && { allowAbstention: true }),
   });
   const tracked = tracker.track(answer, docs);
   const sentences =
@@ -67,16 +68,20 @@ const list = (items) => items.map((s) => `  - ${s}`).join('\n');
  *
  * @param {string|{answer: string, results?: Array}} received - An answer, or a run() result
  * @param {Array} [sources] - Defaults to the run() result's `results`
- * @param {{threshold?: number, conditionCheck?: boolean}} [options] - Support
+ * @param {{threshold?: number, conditionCheck?: boolean, allowAbstention?: boolean}} [options] - Support
  *   threshold per sentence (default 0.5); `conditionCheck: false` skips the
- *   3.9 condition check, as in checkAnswer
+ *   3.9 condition check, as in checkAnswer; `allowAbstention: true` leaves
+ *   out sentences that say the sources don't hold the answer, so an answer
+ *   that only abstains passes, as in checkAnswer
  */
 function toBeGroundedIn(received, sources, options) {
   const answer = answerOf(received, 'toBeGroundedIn');
   const docs = sourcesOf(received, sources, 'toBeGroundedIn');
   const { tracked, sentences } = track(answer, docs, options);
   const unsupported = sentences
-    .filter((s) => s.classification !== 'grounded')
+    .filter(
+      (s) => s.classification !== 'grounded' && s.classification !== 'abstention',
+    )
     .map((s) => s.text);
   const pass = sentences.length > 0 && unsupported.length === 0;
   return {
@@ -94,7 +99,9 @@ function toBeGroundedIn(received, sources, options) {
 
 /**
  * Passes when the answer cites each of the given sources: at least one of its
- * sentences is supported by that source.
+ * sentences is supported by that source. An id matches a source's `id` or its
+ * `metadata.source`, as in `rag-pipeline eval`, so with the CLI's index a file
+ * path (`docs/vacation.md`) matches its chunks (`docs/vacation.md#0`).
  *
  * @param {string|{answer: string, results?: Array}} received - An answer, or a run() result
  * @param {string|string[]} ids - Source id(s) that must be cited
@@ -113,6 +120,9 @@ function toCite(received, ids, sources) {
     for (const source of citation.sources || []) {
       const doc = docs[source.docIndex];
       cited.add(String(source.docId ?? (doc && doc.id)));
+      if (doc && doc.metadata && doc.metadata.source !== undefined) {
+        cited.add(String(doc.metadata.source));
+      }
     }
   }
   const missing = wanted.filter((id) => !cited.has(id));

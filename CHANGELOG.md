@@ -44,6 +44,13 @@ on a clean machine, learning only from the README and the docs site).
   and Workers starters turn on `allowAbstention`, so Claude's usual "The
   documents don't say how this applies to part-time employees." no longer
   drops a correct answer to groundedness 0.67, as their READMEs show.
+- **`rag-pipeline query` doesn't count a correct "I don't know".** Its
+  citations (`--json`, `--explain`, `serve`) use `allowAbstention`, so an
+  answer that says the documents don't cover the question no longer has
+  `hallucinationRate: 1`.
+- **`toCite` accepts a file path.** `toCite("docs/vacation.md")` matches the
+  chunk `docs/vacation.md#0` through its `metadata.source`, as `eval` does.
+  `toBeGroundedIn` takes `allowAbstention`.
 - **`eval` no longer passes while measuring nothing.** Each `sourceId` is
   checked against the index. One that matches no document gets a warning
   naming its cases and the likely id (`did you mean "docs/vacation.md"?`),
