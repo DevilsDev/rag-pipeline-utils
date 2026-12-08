@@ -38,7 +38,7 @@ const NEW_IN_4 = [
   'Correct answers stay grounded: allowAbstention and allowFraming stop "The documents don\'t say…", lead-ins and referrals from counting as hallucinations.',
   "loadDocuments() reads PDF, Word and HTML from code, with the CLI's ids. Word and HTML files with headings are chunked by section.",
   "rag-pipeline eval warns about sourceIds that match nothing in the index, and fails when none match.",
-  "4.3.1: serve reports the reranker, and init after npx -p prints a command that works.",
+  '4.3.1 and 4.3.2: more referrals count as framing ("Check with HR."), serve reports the reranker, and init after npx -p prints a command that works.',
 ];
 
 // Same example as the README "Quick start". It runs in the test suite
@@ -197,9 +197,9 @@ function NewIn4() {
           </div>
           <Link
             className="button button--secondary button--lg"
-            to="/blog/v4-3-1-release"
+            to="/blog/v4-3-2-release"
           >
-            Read the 4.3.1 post
+            Read the 4.3.2 post
           </Link>
         </div>
       </div>
