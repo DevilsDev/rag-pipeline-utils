@@ -14,10 +14,14 @@ page.
 > documents with top-level access restrictions in Qdrant, Pinecone,
 > Weaviate or pgvector: see [3.8.2](#382---2026-11-09).
 
-## [Unreleased]
+## [4.3.0] - 2026-12-08
 
-Fixes from a new-user test run of 4.2.1 (every documented step followed
-on a clean machine, learning only from the README and the docs site).
+A minor release with no breaking API changes. It fixes what a new-user
+test run of 4.2.1 found: every documented step was followed on a clean
+machine, learning only from the README and the docs site. Two behaviour
+changes are worth knowing: `rag-pipeline eval` now fails when no
+`sourceId` matches the index, and Word files with headings are chunked by
+section (re-ingest them).
 
 ### Added
 
