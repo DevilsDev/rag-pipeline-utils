@@ -11,6 +11,9 @@ function evaluationVerdict(input?): object;
 
 Decides whether a run passes: no case failed, every metric in `min` is at
 or above its minimum, and the comparison (if any) found no regression.
+A report whose `sourceIdCheck` (from the index) finds that none of the
+dataset's source ids match a document fails too: its sourceRecall
+measures nothing.
 
 ## Parameters
 

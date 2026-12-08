@@ -172,6 +172,7 @@ RAG Pipeline Utils - TypeScript Definitions
 - [generateSyntheticDataset](functions/generateSyntheticDataset.md)
 - [groundingMiddleware](functions/groundingMiddleware.md)
 - [loadConfig](functions/loadConfig.md)
+- [loadDocuments](functions/loadDocuments.md)
 - [mapSentenceToSources](functions/mapSentenceToSources.md)
 - [normalizeConfig](functions/normalizeConfig.md)
 - [normalizeSources](functions/normalizeSources.md)
