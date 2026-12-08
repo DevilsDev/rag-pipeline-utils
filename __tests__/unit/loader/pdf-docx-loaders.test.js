@@ -82,14 +82,37 @@ describe("DOCXLoader", () => {
     ).toBe(true);
   });
 
-  test("headingsMarkdown maps headings, paragraphs and list items; null without headings", () => {
+  test("headingsMarkdown maps headings and paragraphs, tables included; null without headings", () => {
     const { headingsMarkdown } = require("../../../src/loader/docx-loader");
+    const text = (value) => ({ type: "text", value });
+    const run = (...children) => ({ type: "run", children });
+    const para = (styleName, ...words) => ({
+      type: "paragraph",
+      styleName,
+      children: [run(...words.map(text))],
+    });
+    const doc = {
+      type: "document",
+      children: [
+        para("Heading 1", "Leave"),
+        para(null, "Ask HR ", "& your manager."),
+        para("heading 2", "Sick"),
+        {
+          type: "table",
+          children: [{ type: "tableRow", children: [para(null, "<Call in>")] }],
+        },
+        para(null, "  "),
+      ],
+    };
+    expect(headingsMarkdown(doc)).toBe(
+      "# Leave\n\nAsk HR & your manager.\n\n## Sick\n\n<Call in>",
+    );
     expect(
-      headingsMarkdown(
-        '<a id="x"></a><h1>Leave</h1><p>Ask <strong>HR</strong> &amp; your manager.</p><h2>Sick</h2><ul><li>Call in</li></ul>',
-      ),
-    ).toBe("# Leave\n\nAsk HR & your manager.\n\n## Sick\n\nCall in");
-    expect(headingsMarkdown("<p>No headings.</p>")).toBeNull();
+      headingsMarkdown({
+        type: "document",
+        children: [para(null, "No headings.")],
+      }),
+    ).toBeNull();
   });
 
   test("rejects with MISSING_DEPENDENCY and the install command when mammoth is missing", async () => {

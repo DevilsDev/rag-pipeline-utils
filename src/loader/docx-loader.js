@@ -23,34 +23,43 @@ function loadMammoth() {
   }
 }
 
-const decode = (text) =>
-  text
-    .replace(/<[^>]*>/g, '')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, '\'')
-    .replace(/&amp;/g, '&')
-    .replace(/\s+/g, ' ')
-    .trim();
+/** The text of a mammoth document element and its children. */
+function elementText(element) {
+  if (element.type === 'text') return element.value || '';
+  if (element.type === 'break' || element.type === 'tab') return ' ';
+  return (element.children || []).map(elementText).join('');
+}
+
+/** Heading level 1 to 6 of a paragraph styled "Heading N", else 0. */
+function headingLevel(paragraph) {
+  const name = paragraph.styleName || paragraph.styleId || '';
+  const match = /^heading\s*([1-6])$/i.exec(name.trim());
+  return match ? Number(match[1]) : 0;
+}
 
 /**
- * A document's headings and paragraphs as Markdown, from mammoth's HTML,
- * or null when it has no headings (Word styles Heading 1 to 6).
- * @param {string} html
+ * A document's headings and paragraphs as Markdown, from mammoth's
+ * document tree (paragraphs in tables included), or null when it has no
+ * headings (Word styles Heading 1 to 6).
+ * @param {object} document - The tree mammoth passes to transformDocument
  * @returns {string|null}
  */
-function headingsMarkdown(html) {
-  if (!/<h[1-6][\s>]/i.test(html)) return null;
+function headingsMarkdown(document) {
   const blocks = [];
-  const pattern = /<(h[1-6]|p|li)\b[^>]*>([\s\S]*?)<\/\1>/gi;
-  for (const [, tag, inner] of html.matchAll(pattern)) {
-    const text = decode(inner);
-    if (!text) continue;
-    const level = /^h([1-6])$/i.exec(tag);
-    blocks.push(level ? `${'#'.repeat(Number(level[1]))} ${text}` : text);
-  }
-  return blocks.join('\n\n');
+  let headings = 0;
+  const visit = (element) => {
+    if (element.type === 'paragraph') {
+      const text = elementText(element).replace(/\s+/g, ' ').trim();
+      if (!text) return;
+      const level = headingLevel(element);
+      if (level) headings += 1;
+      blocks.push(level ? `${'#'.repeat(level)} ${text}` : text);
+      return;
+    }
+    (element.children || []).forEach(visit);
+  };
+  visit(document);
+  return headings > 0 ? blocks.join('\n\n') : null;
 }
 
 /**
@@ -74,8 +83,17 @@ class DOCXLoader {
     const buffer = await fs.readFile(absPath);
     const mammoth = loadMammoth();
 
-    const html = await mammoth.convertToHtml({ buffer });
-    const markdown = headingsMarkdown(String(html.value || ''));
+    // Read the paragraphs and their styles from mammoth's document tree
+    let markdown = null;
+    await mammoth.convertToHtml(
+      { buffer },
+      {
+        transformDocument: (document) => {
+          markdown = headingsMarkdown(document);
+          return document;
+        },
+      },
+    );
     if (markdown) {
       const text = markdown.slice(0, MAX_LEN);
       return [{ chunk: () => this._chunkSections(text) }];
