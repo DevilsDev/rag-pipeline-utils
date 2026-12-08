@@ -182,7 +182,7 @@ With it, `CitationTracker` classifies an abstaining sentence as `abstention` in 
 
 Models also write sentences that make no claim about the sources: a lead-in ("A few related points:"), a bare verdict the next sentences explain ("Yes, with some conditions."), or a referral ("I'd suggest checking with your manager or HR."). No source supports them, so by default they count as unsupported, and a correct answer can score 0.43. Pass `allowFraming: true`, in the same places as `allowAbstention` (and in `toBeGroundedIn`), to leave them out the same way. `CitationTracker` classifies them as `framing`.
 
-The check is narrow on purpose. A sentence with a number never counts as framing, a verdict that carries a claim ("No, guests are not allowed.") is checked as usual, and a referral counts only when nothing follows the contact but "for the answer", "about this" or similar ("Check with your manager before working abroad." is checked as a claim). `rag-pipeline query` and the starters turn on both options.
+The check is narrow on purpose. A sentence with a number never counts as framing, a verdict that carries a claim ("No, guests are not allowed.") is checked as usual, and a referral counts only when nothing follows the contact but "for the answer", "about this", "that isn't included here" or similar. "Check with HR." and "Please check with HR." are referrals; "Check with your manager before working abroad." is checked as a claim. `rag-pipeline query` and the starters turn on both options.
 
 ### Repair the answer: drop or rewrite unsupported sentences
 
