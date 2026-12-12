@@ -187,6 +187,7 @@ class CitationTracker extends EventEmitter {
         answer,
         hallucinationReport,
         groundednessScore,
+        docs,
       );
     }
 
@@ -219,10 +220,14 @@ class CitationTracker extends EventEmitter {
    * checkAnswer does).
    * @private
    */
-  _leaveOutNonClaims(answer, report, groundednessScore) {
+  _leaveOutNonClaims(answer, report, groundednessScore, docs) {
+    // The sources let a scope sentence with numbers count when every number
+    // is in them ("They cover remote work (up to 300 euros…)")
     const abstaining = this.config.allowAbstention
       ? new Set(
-          checkAbstention({ answer }).sentences.map((t) => String(t).trim()),
+          checkAbstention({ answer, sources: docs }).sentences.map((t) =>
+            String(t).trim(),
+          ),
         )
       : new Set();
     const framing = (text) => this.config.allowFraming && isFraming(text);

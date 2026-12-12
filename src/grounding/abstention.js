@@ -55,14 +55,32 @@ const SCOPE_PATTERN = new RegExp(
   'i',
 );
 
+// Numbers as written ("300", "1,000", "2.5"), without thousands separators
+function numbersIn(text) {
+  return (String(text || '').match(/\d+(?:[.,]\d+)*/g) || []).map((n) =>
+    n.replace(/,(?=\d{3}\b)/g, ''),
+  );
+}
+
 /**
  * Whether one sentence says what the sources cover (see SCOPE_PATTERN).
+ * A sentence with a number counts only when `sources` are given and every
+ * number in it appears in them: "They cover remote work (up to 300 euros
+ * for a home office)" when a source says 300, not when none does.
  * @param {string} sentence
+ * @param {Array<string|Object>} [sources]
  * @returns {boolean}
  */
-function isScope(sentence) {
+function isScope(sentence, sources) {
   const text = String(sentence || '');
-  return !/\d/.test(text) && SCOPE_PATTERN.test(text);
+  if (!SCOPE_PATTERN.test(text)) return false;
+  const numbers = numbersIn(text);
+  if (numbers.length === 0) return true;
+  if (!sources || sources.length === 0) return false;
+  const known = new Set(
+    sources.flatMap((source) => numbersIn(sourceText(source))),
+  );
+  return numbers.every((n) => known.has(n));
 }
 
 /**
@@ -249,7 +267,7 @@ function checkAbstention({ answer, sources, question, minCoverage = 0.5 }) {
   let sentences = all.filter(isAbstention);
   // "They cover only remote work and leave." explains an abstention
   if (sentences.length > 0) {
-    sentences = all.filter((s) => isAbstention(s) || isScope(s));
+    sentences = all.filter((s) => isAbstention(s) || isScope(s, sources));
   }
   const abstained = sentences.length > 0;
   const partial = abstained && sentences.length < all.length;

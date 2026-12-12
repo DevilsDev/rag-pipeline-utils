@@ -28,8 +28,7 @@ Node.js 22+. CommonJS, ESM and TypeScript types out of the box. To ingest PDF or
 - **Load PDF, Word and HTML from code.** `loadDocuments("./docs")` returns chunks with the CLI's ids (`docs/vacation.md#0`), ready for `store()`. Word files with headings are chunked by section.
 - **`eval` checks your `sourceIds`.** An id that matches nothing in the index gets a "did you mean `docs/vacation.md`?" warning, and eval fails when none match instead of passing with recall 0.
 - **The small packages stand alone.** `@devilsdev/rag-core` exports `LocalEmbedder`, and `@devilsdev/rag-guardrails` exports `validateInput`.
-
-  4.3.1 to 4.3.3 keep scope sentences and referrals ("Check with HR.") next to an abstention grounded, chunk HTML pages by heading, report the reranker in `serve`, fix the `init` hint after `npx -p`, name the file and page an `ingest` fails on, list PDF pages with no text, and catch near-miss abstentions. 4.2 added answer repair (`repairAnswer`, `createStreamGuard`), checks against agent tool results, a local paraphrase check and reranker, keyword and hybrid search, and the MCP server's `repair_answer` tool: see [4.2.0](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#420---2026-12-07).
+- **4.3.1 to 4.3.4** keep scope sentences (with their numbers checked against the sources) and referrals ("Check with HR.") next to an abstention grounded, chunk HTML pages by heading, report the reranker in `serve`, fix the `init` hint after `npx -p`, name the file and page an `ingest` fails on, list PDF pages with no text, and catch near-miss abstentions. 4.2 added answer repair (`repairAnswer`, `createStreamGuard`), checks against agent tool results, a local paraphrase check and reranker, keyword and hybrid search, and the MCP server's `repair_answer` tool: see [4.2.0](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#420---2026-12-07).
 
 Upgrading from 3.x? 4.0 removed only what 3.x deprecated: [Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
 
@@ -70,11 +69,12 @@ Both sentences are caught: the first states the wrong number, and the second dro
 Checking an agent? Pass its tool calls as `toolResults` ([shapes](https://devilsdev.github.io/rag-pipeline-utils/docs/api/rag-pipeline-utils/functions/normalizeToolResults)); structured results are read field by field:
 
 ```js
+import { checkAnswer } from "@devilsdev/rag-pipeline-utils";
 const output = { status: "shipped", carrier: "UPS", eta: "2026-12-10" };
 const toolResults = [{ toolName: "getOrder", output }];
-const answer =
-  "The order has shipped with UPS. It arrives on December 12, 2026.";
-(await checkAnswer({ answer, toolResults })).unsupported; // ["It arrives on December 12, 2026."]
+const answer = "It has shipped with UPS. It arrives on December 12, 2026.";
+const { unsupported } = await checkAnswer({ answer, toolResults });
+console.log(unsupported); // ["It arrives on December 12, 2026."]
 ```
 
 ## A pipeline in a dozen lines

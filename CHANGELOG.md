@@ -37,9 +37,9 @@ structure.`, with the page when one PDF page fails (`…, page 3: …`). The
   layer were dropped silently, so a scanned PDF looked ingested. `ingest`
   and `ingest --dry-run` now end with one line per such file
   (`docs/scan.pdf: no text on pages 2-3`, or `no text on any page`).
-  `readDocuments` and `loadDocuments` emit one `RAG_PAGES_WITHOUT_TEXT`
-  warning per file, and `readDocuments` lists the pages in
-  `pagesWithoutText`.
+  `loadDocuments` emits one `RAG_PAGES_WITHOUT_TEXT` Node process warning
+  per file (corrected in 4.3.4: an earlier version of this entry named the
+  internal `readDocuments`, which the package doesn't export).
 - **Near-miss abstentions.** A question that asks when something happened
   ("When did…", "What year…", "Since when…") counts as covered only when
   the sources hold a date, a year or a month. For a policy that never says
