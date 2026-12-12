@@ -46,6 +46,41 @@ const SUPPORTED_EXTENSIONS = Object.keys(LOADERS_BY_EXTENSION);
 // of that type still fails with MISSING_DEPENDENCY.
 const SKIPPED_WITHOUT_PEER = new Set(['.pdf', '.docx']);
 const SKIPPED_PEER_WARNING = 'RAG_SKIPPED_MISSING_PEER';
+const NO_TEXT_WARNING = 'RAG_PAGES_WITHOUT_TEXT';
+
+/** "1-3, 5" for [1, 2, 3, 5] */
+function pageRanges(pages) {
+  const ranges = [];
+  for (const page of pages) {
+    const last = ranges[ranges.length - 1];
+    if (last && page === last[1] + 1) last[1] = page;
+    else ranges.push([page, page]);
+  }
+  return ranges
+    .map(([from, to]) => (from === to ? `${from}` : `${from}-${to}`))
+    .join(', ');
+}
+
+/**
+ * A loader's error with the file it failed on, relative to baseDir:
+ * "Could not read docs/handbook.pdf, page 3: Invalid PDF structure." Keeps
+ * `code` and the original error as `cause`; sets `file`, and `page` when
+ * the loader gave one.
+ */
+function fileError(source, error) {
+  const reason =
+    error && error.file && error.cause && error.cause.message
+      ? error.cause.message
+      : (error && error.message) || String(error);
+  const where = error && error.page ? `${source}, page ${error.page}` : source;
+  const wrapped = new Error(`Could not read ${where}: ${reason}`, {
+    cause: error && error.file && error.cause ? error.cause : error,
+  });
+  if (error && error.code) wrapped.code = error.code;
+  wrapped.file = source;
+  if (error && error.page) wrapped.page = error.page;
+  return wrapped;
+}
 
 /**
  * Read a file or every supported file under a directory and return its
@@ -55,8 +90,14 @@ const SKIPPED_PEER_WARNING = 'RAG_SKIPPED_MISSING_PEER';
  * @param {string} inputPath - File or directory
  * @param {object} [options]
  * @param {string} [options.baseDir=process.cwd()] - Sources are reported relative to this
- * @returns {Promise<Array<{source: string, chunks: string[], pages?: number[]}>>}
- *   `pages` is set for files with pages (PDF): the page of each chunk, from 1
+ * @param {boolean} [options.warnNoText=true] - Emit `RAG_PAGES_WITHOUT_TEXT`
+ *   warnings; the CLI turns them off and prints its own lines
+ * @returns {Promise<Array<{source: string, chunks: string[], pages?: number[], pagesWithoutText?: number[]}>>}
+ *   `pages` is set for files with pages (PDF): the page of each chunk, from 1.
+ *   `pagesWithoutText` lists the pages that gave no text (scanned pages
+ *   without a text layer); each such file also gets one
+ *   `RAG_PAGES_WITHOUT_TEXT` warning. A file that can't be read fails with
+ *   an error that names it, and its page when one page failed
  */
 async function readDocuments(inputPath, options = {}) {
   const baseDir = path.resolve(options.baseDir || process.cwd());
@@ -96,23 +137,25 @@ async function readDocuments(inputPath, options = {}) {
       continue;
     }
     const loader = LOADERS_BY_EXTENSION[ext];
+    const source = path.relative(baseDir, file).split(path.sep).join('/');
     let loaded;
     try {
       loaded = await loader.load(file);
     } catch (error) {
-      if (
-        isDirectory &&
-        error.code === 'MISSING_DEPENDENCY' &&
-        SKIPPED_WITHOUT_PEER.has(ext)
-      ) {
-        skipped.set(ext, { count: 1, message: error.message });
-        continue;
+      if (error && error.code === 'MISSING_DEPENDENCY') {
+        if (isDirectory && SKIPPED_WITHOUT_PEER.has(ext)) {
+          skipped.set(ext, { count: 1, message: error.message });
+          continue;
+        }
+        throw error;
       }
-      throw error;
+      throw fileError(source, error);
     }
     const chunks = [];
     const pages = [];
+    const pagesWithoutText = [];
     for (const doc of loaded) {
+      if (doc.metadata?.noText) pagesWithoutText.push(doc.metadata.page);
       for (const chunk of doc.chunk()) {
         const text = String(chunk).trim();
         if (!text) continue;
@@ -120,12 +163,21 @@ async function readDocuments(inputPath, options = {}) {
         pages.push(doc.metadata?.page);
       }
     }
-    const source = path.relative(baseDir, file).split(path.sep).join('/');
-    documents.push(
-      pages.some((page) => page !== undefined)
-        ? { source, chunks, pages }
-        : { source, chunks },
-    );
+    const entry = pages.some((page) => page !== undefined)
+      ? { source, chunks, pages }
+      : { source, chunks };
+    if (pagesWithoutText.length > 0) {
+      entry.pagesWithoutText = pagesWithoutText;
+    }
+    if (pagesWithoutText.length > 0 && options.warnNoText !== false) {
+      const all = pagesWithoutText.length === loaded.length;
+      process.emitWarning(
+        `${source}: no text on ${all ? 'any page' : `page${pagesWithoutText.length === 1 ? '' : 's'} ${pageRanges(pagesWithoutText)}`} (${pagesWithoutText.length} of ${loaded.length}). ` +
+          'Scanned pages have no text layer: run OCR on the file first, for example with OCRmyPDF.',
+        { code: NO_TEXT_WARNING },
+      );
+    }
+    documents.push(entry);
   }
   for (const [ext, { count, message }] of skipped) {
     process.emitWarning(

@@ -22,6 +22,8 @@ npm install @devilsdev/rag-pipeline-utils
 
 Node.js 22+. CommonJS, ESM and TypeScript types out of the box.
 
+To ingest PDF or Word files, also run `npm install unpdf mammoth`. Scanned PDF pages have no text layer and need OCR first, for example with [OCRmyPDF](https://ocrmypdf.readthedocs.io/): the library doesn't run OCR, and `ingest` lists the pages that gave no text.
+
 ## New in 4.3
 
 - **Correct answers stay grounded.** `allowAbstention` and the new `allowFraming` stop "The documents don't say…", "A few related points:" and "Please check with HR." from counting as hallucinations, in `checkAnswer`, `CitationTracker`, `toBeGroundedIn`, the AI SDK middleware and Mastra scorers. `rag-pipeline query` and the starters turn them on.
