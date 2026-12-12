@@ -233,11 +233,15 @@ describe("rag-pipeline ingest", () => {
   });
 
   test("a damaged file is named in the error", async () => {
-    const exit = jest.spyOn(process, "exit").mockImplementation(() => {});
-    await handleIngest({ config: configPath }, file("damaged.pdf"));
-    expect(lines.join("\n")).toMatch(
-      /Ingestion failed: Could not read docs\/damaged\.pdf: /,
-    );
-    exit.mockRestore();
+    try {
+      await handleIngest({ config: configPath }, file("damaged.pdf"));
+      expect(lines.join("\n")).toMatch(
+        /Ingestion failed: Could not read docs\/damaged\.pdf: /,
+      );
+      expect(process.exitCode).toBe(1);
+    } finally {
+      // Jest runs other test files in this process
+      process.exitCode = undefined;
+    }
   });
 });
