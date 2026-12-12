@@ -162,7 +162,8 @@ const MONTHS =
   'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
 
 // What a source would need to answer it: a year, a month, a weekday, a
-// numeric date or a quarter. "Every year" or "annually" is not a date.
+// numeric date or a quarter. "Every year", "to the next year" or a
+// version number (4.3.3) is not a date.
 const DATE_IN_SOURCE = new RegExp(
   [
     '\\b(?:1[89]|20|21)\\d{2}\\b',
@@ -170,9 +171,9 @@ const DATE_IN_SOURCE = new RegExp(
     `\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTHS})\\b`,
     `\\b(?:in|since|from|until|by|on|of|during|before|after)\\s+(?:${MONTHS})\\b`,
     '\\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b',
-    '\\b\\d{1,4}[-/.]\\d{1,2}[-/.]\\d{1,4}\\b',
+    '\\b\\d{4}-\\d{1,2}-\\d{1,2}\\b',
+    '\\b\\d{1,2}[/.]\\d{1,2}[/.](?:\\d{4}|\\d{2})\\b',
     '\\bq[1-4]\\b',
-    '\\b(?:last|next|this|previous)\\s+(?:year|month|quarter|week)\\b',
   ].join('|'),
   'i',
 );

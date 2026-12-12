@@ -279,6 +279,17 @@ describe("near miss: right topic, no date", () => {
     expect(check).not.toHaveProperty("missing");
   });
 
+  test("'to the next year' and a version number are not dates", () => {
+    // The rag-test handbook's vacation page: parental leave, no date
+    const VACATION = [
+      "Unused vacation days can be carried over to the next year, up to a maximum of five days. Primary caregivers receive sixteen weeks of paid parental leave. See handbook 4.3.3.",
+    ];
+    expect(
+      checkAbstention({ question: QUESTION, sources: VACATION, answer: "x" })
+        .missing,
+    ).toBe("date");
+  });
+
   test("'every year' is not a date", () => {
     expect(
       checkAbstention({ question: QUESTION, sources: NO_DATE, answer: "x" })
