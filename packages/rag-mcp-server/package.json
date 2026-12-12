@@ -1,6 +1,6 @@
 {
   "name": "@devilsdev/rag-mcp-server",
-  "version": "4.3.3",
+  "version": "4.3.4",
   "description": "An MCP server for your documents: npx @devilsdev/rag-mcp-server ./docs indexes a folder offline and serves search_documents, check_answer and repair_answer over stdio.",
   "keywords": [
     "mcp",
@@ -45,9 +45,9 @@
     "access": "public"
   },
   "dependencies": {
-    "@devilsdev/rag-connectors": "4.3.3",
-    "@devilsdev/rag-core": "4.3.3",
-    "@devilsdev/rag-eval": "4.3.3",
+    "@devilsdev/rag-connectors": "4.3.4",
+    "@devilsdev/rag-core": "4.3.4",
+    "@devilsdev/rag-eval": "4.3.4",
     "@modelcontextprotocol/server": "^2.4.0",
     "csv-parse": "^7.0.3",
     "mammoth": "^1.13.0",
