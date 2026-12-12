@@ -9,6 +9,8 @@
 
 const { validateDataset } = require('./dataset');
 const { checkAbstention } = require('../grounding/abstention');
+const { isFraming } = require('../grounding/framing');
+const { splitSentences } = require('./scoring');
 const { version: LIBRARY_VERSION } = require('../../package.json');
 
 const REPORT_VERSION = 1;
@@ -41,6 +43,33 @@ const isFiniteNumber = (value) =>
 
 const round = (value) => Math.round(value * 10000) / 10000;
 
+/**
+ * Whether an answer abstains, and the claims it makes besides: sentences
+ * that neither abstain, say what the sources cover, nor only frame or refer
+ * ("Please check with HR."). "The handbook doesn't say. It took effect last
+ * year." abstains and still claims something.
+ */
+function abstentionOf(answer) {
+  const { abstained, sentences } = checkAbstention({ answer });
+  if (!abstained) return { abstained, claims: [] };
+  const abstaining = new Set(sentences);
+  const claims = splitSentences(answer).filter(
+    (s) => !abstaining.has(s) && !isFraming(s),
+  );
+  return { abstained, claims };
+}
+
+/** The case record's abstained, and the claims next to an expected one */
+function abstentionRecord(testCase, answer) {
+  const { abstained, claims } = abstentionOf(answer);
+  return {
+    abstained,
+    ...(testCase.expectAbstain && abstained && claims.length > 0 && {
+      claimsBesideAbstention: claims,
+    }),
+  };
+}
+
 function scoreCase(testCase, result) {
   const scores = {};
   const evaluation = result.evaluation && result.evaluation.scores;
@@ -59,8 +88,14 @@ function scoreCase(testCase, result) {
     typeof testCase.expectAbstain === 'boolean' &&
     typeof result.answer === 'string'
   ) {
-    const { abstained } = checkAbstention({ answer: result.answer });
-    scores.abstention = abstained === testCase.expectAbstain ? 1 : 0;
+    // An expected abstention passes only on its own: an answer that
+    // abstains and then claims something anyway scores 0.
+    const { abstained, claims } = abstentionOf(result.answer);
+    scores.abstention =
+      abstained === testCase.expectAbstain &&
+      !(testCase.expectAbstain && claims.length > 0)
+        ? 1
+        : 0;
   }
   if (testCase.sourceIds) {
     // A source id matches a result's id or its metadata.source, so a case
@@ -187,9 +222,8 @@ async function runEvaluation(dataset, pipeline, options = {}) {
       scores: success ? scoreCase(testCase, result) : {},
       ...(success &&
         typeof testCase.expectAbstain === 'boolean' &&
-        typeof result.answer === 'string' && {
-          abstained: checkAbstention({ answer: result.answer }).abstained,
-        }),
+        typeof result.answer === 'string' &&
+        abstentionRecord(testCase, result.answer)),
       durationMs: Date.now() - started,
     });
     results[index] = record;

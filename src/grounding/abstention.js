@@ -147,6 +147,61 @@ function questionCoverage(question, sources) {
   return found / terms.length;
 }
 
+// A question that asks when something happened or will happen: "When did
+// the policy take effect?", "What year was it introduced?". "When can I work
+// remotely?" asks for conditions and "When is the deadline?" may be
+// answered by "within 30 days", so neither counts.
+const ASKS_FOR_DATE = [
+  /\bwhen\s+(?:did|was|were|will|has|have|had)\b/i,
+  /\b(?:what|which)\s+(?:exact\s+|specific\s+)?(?:date|day|year|month|time\s+of\s+year|quarter)\b/i,
+  /\b(?:since|until|till|by)\s+when\b/i,
+  /\bhow\s+long\s+ago\b/i,
+];
+
+const MONTHS =
+  'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+
+// What a source would need to answer it: a year, a month, a weekday, a
+// numeric date or a quarter. "Every year" or "annually" is not a date.
+const DATE_IN_SOURCE = new RegExp(
+  [
+    '\\b(?:1[89]|20|21)\\d{2}\\b',
+    `\\b(?:${MONTHS})\\.?\\s+\\d{1,2}\\b`,
+    `\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?(?:${MONTHS})\\b`,
+    `\\b(?:in|since|from|until|by|on|of|during|before|after)\\s+(?:${MONTHS})\\b`,
+    '\\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b',
+    '\\b\\d{1,4}[-/.]\\d{1,2}[-/.]\\d{1,4}\\b',
+    '\\bq[1-4]\\b',
+    '\\b(?:last|next|this|previous)\\s+(?:year|month|quarter|week)\\b',
+  ].join('|'),
+  'i',
+);
+
+/**
+ * What kind of answer a question asks for, when the words alone don't show
+ * it: 'date' for "When did…" or "What year…", otherwise null.
+ * @param {string} question
+ * @returns {'date'|null}
+ */
+function askedFor(question) {
+  const text = String(question || '');
+  return ASKS_FOR_DATE.some((p) => p.test(text)) ? 'date' : null;
+}
+
+/**
+ * Whether the sources hold what the question asks for (see askedFor): for a
+ * date question, a date of some kind. True when it asks for nothing special.
+ * @param {string} question
+ * @param {Array<string|Object>} sources
+ * @returns {boolean}
+ */
+function sourcesHoldAsked(question, sources) {
+  if (askedFor(question) !== 'date') return true;
+  return (sources || []).some((source) =>
+    DATE_IN_SOURCE.test(sourceText(source)),
+  );
+}
+
 /**
  * @typedef {Object} AbstentionCheck
  * @property {boolean} abstained - At least one sentence says the sources
@@ -155,7 +210,11 @@ function questionCoverage(question, sources) {
  * @property {string[]} sentences - The sentences that abstain
  * @property {number|null} coverage - Share of the question's content words
  *   found in the sources; null without a question
- * @property {boolean|null} covered - coverage >= minCoverage; null without a question
+ * @property {boolean|null} covered - coverage >= minCoverage, and for a
+ *   question that asks for a date ("When did…", "What year…"), the sources
+ *   hold a date; null without a question
+ * @property {'date'} [missing] - Set when the sources have the question's
+ *   words but not the date it asks for
  * @property {'answered'|'abstained'|'correct_abstention'|'unneeded_abstention'|'should_abstain'} verdict
  *   - Without a question: 'answered' or 'abstained'. With one:
  *   'correct_abstention' (abstained, sources don't cover the question),
@@ -194,7 +253,14 @@ function checkAbstention({ answer, sources, question, minCoverage = 0.5 }) {
   const abstained = sentences.length > 0;
   const partial = abstained && sentences.length < all.length;
   const coverage = question ? questionCoverage(question, sources) : null;
-  const covered = coverage === null ? null : coverage >= minCoverage;
+  let covered = coverage === null ? null : coverage >= minCoverage;
+  // Right topic, no date: "When did the policy take effect?" against a
+  // policy that never says when. Abstaining is right there.
+  let missing;
+  if (covered && !sourcesHoldAsked(question, sources)) {
+    covered = false;
+    missing = 'date';
+  }
 
   let verdict;
   if (covered === null) verdict = abstained ? 'abstained' : 'answered';
@@ -202,7 +268,21 @@ function checkAbstention({ answer, sources, question, minCoverage = 0.5 }) {
     verdict = covered ? 'unneeded_abstention' : 'correct_abstention';
   else verdict = covered ? 'answered' : 'should_abstain';
 
-  return { abstained, partial, sentences, coverage, covered, verdict };
+  return {
+    abstained,
+    partial,
+    sentences,
+    coverage,
+    covered,
+    ...(missing && { missing }),
+    verdict,
+  };
 }
 
-module.exports = { checkAbstention, isAbstention, isScope, questionCoverage };
+module.exports = {
+  checkAbstention,
+  isAbstention,
+  isScope,
+  questionCoverage,
+  askedFor,
+};

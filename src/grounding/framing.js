@@ -13,7 +13,7 @@
 
 // Who an answer refers the reader to
 const CONTACT =
-  "(?:(?:your|the|a|an|their|our)\\s+)?(?:(?:line\\s+)?manager|supervisor|team\\s+lead|lead|boss|hr|human\\s+resources|it|it\\s+support|support|help\\s*desk|service\\s+desk|admin|administrator|people\\s+team|payroll|legal|facilities|office\\s+manager|landlord|doctor|lawyer|accountant|someone|the\\s+relevant\\s+team)";
+  "(?:(?:your|the|a|an|their|our)\\s+)?(?:(?:line\\s+)?manager|supervisor|team\\s+lead|lead|boss|hr|human\\s+resources|it|it\\s+support|support|help\\s*desk|service\\s+desk|admin|administrator|people\\s+team|payroll|legal|facilities|office\\s+manager|landlord|doctor|lawyer|accountant|someone|finance|benefits|(?:hr|it|legal|payroll|people|facilities|finance|benefits|security|compliance|operations)\\s+(?:team|department|dept|office)|(?:the\\s+)?relevant\\s+(?:team|department|office))";
 
 // A trailing clause that only says the sources lack it: "that isn't
 // included here", "not covered in these documents"

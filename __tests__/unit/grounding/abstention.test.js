@@ -214,3 +214,64 @@ describe("checkAnswer and abstentions", () => {
     });
   });
 });
+
+// KolmoPDF: a near miss, a source on the right topic without the date the
+// question asks for. Abstaining is right; an answer from neighbouring facts
+// is not.
+describe("near miss: right topic, no date", () => {
+  const { checkAbstention, askedFor } = require("../../../src/grounding/abstention");
+  const QUESTION = "When did the sixteen-week parental leave policy take effect?";
+  const NO_DATE = [
+    "Employees receive sixteen weeks of paid parental leave. The policy is reviewed every year by HR.",
+  ];
+  const DATED = [
+    "Employees receive sixteen weeks of paid parental leave. The policy took effect on 1 March 2024.",
+  ];
+
+  test.each([
+    ["When did the policy take effect?", "date"],
+    ["What year was remote work introduced?", "date"],
+    ["Since when are dogs allowed?", "date"],
+    ["When can I work remotely?", null],
+    ["When is the expense deadline?", null],
+    ["How long is parental leave?", null],
+  ])("askedFor(%s) is %s", (question, kind) => {
+    expect(askedFor(question)).toBe(kind);
+  });
+
+  test("abstaining is a correct abstention", () => {
+    expect(
+      checkAbstention({
+        question: QUESTION,
+        sources: NO_DATE,
+        answer: "The documents don't say when the parental leave policy took effect.",
+      }),
+    ).toMatchObject({ covered: false, missing: "date", verdict: "correct_abstention" });
+  });
+
+  test("an answer from neighbouring facts should have abstained", () => {
+    expect(
+      checkAbstention({
+        question: QUESTION,
+        sources: NO_DATE,
+        answer: "The parental leave policy took effect when HR reviewed it last year.",
+      }).verdict,
+    ).toBe("should_abstain");
+  });
+
+  test("with the date in the sources, answering is right", () => {
+    const check = checkAbstention({
+      question: QUESTION,
+      sources: DATED,
+      answer: "It took effect on 1 March 2024.",
+    });
+    expect(check).toMatchObject({ covered: true, verdict: "answered" });
+    expect(check).not.toHaveProperty("missing");
+  });
+
+  test("'every year' is not a date", () => {
+    expect(
+      checkAbstention({ question: QUESTION, sources: NO_DATE, answer: "x" }).covered,
+    ).toBe(false);
+  });
+});
