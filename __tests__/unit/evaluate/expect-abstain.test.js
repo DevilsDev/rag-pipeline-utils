@@ -128,4 +128,35 @@ describe("expectAbstain", () => {
     expect(referral.scores.abstention).toBe(1);
     expect(referral).not.toHaveProperty("claimsBesideAbstention");
   });
+
+  it("a scope sentence with a number not in the retrieved sources counts as a claim", async () => {
+    const report = await runEvaluation(
+      [DATASET[1]],
+      pipelineAnswering({
+        "How long is parental leave?":
+          "The handbook doesn't say how long parental leave is. They only cover vacation (twenty days, or 20 days a year).",
+      }),
+    );
+    expect(report.cases[0].scores.abstention).toBe(0);
+    const right = await runEvaluation(
+      [DATASET[1]],
+      pipelineAnswering({
+        "How long is parental leave?":
+          "The handbook doesn't say how long parental leave is. They only cover paid vacation for full-time employees.",
+      }),
+    );
+    expect(right.cases[0].scores.abstention).toBe(1);
+    const numbered = await runEvaluation([DATASET[1]], {
+      run: async ({ query }) => ({
+        success: true,
+        query,
+        answer:
+          "The handbook doesn't say how long parental leave is. They only cover vacation (20 days a year).",
+        results: [
+          { id: "v", content: "Employees receive 20 days of vacation a year." },
+        ],
+      }),
+    });
+    expect(numbered.cases[0].scores.abstention).toBe(1);
+  });
 });

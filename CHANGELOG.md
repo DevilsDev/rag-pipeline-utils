@@ -16,6 +16,33 @@ page.
 
 ## [Unreleased]
 
+## [4.3.4] - 2026-12-12
+
+A patch release with no API changes. It fixes what the 4.3.3 verification
+found.
+
+### Fixed
+
+- **A scope sentence may give numbers the sources hold.** With
+  `allowAbstention`, a sentence next to an abstention that says what the
+  sources cover counted as part of the abstention only without numbers. So
+  Claude's correct answer to an out-of-scope question, "They only cover
+  remote work (a one-time home office allowance of up to 300 euros, …) and
+  paid vacation.", scored `hallucinationRate` 1 in `rag-pipeline query`.
+  Such a sentence now counts when every number in it is in the sources, in
+  `checkAnswer`, `CitationTracker`, `pipeline.run()` citations and the
+  `abstention` eval score. A number the sources don't hold ("up to 500
+  euros") is still a claim.
+
+### Documentation
+
+- The README's `toolResults` example imports `checkAnswer` and logs its
+  result, so it runs as printed. The README examples test now runs it.
+- The 4.3.3 entry below no longer names `readDocuments`, which is internal.
+  The Usage page says `RAG_PAGES_WITHOUT_TEXT` is a Node process warning
+  and shows how to catch it with `process.on("warning")`.
+- The Evaluation page describes scope sentences next to an abstention.
+
 ## [4.3.3] - 2026-12-12
 
 A patch release with no breaking API changes. It answers feedback from
@@ -37,9 +64,9 @@ structure.`, with the page when one PDF page fails (`…, page 3: …`). The
   layer were dropped silently, so a scanned PDF looked ingested. `ingest`
   and `ingest --dry-run` now end with one line per such file
   (`docs/scan.pdf: no text on pages 2-3`, or `no text on any page`).
-  `readDocuments` and `loadDocuments` emit one `RAG_PAGES_WITHOUT_TEXT`
-  warning per file, and `readDocuments` lists the pages in
-  `pagesWithoutText`.
+  `loadDocuments` emits one `RAG_PAGES_WITHOUT_TEXT` Node process warning
+  per file (corrected in 4.3.4: an earlier version of this entry named the
+  internal `readDocuments`, which the package doesn't export).
 - **Near-miss abstentions.** A question that asks when something happened
   ("When did…", "What year…", "Since when…") counts as covered only when
   the sources hold a date, a year or a month. For a policy that never says

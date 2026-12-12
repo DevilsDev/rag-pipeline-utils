@@ -281,3 +281,69 @@ describe("referral regression pair", () => {
     expect((await score("Check with payroll.")).grounded).toBe(true);
   });
 });
+
+// F-028 in the 4.3.3 verification: Claude's correct out-of-scope answer
+// summarises what the sources cover, with their numbers. The numbers are
+// checked against the sources instead of ruling the sentence out.
+describe("a scope sentence with numbers", () => {
+  const {
+    checkAbstention,
+    isScope,
+  } = require("../../../src/grounding/abstention");
+  const REMOTE = {
+    id: "remote-work.docx#0",
+    content:
+      "Remote work is allowed two days per week with manager approval. The company pays up to 300 euros once for a home office setup. Employees must use the company VPN when working remotely.",
+  };
+  const VACATION = {
+    id: "vacation.md#0",
+    content:
+      "Full-time employees receive twenty days of paid vacation per year. Expenses over 1000 euros need approval.",
+  };
+  const SCOPE =
+    "They only cover remote work (a one-time home office allowance of up to 300 euros, mandatory VPN use, and remote work of two days per week with manager approval) and paid vacation.";
+  const LIVE = `The reference documents don't say anything about bringing a dog (or any pet) to the office. ${SCOPE} For an answer, you'd need to check with your manager or HR, or look for a separate workplace or pet policy.`;
+
+  test("counts when every number is in the sources", () => {
+    expect(isScope(SCOPE, [REMOTE, VACATION])).toBe(true);
+    expect(isScope("They cover expenses up to 1,000 euros.", [VACATION])).toBe(
+      true,
+    );
+  });
+
+  test("doesn't when a number isn't, or without sources", () => {
+    expect(isScope(SCOPE.replace("300", "500"), [REMOTE, VACATION])).toBe(
+      false,
+    );
+    expect(isScope(SCOPE)).toBe(false);
+    expect(isScope("Remote work costs 300 euros.", [REMOTE])).toBe(false);
+  });
+
+  test("the live answer is grounded; with a wrong number it is not", async () => {
+    const opts = { allowAbstention: true, allowFraming: true };
+    const right = await checkAnswer({
+      answer: LIVE,
+      sources: [REMOTE, VACATION],
+      ...opts,
+    });
+    expect(right).toMatchObject({ grounded: true, unsupported: [] });
+    const wrong = await checkAnswer({
+      answer: LIVE.replace("300", "500"),
+      sources: [REMOTE, VACATION],
+      ...opts,
+    });
+    expect(wrong.grounded).toBe(false);
+    expect(wrong.unsupported).toEqual([SCOPE.replace("300", "500")]);
+    expect(
+      checkAbstention({ answer: LIVE, sources: [REMOTE, VACATION] }).sentences,
+    ).toHaveLength(2);
+  });
+
+  test("CitationTracker agrees", () => {
+    const t = new CitationTracker({
+      allowAbstention: true,
+      allowFraming: true,
+    }).track(LIVE, [REMOTE, VACATION]);
+    expect(t.hallucinationReport.hallucinationRate).toBe(0);
+  });
+});

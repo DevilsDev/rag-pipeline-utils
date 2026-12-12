@@ -38,7 +38,7 @@ const NEW_IN_4 = [
   'Correct answers stay grounded: allowAbstention and allowFraming stop "The documents don\'t say…", lead-ins and referrals from counting as hallucinations.',
   "loadDocuments() reads PDF, Word and HTML from code, with the CLI's ids. Word and HTML files with headings are chunked by section.",
   "rag-pipeline eval warns about sourceIds that match nothing in the index, and fails when none match.",
-  '4.3.1 to 4.3.3: more referrals count as framing ("Check with HR."), ingest names the file it failed on and lists PDF pages with no text, and near-miss abstentions are caught.',
+  "4.3.1 to 4.3.4: more referrals and scope sentences count as part of an abstention, ingest names the file it failed on and lists PDF pages with no text, and near-miss abstentions are caught.",
 ];
 
 // Same example as the README "Quick start". It runs in the test suite
@@ -197,9 +197,9 @@ function NewIn4() {
           </div>
           <Link
             className="button button--secondary button--lg"
-            to="/blog/v4-3-3-release"
+            to="/blog/v4-3-4-release"
           >
-            Read the 4.3.3 post
+            Read the 4.3.4 post
           </Link>
         </div>
       </div>

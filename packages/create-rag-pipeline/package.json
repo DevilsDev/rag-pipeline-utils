@@ -1,6 +1,6 @@
 {
   "name": "create-rag-pipeline",
-  "version": "4.3.3",
+  "version": "4.3.4",
   "description": "npm create rag-pipeline: starter projects for @devilsdev/rag-pipeline-utils with Next.js and the AI SDK, Mastra, or Cloudflare Workers.",
   "keywords": [
     "rag",

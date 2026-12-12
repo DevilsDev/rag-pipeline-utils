@@ -49,8 +49,8 @@ const round = (value) => Math.round(value * 10000) / 10000;
  * ("Please check with HR."). "The handbook doesn't say. It took effect last
  * year." abstains and still claims something.
  */
-function abstentionOf(answer) {
-  const { abstained, sentences } = checkAbstention({ answer });
+function abstentionOf(answer, sources) {
+  const { abstained, sentences } = checkAbstention({ answer, sources });
   if (!abstained) return { abstained, claims: [] };
   const abstaining = new Set(sentences);
   const claims = splitSentences(answer).filter(
@@ -60,8 +60,8 @@ function abstentionOf(answer) {
 }
 
 /** The case record's abstained, and the claims next to an expected one */
-function abstentionRecord(testCase, answer) {
-  const { abstained, claims } = abstentionOf(answer);
+function abstentionRecord(testCase, answer, sources) {
+  const { abstained, claims } = abstentionOf(answer, sources);
   return {
     abstained,
     ...(testCase.expectAbstain && abstained && claims.length > 0 && {
@@ -90,7 +90,10 @@ function scoreCase(testCase, result) {
   ) {
     // An expected abstention passes only on its own: an answer that
     // abstains and then claims something anyway scores 0.
-    const { abstained, claims } = abstentionOf(result.answer);
+    const { abstained, claims } = abstentionOf(
+      result.answer,
+      (result.results || []).filter(Boolean),
+    );
     scores.abstention =
       abstained === testCase.expectAbstain &&
       !(testCase.expectAbstain && claims.length > 0)
@@ -223,7 +226,11 @@ async function runEvaluation(dataset, pipeline, options = {}) {
       ...(success &&
         typeof testCase.expectAbstain === 'boolean' &&
         typeof result.answer === 'string' &&
-        abstentionRecord(testCase, result.answer)),
+        abstentionRecord(
+          testCase,
+          result.answer,
+          (result.results || []).filter(Boolean),
+        )),
       durationMs: Date.now() - started,
     });
     results[index] = record;
