@@ -23,9 +23,38 @@ async function importUnpdf() {
 }
 
 /**
+ * An error that names the file, and the page when there is one: "Could not
+ * read docs/handbook.pdf, page 3: Invalid PDF structure." It keeps the
+ * original error as `cause` and its `code`, and sets `file` and `page`.
+ */
+function readError(filePath, page, error) {
+  const where = page ? `${filePath}, page ${page}` : filePath;
+  const reason = (error && error.message) || String(error);
+  const wrapped = new Error(`Could not read ${where}: ${reason}`, {
+    cause: error,
+  });
+  if (error && error.code) wrapped.code = error.code;
+  wrapped.file = filePath;
+  if (page) wrapped.page = page;
+  return wrapped;
+}
+
+// The text of one page, as unpdf's extractText gives it
+async function pageText(pdf, pageNumber) {
+  const page = await pdf.getPage(pageNumber);
+  const content = await page.getTextContent();
+  return content.items
+    .filter((item) => item.str != null)
+    .map((item) => item.str + (item.hasEOL ? '\n' : ''))
+    .join('');
+}
+
+/**
  * PDFLoader reads the text layer of a PDF, one document per page, so every
  * chunk knows the page it came from. Scanned pages without a text layer
- * yield no chunks: run OCR on them first.
+ * yield no chunks: run OCR on them first. Each page entry says whether it
+ * had text (`metadata.noText`), so callers can report those pages.
+ * A file or page that can't be read fails with an error that names it.
  * Implements the Loader interface.
  */
 class PDFLoader {
@@ -40,30 +69,44 @@ class PDFLoader {
   /**
    * Load and extract text from a PDF file
    * @param {string} filePath - Path to .pdf file
-   * @returns {Promise<Array<{ metadata: { page: number }, chunk(): string[] }>>}
+   * @returns {Promise<Array<{ metadata: { page: number, noText?: true }, chunk(): string[] }>>}
    *   One entry per page, pages counted from 1
    * @throws {Error} code MISSING_DEPENDENCY when the optional `unpdf` peer
-   *   dependency is not installed
+   *   dependency is not installed; otherwise an error whose message names
+   *   the file, and the page when one page failed (`error.file`,
+   *   `error.page`, the original error as `error.cause`)
    */
   async load(filePath) {
     const absPath = path.resolve(filePath);
     const raw = await fs.readFile(absPath);
-    const { extractText, getDocumentProxy } = await this._importUnpdf();
-    const pdf = await getDocumentProxy(new Uint8Array(raw));
-    let pages;
+    const { getDocumentProxy } = await this._importUnpdf();
+    let pdf;
     try {
-      ({ text: pages } = await extractText(pdf, { mergePages: false }));
+      // verbosity 0: errors only, not pdf.js's "Indexing all PDF objects"
+      pdf = await getDocumentProxy(new Uint8Array(raw), { verbosity: 0 });
+    } catch (error) {
+      throw readError(filePath, undefined, error);
+    }
+    const pages = [];
+    try {
+      for (let page = 1; page <= pdf.numPages; page++) {
+        try {
+          pages.push(await pageText(pdf, page));
+        } catch (error) {
+          throw readError(filePath, page, error);
+        }
+      }
     } finally {
       await pdf.destroy?.();
     }
 
     let remaining = MAX_LEN;
-    return pages.map((pageText, i) => {
-      let text = String(pageText || '').replace(/\s+/g, ' ').trim();
-      text = text.slice(0, Math.max(0, remaining));
+    return pages.map((rawText, i) => {
+      const full = String(rawText || '').replace(/\s+/g, ' ').trim();
+      const text = full.slice(0, Math.max(0, remaining));
       remaining -= text.length;
       return {
-        metadata: { page: i + 1 },
+        metadata: full ? { page: i + 1 } : { page: i + 1, noText: true },
         chunk: () => this._chunkText(text),
       };
     });

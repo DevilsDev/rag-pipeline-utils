@@ -181,7 +181,7 @@ await retriever.store(
 const pipeline = createRagPipeline({ embedder, retriever });
 ```
 
-Ids are `<source>#<chunk>`, with `source` relative to the working directory (or to `baseDir`: `loadDocuments("./docs", { baseDir })`), the same ids `rag-pipeline ingest` stores. So an eval case's `sourceIds: ["docs/vacation.md"]` matches them. PDF chunks also carry `metadata.page`. In a folder, `.pdf` and `.docx` files are skipped with one `RAG_SKIPPED_MISSING_PEER` warning per type when their parser isn't installed; an `.html` file without jsdom, or a single `.pdf` or `.docx` file without its parser, throws an error with code `MISSING_DEPENDENCY`.
+Ids are `<source>#<chunk>`, with `source` relative to the working directory (or to `baseDir`: `loadDocuments("./docs", { baseDir })`), the same ids `rag-pipeline ingest` stores. So an eval case's `sourceIds: ["docs/vacation.md"]` matches them. PDF chunks also carry `metadata.page`. In a folder, `.pdf` and `.docx` files are skipped with one `RAG_SKIPPED_MISSING_PEER` warning per type when their parser isn't installed; an `.html` file without jsdom, or a single `.pdf` or `.docx` file without its parser, throws an error with code `MISSING_DEPENDENCY`. A file that can't be read throws an error that names it (`error.file`), and the page for a PDF page that failed (`error.page`). A PDF with pages that give no text, such as scanned pages, gets one `RAG_PAGES_WITHOUT_TEXT` warning (new in 4.3.3).
 
 ### **Querying & Response Generation**
 

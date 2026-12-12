@@ -16,6 +16,54 @@ page.
 
 ## [Unreleased]
 
+## [4.3.3] - 2026-12-12
+
+A patch release with no breaking API changes. It answers feedback from
+users of 4.3.2: ingestion now says which file and page failed and which PDF
+pages gave no text, and abstention checks catch near misses. Two scores can
+change: `checkAbstention` on "When did…" questions, and the `abstention`
+eval metric for an answer that abstains and then claims something.
+
+### Fixed
+
+- **Ingestion names the file it failed on.** A file that can't be read
+  stopped `ingest` with the parser's message only ("Invalid PDF
+  structure."). It now says `Could not read docs/handbook.pdf: Invalid PDF
+structure.`, with the page when one PDF page fails (`…, page 3: …`). The
+  error keeps its `code`, sets `file` and `page`, and has the original error
+  as `cause`. pdf.js's "Indexing all PDF objects" notice is no longer
+  printed. As before, nothing is stored when a file fails.
+- **PDF pages with no text are reported.** Scanned pages without a text
+  layer were dropped silently, so a scanned PDF looked ingested. `ingest`
+  and `ingest --dry-run` now end with one line per such file
+  (`docs/scan.pdf: no text on pages 2-3`, or `no text on any page`).
+  `readDocuments` and `loadDocuments` emit one `RAG_PAGES_WITHOUT_TEXT`
+  warning per file, and `readDocuments` lists the pages in
+  `pagesWithoutText`.
+- **Near-miss abstentions.** A question that asks when something happened
+  ("When did…", "What year…", "Since when…") counts as covered only when
+  the sources hold a date, a year or a month. For a policy that never says
+  when it took effect, "The documents don't say when" is now a
+  `correct_abstention`, not `unneeded_abstention`, and an answer built from
+  nearby facts is `should_abstain`. `checkAbstention` sets `missing: "date"`
+  then.
+- **An expected abstention must abstain only.** In `evaluate` and
+  `rag-pipeline eval`, an `expectAbstain: true` case scored 1 when the
+  answer abstained and then claimed something anyway. It now scores 0, and
+  the case lists those sentences in `claimsBesideAbstention`. Scope
+  sentences and referrals ("Please check with HR.") don't count.
+- **Team and department referrals count as framing.** With `allowFraming`,
+  "Ask the legal team." and "Check with the HR department." now make no
+  claim, like "Check with legal." A referral that says what the department
+  does ("Check with facilities, who handle pet requests.") is still a claim.
+
+### Documentation
+
+- The README says PDF and Word files need `npm install unpdf mammoth`, and
+  that scanned PDFs need OCR first: the library doesn't run OCR.
+- The Evaluation page says framing doesn't judge whether a referral points
+  to the right people, and suggests near-miss questions for `expectAbstain`.
+
 ## [4.3.2] - 2026-12-08
 
 A patch release with no API changes. A recheck of 4.3.1 found that

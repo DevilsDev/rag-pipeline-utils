@@ -139,7 +139,13 @@ async function embedAndStore({
  * @param {boolean} [params.rebuild=false] - Discard the existing index first
  * @returns {Promise<{files: number, chunks: number, totalChunks: number, sources: string[]}>}
  */
-async function ingest({ config, configDir, inputPath, rebuild = false }) {
+async function ingest({
+  config,
+  configDir,
+  inputPath,
+  rebuild = false,
+  warnNoText = true,
+}) {
   const components = buildComponents(config, { configDir });
   const embedder = await embedderOrNone(components);
   const store = requireStage(components, "retriever");
@@ -148,7 +154,7 @@ async function ingest({ config, configDir, inputPath, rebuild = false }) {
       `Retriever "${components.names.retriever}" cannot store documents. Use "file-store".`,
     );
   }
-  if (!embedder) return ingestText({ store, configDir, inputPath, rebuild });
+  if (!embedder) return ingestText({ store, configDir, inputPath, rebuild, warnNoText });
 
   assertEmbedderFits(components);
   const embedderName = components.names.embedder;
@@ -162,7 +168,10 @@ async function ingest({ config, configDir, inputPath, rebuild = false }) {
     );
   }
 
-  const documents = await readDocuments(inputPath, { baseDir: configDir });
+  const documents = await readDocuments(inputPath, {
+    baseDir: configDir,
+    warnNoText,
+  });
   for (const { source } of documents) await store.removeBySource?.(source);
 
   let entries = documents.flatMap(({ source, chunks, pages }) =>
@@ -195,16 +204,37 @@ async function ingest({ config, configDir, inputPath, rebuild = false }) {
     chunks: documents.reduce((n, d) => n + d.chunks.length, 0),
     totalChunks: (await store.size?.()) ?? vectors.length,
     sources: documents.map((d) => d.source),
+    withoutText: withoutText(documents),
   };
+}
+
+/** Files with pages that gave no text (scanned PDF pages), with those pages */
+function withoutText(documents) {
+  return documents
+    .filter((d) => d.pagesWithoutText)
+    .map((d) => ({
+      source: d.source,
+      pages: d.pagesWithoutText,
+      chunks: d.chunks.length,
+    }));
 }
 
 /**
  * ingest() into a retriever that embeds text itself, with no embedder: the
  * chunks are stored as text, without vectors.
  */
-async function ingestText({ store, configDir, inputPath, rebuild }) {
+async function ingestText({
+  store,
+  configDir,
+  inputPath,
+  rebuild,
+  warnNoText,
+}) {
   if (rebuild) await store.clear?.();
-  const documents = await readDocuments(inputPath, { baseDir: configDir });
+  const documents = await readDocuments(inputPath, {
+    baseDir: configDir,
+    warnNoText,
+  });
   for (const { source } of documents) await store.removeBySource?.(source);
   const entries = documents.flatMap(({ source, chunks, pages }) =>
     chunks.map((content, i) => ({
@@ -219,6 +249,7 @@ async function ingestText({ store, configDir, inputPath, rebuild }) {
     chunks: entries.length,
     totalChunks: (await store.size?.()) ?? entries.length,
     sources: documents.map((d) => d.source),
+    withoutText: withoutText(documents),
   };
 }
 

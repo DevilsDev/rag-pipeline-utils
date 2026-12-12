@@ -52,7 +52,7 @@ The CLI's built-in `auto` loader (`rag-pipeline ingest <path>`) reads:
 - `.docx` (new in 4.1.0; needs `npm install mammoth`)
 - Whole directories of these files
 
-Other formats, such as `.doc`, `.pptx` and scanned PDFs without a text layer, are not read by `ingest`. Extract the text yourself, then chunk, embed and store it from your own code. A loader plugin does not do this: the pipeline calls `load()` with no arguments before each run and does not use what it returns, and `ingest` does not use a configured loader.
+Other formats, such as `.doc`, `.pptx` and scanned PDFs without a text layer, are not read by `ingest`. `ingest` lists the PDF pages that gave no text, so you can find scanned pages; run OCR on them first, for example with [OCRmyPDF](https://ocrmypdf.readthedocs.io/), and ingest the result. Extract the text yourself, then chunk, embed and store it from your own code. A loader plugin does not do this: the pipeline calls `load()` with no arguments before each run and does not use what it returns, and `ingest` does not use a configured loader.
 
 ---
 

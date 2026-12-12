@@ -230,3 +230,54 @@ describe.each([
     expect(r.grounded).toBe(true);
   });
 });
+
+// KolmoPDF's regression pair: the same valid referral in two wordings
+// scores alike; a referral that also claims something about the department
+// fails. Whether the department fits the question is not judged (see the
+// Evaluation page): "Check with payroll." makes no claim either.
+describe("referral regression pair", () => {
+  const SOURCES = [RETURNS];
+  const ABSTAIN =
+    "The documents don't say anything about bringing a dog to the office.";
+  const score = (referral) =>
+    checkAnswer({
+      answer: `${ABSTAIN} ${referral}`,
+      sources: SOURCES,
+      allowAbstention: true,
+      allowFraming: true,
+    });
+
+  test("two wordings of the same referral score alike", async () => {
+    const polite = await score("I'd suggest checking with HR for the answer.");
+    const bare = await score("Check with HR.");
+    for (const check of [polite, bare]) {
+      expect(check).toMatchObject({
+        grounded: true,
+        groundedness: 1,
+        unsupported: [],
+      });
+    }
+  });
+
+  test.each([
+    "Check with the HR department.",
+    "Ask the legal team.",
+    "Please check with the relevant department.",
+  ])("a team or department is a referral too: %s", async (referral) => {
+    expect((await score(referral)).grounded).toBe(true);
+  });
+
+  test("a referral that says what the department does is checked as a claim", async () => {
+    const check = await score(
+      "Check with facilities, who handle pet requests for the office.",
+    );
+    expect(check.grounded).toBe(false);
+    expect(check.unsupported).toEqual([
+      "Check with facilities, who handle pet requests for the office.",
+    ]);
+  });
+
+  test("whether the department fits is not judged", async () => {
+    expect((await score("Check with payroll.")).grounded).toBe(true);
+  });
+});

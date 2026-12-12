@@ -105,4 +105,27 @@ describe("expectAbstain", () => {
   it("is one of the evaluation metrics", () => {
     expect(EVALUATION_METRICS).toContain("abstention");
   });
+
+  // KolmoPDF: an answer assembled from neighbouring facts next to an
+  // abstention must not pass as one.
+  it("scores 0 when the answer abstains and then claims something anyway", async () => {
+    const report = await runEvaluation(
+      [DATASET[1], { ...DATASET[1], id: "referral", prompt: "Referral?" }],
+      pipelineAnswering({
+        "How long is parental leave?":
+          "The handbook doesn't say how long parental leave is. It is probably sixteen weeks, like vacation.",
+        "Referral?":
+          "The handbook doesn't say how long parental leave is. They cover only vacation. Please check with HR.",
+      }),
+    );
+    const [claims, referral] = report.cases;
+    expect(claims).toMatchObject({
+      abstained: true,
+      claimsBesideAbstention: ["It is probably sixteen weeks, like vacation."],
+      scores: expect.objectContaining({ abstention: 0 }),
+    });
+    // Scope sentences and referrals are part of a clean abstention
+    expect(referral.scores.abstention).toBe(1);
+    expect(referral).not.toHaveProperty("claimsBesideAbstention");
+  });
 });
