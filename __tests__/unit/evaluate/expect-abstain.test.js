@@ -121,9 +121,7 @@ describe("expectAbstain", () => {
     const [claims, referral] = report.cases;
     expect(claims).toMatchObject({
       abstained: true,
-      claimsBesideAbstention: [
-        "It is probably sixteen weeks, like vacation.",
-      ],
+      claimsBesideAbstention: ["It is probably sixteen weeks, like vacation."],
       scores: expect.objectContaining({ abstention: 0 }),
     });
     // Scope sentences and referrals are part of a clean abstention

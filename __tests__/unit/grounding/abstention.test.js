@@ -219,8 +219,12 @@ describe("checkAnswer and abstentions", () => {
 // question asks for. Abstaining is right; an answer from neighbouring facts
 // is not.
 describe("near miss: right topic, no date", () => {
-  const { checkAbstention, askedFor } = require("../../../src/grounding/abstention");
-  const QUESTION = "When did the sixteen-week parental leave policy take effect?";
+  const {
+    checkAbstention,
+    askedFor,
+  } = require("../../../src/grounding/abstention");
+  const QUESTION =
+    "When did the sixteen-week parental leave policy take effect?";
   const NO_DATE = [
     "Employees receive sixteen weeks of paid parental leave. The policy is reviewed every year by HR.",
   ];
@@ -244,9 +248,14 @@ describe("near miss: right topic, no date", () => {
       checkAbstention({
         question: QUESTION,
         sources: NO_DATE,
-        answer: "The documents don't say when the parental leave policy took effect.",
+        answer:
+          "The documents don't say when the parental leave policy took effect.",
       }),
-    ).toMatchObject({ covered: false, missing: "date", verdict: "correct_abstention" });
+    ).toMatchObject({
+      covered: false,
+      missing: "date",
+      verdict: "correct_abstention",
+    });
   });
 
   test("an answer from neighbouring facts should have abstained", () => {
@@ -254,7 +263,8 @@ describe("near miss: right topic, no date", () => {
       checkAbstention({
         question: QUESTION,
         sources: NO_DATE,
-        answer: "The parental leave policy took effect when HR reviewed it last year.",
+        answer:
+          "The parental leave policy took effect when HR reviewed it last year.",
       }).verdict,
     ).toBe("should_abstain");
   });
@@ -271,7 +281,8 @@ describe("near miss: right topic, no date", () => {
 
   test("'every year' is not a date", () => {
     expect(
-      checkAbstention({ question: QUESTION, sources: NO_DATE, answer: "x" }).covered,
+      checkAbstention({ question: QUESTION, sources: NO_DATE, answer: "x" })
+        .covered,
     ).toBe(false);
   });
 });

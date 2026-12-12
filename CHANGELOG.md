@@ -29,7 +29,7 @@ eval metric for an answer that abstains and then claims something.
 - **Ingestion names the file it failed on.** A file that can't be read
   stopped `ingest` with the parser's message only ("Invalid PDF
   structure."). It now says `Could not read docs/handbook.pdf: Invalid PDF
-  structure.`, with the page when one PDF page fails (`…, page 3: …`). The
+structure.`, with the page when one PDF page fails (`…, page 3: …`). The
   error keeps its `code`, sets `file` and `page`, and has the original error
   as `cause`. pdf.js's "Indexing all PDF objects" notice is no longer
   printed. As before, nothing is stored when a file fails.

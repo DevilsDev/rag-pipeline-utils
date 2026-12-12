@@ -155,7 +155,9 @@ describe("PDF pages with no text", () => {
     expect(doc.chunks).toEqual([]);
     expect(doc.pagesWithoutText.length).toBeGreaterThan(0);
     expect(warnings).toHaveLength(1);
-    expect(warnings[0].message).toMatch(/^docs\/blank\.pdf: no text on any page/);
+    expect(warnings[0].message).toMatch(
+      /^docs\/blank\.pdf: no text on any page/,
+    );
   });
 
   test("a PDF with text on every page gets no warning or list", async () => {
@@ -221,10 +223,7 @@ describe("rag-pipeline ingest", () => {
   });
 
   test("--dry-run prints them too", async () => {
-    await handleIngest(
-      { config: configPath, dryRun: true },
-      file("blank.pdf"),
-    );
+    await handleIngest({ config: configPath, dryRun: true }, file("blank.pdf"));
     expect(lines).toEqual([
       "🧪 Dry run: would ingest 1 file(s)",
       "  docs/blank.pdf (0 chunks)",
