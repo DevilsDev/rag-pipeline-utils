@@ -138,6 +138,11 @@ class EnhancedCLI {
       .description("Load, embed and index documents")
       .argument("<path>", "File or directory (.md, .html, .csv, .txt)")
       .option("--rebuild", "Discard the existing index before ingesting")
+      .option(
+        "--min-page-chars <n>",
+        "Leave out PDF pages with fewer characters (default 50, or ingest.minPageChars; 0: only empty pages)",
+        parseNonNegativeInt,
+      )
       .action(async (inputPath, options) => {
         await handlers
           .ingest()

@@ -16,6 +16,56 @@ page.
 
 ## [Unreleased]
 
+### Changed
+
+- **PDF pages with too little text are left out of the index** (#308).
+  Since 4.3.3, `ingest` reported PDF pages that gave no text at all. A
+  scanned page that carries a folio, a stamp or a header line gives a few
+  characters, passed that check and went into the index as a chunk that
+  holds little more than a page number. Now each page's character count is
+  kept, and a page under a floor of 50 characters is flagged low-text, left
+  out of the index and reported with the same advice as an empty page: run
+  OCR on the file (for example with OCRmyPDF), then ingest it again. Set the
+  floor with `--min-page-chars <n>`, `ingest.minPageChars` in
+  `.ragrc.json`, or `minPageChars` in `loadDocuments`; `0` keeps the 4.3
+  behaviour. The library gives one `RAG_PAGES_LOW_TEXT` warning per file,
+  with each page's count. The idea and the threshold come from Kamal
+  Mosadegh's [pdf-slice](https://github.com/kamalmosadegh/pdf-slice).
+  **Behaviour change:** pages that were indexed as a short chunk (under 50
+  characters) are now left out, so an index rebuilt after upgrading can have
+  fewer chunks, and the chunk numbers in the ids of a PDF after such a page
+  move down.
+- **`ingest --dry-run` accounts for every PDF page.** It prints one line per
+  page with its character count and what became of it (indexed, no text,
+  low text or past the character limit), so that pages = pages indexed +
+  pages flagged. `ingest --verbose` prints the same lines.
+
+### Fixed
+
+- **PDF pages past the 1,000,000-character limit are reported.** A file
+  keeps at most 1,000,000 characters of text, and the pages after that point
+  were dropped without a message. They are now flagged `truncated`, the dry
+  run's file line says the file hit the limit, `ingest` ends with a line for
+  the file, and the library gives a `RAG_PAGES_TRUNCATED` warning.
+
+- **A scope sentence's numbers are checked with what they belong to, and
+  number words count.** Since 4.3.4 a sentence next to an abstention that
+  says what the sources cover could give numbers, and counted as part of
+  the abstention when each number appeared anywhere in the sources. So
+  "They only cover remote work (a one-time home office allowance of up to
+  180 euros, …)" passed because 180 euros is the hotel rate, and number
+  words were not read at all: "paid vacation of fifty days per year"
+  passed with fifty in no source, and "2 days per week" failed against a
+  source that says "two days". Now each number, in digits or in words, must
+  be stated, with its unit, in the source sentence about the same thing as
+  the clause that gives it. A number on another policy or in no source
+  makes the sentence a claim, checked as usual. This applies in
+  `checkAnswer`, `CitationTracker`, `pipeline.run()` citations and the
+  `abstention` eval score. A scope sentence with a number word ("They cover
+  two topics…") that counted before may now be checked as a claim. Thanks
+  to KolmoPDF for the regression idea: assert the amount and its policy
+  together.
+
 ## [4.3.4] - 2026-12-12
 
 A patch release with no API changes. It fixes what the 4.3.3 verification

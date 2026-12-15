@@ -6,7 +6,7 @@ const fg = require('fast-glob');
 const { MarkdownLoader } = require('./markdown-loader.js');
 const { HTMLLoader } = require('./html-loader.js');
 const { CSVLoader } = require('./csv-loader.js');
-const { PDFLoader } = require('./pdf-loader.js');
+const { PDFLoader, MAX_LEN } = require('./pdf-loader.js');
 const { DOCXLoader } = require('./docx-loader.js');
 
 const textLoader = {
@@ -47,6 +47,48 @@ const SUPPORTED_EXTENSIONS = Object.keys(LOADERS_BY_EXTENSION);
 const SKIPPED_WITHOUT_PEER = new Set(['.pdf', '.docx']);
 const SKIPPED_PEER_WARNING = 'RAG_SKIPPED_MISSING_PEER';
 const NO_TEXT_WARNING = 'RAG_PAGES_WITHOUT_TEXT';
+const LOW_TEXT_WARNING = 'RAG_PAGES_LOW_TEXT';
+const TRUNCATED_WARNING = 'RAG_PAGES_TRUNCATED';
+const OCR_ADVICE =
+  'Scanned pages have no text layer: run OCR on the file first, for example with OCRmyPDF, then ingest it again.';
+
+/**
+ * Pages with fewer characters than this are left out as low-text: a
+ * scanned page that gives only a folio, a stamp or a header line. The floor
+ * is the core check of Kamal Mosadegh's pdf-slice.
+ */
+const DEFAULT_MIN_PAGE_CHARS = 50;
+
+/** The floor from options, checked: a whole number, 0 or more. */
+function minPageCharsOf(options) {
+  const value = options.minPageChars;
+  if (value === undefined || value === null) return DEFAULT_MIN_PAGE_CHARS;
+  if (!Number.isInteger(value) || value < 0) {
+    throw new TypeError(
+      `minPageChars must be a whole number, 0 or more (got ${JSON.stringify(value)})`,
+    );
+  }
+  return value;
+}
+
+/** "page 2" or "pages 2-3, 5" */
+function pagesLabel(pages) {
+  return `page${pages.length === 1 ? '' : 's'} ${pageRanges(pages)}`;
+}
+
+/**
+ * The status of one page: 'indexed', 'no-text' (nothing to read),
+ * 'low-text' (fewer characters than the floor) or 'truncated' (past the
+ * file's character cap).
+ */
+function pageStatus(metadata, floor) {
+  if (metadata.noText) return 'no-text';
+  if (metadata.truncated) return 'truncated';
+  if (typeof metadata.chars === 'number' && metadata.chars < floor) {
+    return 'low-text';
+  }
+  return 'indexed';
+}
 
 /** "1-3, 5" for [1, 2, 3, 5] */
 function pageRanges(pages) {
@@ -83,6 +125,49 @@ function fileError(source, error) {
 }
 
 /**
+ * One warning per kind of page a file left out: no text
+ * (`RAG_PAGES_WITHOUT_TEXT`), too little text (`RAG_PAGES_LOW_TEXT`, with
+ * each page's character count) and past the character cap
+ * (`RAG_PAGES_TRUNCATED`).
+ */
+function warnAboutPages(source, entry, total, floor) {
+  const {
+    pagesWithoutText = [],
+    pagesLowText = [],
+    pagesTruncated = [],
+  } = entry;
+  if (pagesWithoutText.length > 0) {
+    const all = pagesWithoutText.length === total;
+    process.emitWarning(
+      `${source}: no text on ${all ? 'any page' : pagesLabel(pagesWithoutText)} (${pagesWithoutText.length} of ${total}). ` +
+        'Scanned pages have no text layer: run OCR on the file first, for example with OCRmyPDF.',
+      { code: NO_TEXT_WARNING },
+    );
+  }
+  if (pagesLowText.length > 0) {
+    const counts = entry.pageStats
+      .filter((p) => p.status === 'low-text')
+      .map((p) => `p.${p.page} ${p.chars}`)
+      .join(', ');
+    process.emitWarning(
+      `${source}: too little text on ${pagesLabel(pagesLowText)} (${pagesLowText.length} of ${total}; under ${floor} characters: ${counts}), left out of the index. ` +
+        OCR_ADVICE,
+      { code: LOW_TEXT_WARNING },
+    );
+  }
+  if (entry.truncated) {
+    process.emitWarning(
+      `${source}: the text passes the ${MAX_LEN.toLocaleString('en-US')}-character limit for one file` +
+        (pagesTruncated.length > 0
+          ? `; ${pagesLabel(pagesTruncated)} (${pagesTruncated.length} of ${total}) ${pagesTruncated.length === 1 ? 'was' : 'were'} left out.`
+          : '; the end of the last page was left out.') +
+        ' Split the file to index all of it.',
+      { code: TRUNCATED_WARNING },
+    );
+  }
+}
+
+/**
  * Read a file or every supported file under a directory and return its
  * chunks together with the file they came from. It keeps the source path,
  * which ingestion needs for stable chunk ids, re-ingestion and citations.
@@ -90,14 +175,22 @@ function fileError(source, error) {
  * @param {string} inputPath - File or directory
  * @param {object} [options]
  * @param {string} [options.baseDir=process.cwd()] - Sources are reported relative to this
- * @param {boolean} [options.warnNoText=true] - Emit `RAG_PAGES_WITHOUT_TEXT`
- *   warnings; the CLI turns them off and prints its own lines
- * @returns {Promise<Array<{source: string, chunks: string[], pages?: number[], pagesWithoutText?: number[]}>>}
+ * @param {number} [options.minPageChars=50] - Pages with fewer characters
+ *   (whitespace collapsed) are low-text and left out; 0 leaves out only
+ *   pages with no text
+ * @param {boolean} [options.warnNoText=true] - Emit `RAG_PAGES_WITHOUT_TEXT`,
+ *   `RAG_PAGES_LOW_TEXT` and `RAG_PAGES_TRUNCATED` warnings; the CLI turns
+ *   them off and prints its own lines
+ * @returns {Promise<Array<{source: string, chunks: string[], pages?: number[], pageStats?: Array<{page: number, chars: number, status: 'indexed'|'no-text'|'low-text'|'truncated', cut?: number}>, pagesWithoutText?: number[], pagesLowText?: number[], pagesTruncated?: number[], truncated?: true}>>}
  *   `pages` is set for files with pages (PDF): the page of each chunk, from 1.
- *   `pagesWithoutText` lists the pages that gave no text (scanned pages
- *   without a text layer); each such file also gets one
- *   `RAG_PAGES_WITHOUT_TEXT` warning. A file that can't be read fails with
- *   an error that names it, and its page when one page failed
+ *   `pageStats` gives every page's character count and status, so that
+ *   pages = pages indexed + pages flagged. `pagesWithoutText` lists the
+ *   pages that gave no text (scanned pages without a text layer),
+ *   `pagesLowText` those under `minPageChars` and `pagesTruncated` those
+ *   past the 1,000,000-character limit for one file; `truncated` is set when
+ *   the limit cut the file. Each kind gets one warning per file. A file
+ *   that can't be read fails with an error that names it, and its page when
+ *   one page failed
  */
 async function readDocuments(inputPath, options = {}) {
   const baseDir = path.resolve(options.baseDir || process.cwd());
@@ -128,6 +221,7 @@ async function readDocuments(inputPath, options = {}) {
     files = [absolute];
   }
 
+  const floor = minPageCharsOf(options);
   const documents = [];
   const skipped = new Map();
   for (const file of files) {
@@ -153,37 +247,54 @@ async function readDocuments(inputPath, options = {}) {
     }
     const chunks = [];
     const pages = [];
-    const pagesWithoutText = [];
+    const pageStats = [];
     for (const doc of loaded) {
-      if (doc.metadata?.noText) pagesWithoutText.push(doc.metadata.page);
+      const metadata = doc.metadata || {};
+      if (metadata.page !== undefined) {
+        const status = pageStatus(metadata, floor);
+        pageStats.push({
+          page: metadata.page,
+          chars: metadata.chars,
+          status,
+          ...(metadata.cut !== undefined && { cut: metadata.cut }),
+        });
+        if (status !== 'indexed') continue;
+      }
       for (const chunk of doc.chunk()) {
         const text = String(chunk).trim();
         if (!text) continue;
         chunks.push(text);
-        pages.push(doc.metadata?.page);
+        pages.push(metadata.page);
       }
     }
     const entry = pages.some((page) => page !== undefined)
       ? { source, chunks, pages }
       : { source, chunks };
+    const withStatus = (status) =>
+      pageStats.filter((p) => p.status === status).map((p) => p.page);
+    const pagesWithoutText = withStatus('no-text');
+    const pagesLowText = withStatus('low-text');
+    const pagesTruncated = withStatus('truncated');
+    if (pageStats.length > 0) entry.pageStats = pageStats;
     if (pagesWithoutText.length > 0) {
       entry.pagesWithoutText = pagesWithoutText;
     }
-    if (pagesWithoutText.length > 0 && options.warnNoText !== false) {
-      const all = pagesWithoutText.length === loaded.length;
-      process.emitWarning(
-        `${source}: no text on ${all ? 'any page' : `page${pagesWithoutText.length === 1 ? '' : 's'} ${pageRanges(pagesWithoutText)}`} (${pagesWithoutText.length} of ${loaded.length}). ` +
-          'Scanned pages have no text layer: run OCR on the file first, for example with OCRmyPDF.',
-        { code: NO_TEXT_WARNING },
-      );
+    if (pagesLowText.length > 0) entry.pagesLowText = pagesLowText;
+    if (pagesTruncated.length > 0) entry.pagesTruncated = pagesTruncated;
+    if (
+      pageStats.some((p) => p.status === 'truncated' || p.cut !== undefined)
+    ) {
+      entry.truncated = true;
+    }
+    if (options.warnNoText !== false) {
+      warnAboutPages(source, entry, loaded.length, floor);
     }
     documents.push(entry);
   }
   for (const [ext, { count, message }] of skipped) {
-    process.emitWarning(
-      `Skipped ${count} ${ext} file(s). ${message}`,
-      { code: SKIPPED_PEER_WARNING },
-    );
+    process.emitWarning(`Skipped ${count} ${ext} file(s). ${message}`, {
+      code: SKIPPED_PEER_WARNING,
+    });
   }
   return documents;
 }
@@ -226,6 +337,10 @@ function chunkMetadata(source, chunk, pages) {
  * @param {string} inputPath - File or directory
  * @param {object} [options]
  * @param {string} [options.baseDir=process.cwd()] - Sources and ids are relative to this
+ * @param {number} [options.minPageChars=50] - PDF pages with fewer
+ *   characters are left out, with a `RAG_PAGES_LOW_TEXT` warning that gives
+ *   each page's count: run OCR on the file, then load it again. 0 leaves
+ *   out only pages with no text (`RAG_PAGES_WITHOUT_TEXT`)
  * @returns {Promise<Array<{id: string, content: string, metadata: {source: string, chunk: number, page?: number}}>>}
  */
 async function loadDocuments(inputPath, options = {}) {
@@ -241,6 +356,7 @@ async function loadDocuments(inputPath, options = {}) {
 
 module.exports = {
   readDocuments,
+  DEFAULT_MIN_PAGE_CHARS,
   loadDocuments,
   chunkMetadata,
   SUPPORTED_EXTENSIONS,

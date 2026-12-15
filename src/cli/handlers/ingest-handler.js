@@ -7,6 +7,7 @@
 const { loadCliConfig } = require("../shared/config-context.js");
 const { ingest } = require("../services/rag-service.js");
 const { reportCliError } = require("../shared/cli-errors.js");
+const { DEFAULT_MIN_PAGE_CHARS } = require("../../loader/document-reader.js");
 
 /** "1-3, 5" for [1, 2, 3, 5] */
 function pageRanges(pages) {
@@ -39,6 +40,107 @@ function printWithoutText(files = []) {
   }
 }
 
+const LIMIT = "1,000,000-character limit";
+
+/**
+ * PDF pages under the character floor, one line per file with each page's
+ * count: they were left out of the index and need OCR.
+ */
+function printLowText(reports = [], floor) {
+  const files = reports
+    .map(({ source, pageStats }) => ({
+      source,
+      pages: pageStats.filter((p) => p.status === "low-text"),
+    }))
+    .filter((f) => f.pages.length > 0);
+  if (files.length === 0) return;
+  console.log(
+    `⚠️  Too little text on some PDF pages (under ${floor} characters), left out of the index. Run OCR on the file, for example with OCRmyPDF, then ingest it again:`,
+  );
+  for (const { source, pages } of files) {
+    const counts = pages.map((p) => `p.${p.page} ${p.chars}`).join(", ");
+    console.log(
+      `  ${source}: page${pages.length === 1 ? "" : "s"} ${pageRanges(pages.map((p) => p.page))} (${counts} chars)`,
+    );
+  }
+}
+
+/** Files cut at the character limit, with the pages left out. */
+function printTruncated(reports = []) {
+  const files = reports.filter((r) => r.truncated);
+  if (files.length === 0) return;
+  console.log(
+    `⚠️  Some files pass the ${LIMIT} for one file and were cut. Split them to index all of their text:`,
+  );
+  for (const { source, pageStats } of files) {
+    const left = pageStats
+      .filter((p) => p.status === "truncated")
+      .map((p) => p.page);
+    console.log(
+      `  ${source}: ${left.length > 0 ? `page${left.length === 1 ? "" : "s"} ${pageRanges(left)} left out` : "the end of the last page left out"}`,
+    );
+  }
+}
+
+const number = (n) => (typeof n === "number" ? n.toLocaleString("en-US") : "?");
+
+/** What became of one page, as its per-page line says it */
+function pageOutcome(stat, floor) {
+  switch (stat.status) {
+    case "no-text":
+      return "no text: run OCR, then re-ingest";
+    case "low-text":
+      return `low text (under ${floor}): run OCR, then re-ingest`;
+    case "truncated":
+      return `left out: past the ${LIMIT} for one file`;
+    default:
+      return stat.cut !== undefined
+        ? `indexed, cut after ${number(stat.cut)} chars at the ${LIMIT}`
+        : "indexed";
+  }
+}
+
+/**
+ * A file line with its page counts, then one line per page, so that pages =
+ * pages indexed + pages flagged:
+ *   docs/handbook.pdf (14 chunks; 3 pages: 1 indexed, 2 flagged)
+ *     p.1  1,832 chars  indexed
+ *     p.2     12 chars  low text (under 50): run OCR, then re-ingest
+ */
+function printPages(report, floor) {
+  const { pageStats } = report;
+  const indexed = pageStats.filter((p) => p.status === "indexed").length;
+  const flagged = pageStats.length - indexed;
+  console.log(
+    `  ${report.source} (${report.chunks} chunks; ${pageStats.length} page${pageStats.length === 1 ? "" : "s"}: ${indexed} indexed, ${flagged} flagged` +
+      `${report.truncated ? `; hit the ${LIMIT}` : ""})`,
+  );
+  const pageWidth = Math.max(...pageStats.map((p) => `p.${p.page}`.length));
+  const charsWidth = Math.max(...pageStats.map((p) => number(p.chars).length));
+  for (const stat of pageStats) {
+    console.log(
+      `    ${`p.${stat.page}`.padEnd(pageWidth)}  ${number(stat.chars).padStart(charsWidth)} chars  ${pageOutcome(stat, floor)}`,
+    );
+  }
+}
+
+/** Every page warning after a run: no text, low text, cut files */
+function printPageProblems(withoutText, reports, floor) {
+  printWithoutText(withoutText);
+  printLowText(reports, floor);
+  printTruncated(reports);
+}
+
+/**
+ * The character floor for PDF pages: --min-page-chars, then the config's
+ * ingest.minPageChars, then the default (50).
+ */
+function minPageCharsFor(options, config) {
+  if (options.minPageChars !== undefined) return options.minPageChars;
+  const configured = config && config.ingest && config.ingest.minPageChars;
+  return configured !== undefined ? configured : DEFAULT_MIN_PAGE_CHARS;
+}
+
 /**
  * @param {object} globalOptions - Global CLI options from program.opts()
  * @param {string} inputPath - File or directory to ingest
@@ -47,18 +149,32 @@ function printWithoutText(files = []) {
 async function handleIngest(globalOptions, inputPath, options = {}) {
   try {
     const { config, configDir } = loadCliConfig(globalOptions);
+    const minPageChars = minPageCharsFor(options, config);
 
     if (globalOptions.dryRun) {
       const { readDocuments } = require("../../loader/document-reader.js");
       const documents = await readDocuments(inputPath, {
         baseDir: configDir,
         warnNoText: false,
+        minPageChars,
       });
       console.log(`🧪 Dry run: would ingest ${documents.length} file(s)`);
       for (const doc of documents) {
-        console.log(`  ${doc.source} (${doc.chunks.length} chunks)`);
+        if (doc.pageStats) {
+          printPages(
+            {
+              source: doc.source,
+              chunks: doc.chunks.length,
+              pageStats: doc.pageStats,
+              truncated: doc.truncated,
+            },
+            minPageChars,
+          );
+        } else {
+          console.log(`  ${doc.source} (${doc.chunks.length} chunks)`);
+        }
       }
-      printWithoutText(
+      printPageProblems(
         documents
           .filter((d) => d.pagesWithoutText)
           .map((d) => ({
@@ -66,6 +182,14 @@ async function handleIngest(globalOptions, inputPath, options = {}) {
             pages: d.pagesWithoutText,
             chunks: d.chunks.length,
           })),
+        documents
+          .filter((d) => d.pageStats)
+          .map((d) => ({
+            source: d.source,
+            pageStats: d.pageStats,
+            truncated: d.truncated,
+          })),
+        minPageChars,
       );
       return;
     }
@@ -76,14 +200,21 @@ async function handleIngest(globalOptions, inputPath, options = {}) {
       inputPath,
       rebuild: Boolean(options.rebuild),
       warnNoText: false,
+      minPageChars,
     });
     console.log(
       `✅ Ingested ${summary.files} file(s), ${summary.chunks} chunk(s). ` +
         `Index now holds ${summary.totalChunks} chunk(s).`,
     );
-    printWithoutText(summary.withoutText);
+    printPageProblems(summary.withoutText, summary.pageReports, minPageChars);
     if (globalOptions.verbose) {
-      for (const source of summary.sources) console.log(`  ${source}`);
+      const reports = new Map(
+        (summary.pageReports || []).map((r) => [r.source, r]),
+      );
+      for (const source of summary.sources) {
+        if (reports.has(source)) printPages(reports.get(source), minPageChars);
+        else console.log(`  ${source}`);
+      }
     }
   } catch (error) {
     reportCliError("Ingestion failed", error, globalOptions);

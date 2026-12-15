@@ -10,6 +10,7 @@
 const {
   splitSentences,
   tokenize,
+  extractNumbers,
   STOPWORDS,
 } = require('../evaluate/scoring');
 
@@ -55,18 +56,153 @@ const SCOPE_PATTERN = new RegExp(
   'i',
 );
 
-// Numbers as written ("300", "1,000", "2.5"), without thousands separators
-function numbersIn(text) {
-  return (String(text || '').match(/\d+(?:[.,]\d+)*/g) || []).map((n) =>
-    n.replace(/,(?=\d{3}\b)/g, ''),
+// Words that give a number's unit or bound, not what it is about: "up to
+// 300 euros", "two days per week". They are not the subject of a clause.
+const UNIT_WORDS = new Set(
+  (
+    'up over under least most about around once twice per each every a an ' +
+    'day days week weeks month months year years hour hours minute minutes ' +
+    'euro euros eur dollar dollars usd pound pounds percent time times ' +
+    'maximum minimum max min total'
+  ).split(' '),
+);
+
+// Where a list of what the sources cover breaks into clauses: commas that
+// don't sit inside a number ("1,000"), semicolons, colons, "and", "or", "but"
+const CLAUSE_BREAK =
+  /(?<!\d),|,(?!\d{3}\b)|[;:]|\b(?:and|or|but|plus|while|whereas)\b/i;
+
+// Unit words that only bound a number ("up to", "per"): not checked as units
+const BOUNDS = new Set(
+  'up over under least most about around once twice per each every a an'.split(
+    ' ',
+  ),
+);
+
+/** A token as a number value ("300", "twenty" -> "20"), or null. */
+function numberOf(token) {
+  if (/^\d+$/.test(token)) return String(Number(token));
+  const { values } = extractNumbers(token);
+  return token !== 'one' && values.length === 1 ? values[0] : null;
+}
+
+/**
+ * The clauses of a scope sentence that hold a number, each with its
+ * numbers (as values, "twenty" and "20" both "20"), the unit word after
+ * each number ("days", "euros") and its subject: its other content words.
+ * The words that open the sentence ("They only cover") are left out. A
+ * clause inside brackets with no subject of its own ("(up to 300 euros)")
+ * takes the subject of the text before the bracket ("remote work").
+ */
+function numberedClauses(sentence) {
+  const text = String(sentence).replace(SCOPE_PATTERN, ' ');
+  const groups = [{ text: text.replace(/\([^()]*\)/g, ' , '), head: [] }];
+  for (const match of text.matchAll(/([^(),;]*)\(([^()]*)\)/g)) {
+    groups.push({ text: match[2], head: subjectOf(match[1]) });
+  }
+  const clauses = [];
+  for (const group of groups) {
+    for (const part of group.text.split(CLAUSE_BREAK)) {
+      const numbers = [...new Set(extractNumbers(part || '').values)];
+      if (numbers.length === 0) continue;
+      const tokens = tokenize(part);
+      const units = [];
+      tokens.forEach((token, i) => {
+        const next = tokens[i + 1];
+        if (numberOf(token) !== null && next && UNIT_WORDS.has(next)) {
+          units.push(stem(next));
+        }
+      });
+      const subject = subjectOf(part);
+      clauses.push({
+        numbers,
+        units: units.filter((u) => !BOUNDS.has(u)),
+        subject: subject.length > 0 ? subject : group.head,
+        head: group.head,
+      });
+    }
+  }
+  return clauses;
+}
+
+/** The content words of a text: no stopwords, numbers or unit words. */
+function subjectOf(text) {
+  return [
+    ...new Set(
+      tokenize(text)
+        .filter(
+          (t) =>
+            !STOPWORDS.has(t) &&
+            !UNIT_WORDS.has(t) &&
+            t !== 'one' &&
+            numberOf(t) === null,
+        )
+        .map(stem),
+    ),
+  ];
+}
+
+/** The sentences of the sources, each with its words and number values. */
+function sourceSentences(sources) {
+  return sources.flatMap((source) =>
+    splitSentences(sourceText(source)).map((text) => ({
+      words: new Set(tokenize(text).map(stem)),
+      numbers: new Set(extractNumbers(text).parts),
+    })),
   );
 }
 
 /**
+ * Whether the sources state a clause's numbers, with their unit words, for
+ * the clause's subject: in a source sentence that has every subject word,
+ * or else in each of the sentences that share the most of them (ties broken
+ * by the words before the clause's bracket). "a home office allowance of up to
+ * 180 euros" fails, because the sentence about the home office allowance
+ * says 300 and 180 is a hotel rate; "paid vacation of ten days" fails,
+ * because ten days is sick leave.
+ */
+function stated(clause, sentences) {
+  if (clause.subject.length === 0) return false;
+  const shared = (words, sentence) =>
+    words.filter((w) => sentence.words.has(w)).length;
+  const holds = (sentence) =>
+    clause.numbers.every((n) => sentence.numbers.has(n)) &&
+    clause.units.every((u) => sentence.words.has(u));
+  // A sentence with every subject word names the same thing: one of them
+  // must hold the numbers ("sick leave of ten days" against both sentences
+  // on sick leave)
+  const whole = sentences.filter(
+    (sentence) => shared(clause.subject, sentence) === clause.subject.length,
+  );
+  if (whole.length > 0) return whole.some(holds);
+  // Otherwise the closest sentences, by the clause's own words and then by
+  // the words before its bracket, must all hold them
+  let closest = [];
+  let best = [0, 0];
+  for (const sentence of sentences) {
+    const score = [
+      shared(clause.subject, sentence),
+      shared(clause.head, sentence),
+    ];
+    if (score[0] === 0) continue;
+    const order = score[0] - best[0] || score[1] - best[1];
+    if (order > 0) {
+      best = score;
+      closest = [sentence];
+    } else if (order === 0) {
+      closest.push(sentence);
+    }
+  }
+  return closest.length > 0 && closest.every(holds);
+}
+
+/**
  * Whether one sentence says what the sources cover (see SCOPE_PATTERN).
- * A sentence with a number counts only when `sources` are given and every
- * number in it appears in them: "They cover remote work (up to 300 euros
- * for a home office)" when a source says 300, not when none does.
+ * A sentence with a number, in digits or in words, counts only when
+ * `sources` are given and they state each number for what the sentence
+ * ties it to: "They cover remote work (up to 300 euros for a home office)"
+ * when a source says the home office allowance is 300 euros, not when none
+ * does or when 300 euros is a hotel rate.
  * @param {string} sentence
  * @param {Array<string|Object>} [sources]
  * @returns {boolean}
@@ -74,13 +210,11 @@ function numbersIn(text) {
 function isScope(sentence, sources) {
   const text = String(sentence || '');
   if (!SCOPE_PATTERN.test(text)) return false;
-  const numbers = numbersIn(text);
-  if (numbers.length === 0) return true;
+  const clauses = numberedClauses(text);
+  if (clauses.length === 0) return !/\d/.test(text);
   if (!sources || sources.length === 0) return false;
-  const known = new Set(
-    sources.flatMap((source) => numbersIn(sourceText(source))),
-  );
-  return numbers.every((n) => known.has(n));
+  const sentences = sourceSentences(sources);
+  return clauses.every((clause) => stated(clause, sentences));
 }
 
 /**
@@ -114,7 +248,8 @@ const QUESTION_WORDS = new Set([
 
 /** A token without a plural "s", for loose matching ("days", "policies"). */
 function stem(token) {
-  if (token.length > 4 && token.endsWith('ies')) return `${token.slice(0, -3)}y`;
+  if (token.length > 4 && token.endsWith('ies'))
+    return `${token.slice(0, -3)}y`;
   if (token.length > 4 && /(?:ss|x|z|ch|sh)es$/.test(token)) {
     return token.slice(0, -2);
   }

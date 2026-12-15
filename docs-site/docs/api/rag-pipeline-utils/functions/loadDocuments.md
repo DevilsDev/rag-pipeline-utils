@@ -26,11 +26,12 @@ eval case's `sourceIds: ["docs/vacation.md"]` matches it.
 
 ## Parameters
 
-| Parameter          | Type                        | Description                          |
-| ------------------ | --------------------------- | ------------------------------------ |
-| `inputPath`        | `string`                    | File or directory                    |
-| `options?`         | \{ `baseDir?`: `string`; \} | -                                    |
-| `options.baseDir?` | `string`                    | Sources and ids are relative to this |
+| Parameter               | Type                                                   | Description                                                                                                                                                                                                              |
+| ----------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `inputPath`             | `string`                                               | File or directory                                                                                                                                                                                                        |
+| `options?`              | \{ `baseDir?`: `string`; `minPageChars?`: `number`; \} | -                                                                                                                                                                                                                        |
+| `options.baseDir?`      | `string`                                               | Sources and ids are relative to this                                                                                                                                                                                     |
+| `options.minPageChars?` | `number`                                               | PDF pages with fewer characters are left out, with a `RAG_PAGES_LOW_TEXT` warning that gives each page's count: run OCR on the file, then load it again. 0 leaves out only pages with no text (`RAG_PAGES_WITHOUT_TEXT`) |
 
 ## Returns
 

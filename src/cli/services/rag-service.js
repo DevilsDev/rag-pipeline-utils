@@ -137,7 +137,9 @@ async function embedAndStore({
  * @param {string} params.configDir - Directory of the config file
  * @param {string} params.inputPath - File or directory to ingest
  * @param {boolean} [params.rebuild=false] - Discard the existing index first
- * @returns {Promise<{files: number, chunks: number, totalChunks: number, sources: string[]}>}
+ * @param {number} [params.minPageChars=50] - PDF pages with fewer characters
+ *   are left out as low-text (see readDocuments)
+ * @returns {Promise<{files: number, chunks: number, totalChunks: number, sources: string[], withoutText: Array, pageReports: Array}>}
  */
 async function ingest({
   config,
@@ -145,6 +147,7 @@ async function ingest({
   inputPath,
   rebuild = false,
   warnNoText = true,
+  minPageChars,
 }) {
   const components = buildComponents(config, { configDir });
   const embedder = await embedderOrNone(components);
@@ -154,7 +157,15 @@ async function ingest({
       `Retriever "${components.names.retriever}" cannot store documents. Use "file-store".`,
     );
   }
-  if (!embedder) return ingestText({ store, configDir, inputPath, rebuild, warnNoText });
+  if (!embedder)
+    return ingestText({
+      store,
+      configDir,
+      inputPath,
+      rebuild,
+      warnNoText,
+      minPageChars,
+    });
 
   assertEmbedderFits(components);
   const embedderName = components.names.embedder;
@@ -171,6 +182,7 @@ async function ingest({
   const documents = await readDocuments(inputPath, {
     baseDir: configDir,
     warnNoText,
+    minPageChars,
   });
   for (const { source } of documents) await store.removeBySource?.(source);
 
@@ -205,7 +217,24 @@ async function ingest({
     totalChunks: (await store.size?.()) ?? vectors.length,
     sources: documents.map((d) => d.source),
     withoutText: withoutText(documents),
+    pageReports: pageReports(documents),
   };
+}
+
+/**
+ * Files with pages (PDF), each with every page's character count and status
+ * ('indexed', 'no-text', 'low-text' or 'truncated'), so that pages = pages
+ * indexed + pages flagged
+ */
+function pageReports(documents) {
+  return documents
+    .filter((d) => d.pageStats)
+    .map((d) => ({
+      source: d.source,
+      chunks: d.chunks.length,
+      pageStats: d.pageStats,
+      ...(d.truncated && { truncated: true }),
+    }));
 }
 
 /** Files with pages that gave no text (scanned PDF pages), with those pages */
@@ -229,11 +258,13 @@ async function ingestText({
   inputPath,
   rebuild,
   warnNoText,
+  minPageChars,
 }) {
   if (rebuild) await store.clear?.();
   const documents = await readDocuments(inputPath, {
     baseDir: configDir,
     warnNoText,
+    minPageChars,
   });
   for (const { source } of documents) await store.removeBySource?.(source);
   const entries = documents.flatMap(({ source, chunks, pages }) =>
@@ -250,6 +281,7 @@ async function ingestText({
     totalChunks: (await store.size?.()) ?? entries.length,
     sources: documents.map((d) => d.source),
     withoutText: withoutText(documents),
+    pageReports: pageReports(documents),
   };
 }
 
