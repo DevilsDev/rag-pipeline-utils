@@ -19,7 +19,10 @@ const fixture = (name) => path.join(FIXTURES, name);
 describe("PDFLoader", () => {
   test("returns one document per page, with its page number", async () => {
     const docs = await new PDFLoader().load(fixture("handbook.pdf"));
-    expect(docs.map((d) => d.metadata)).toEqual([{ page: 1 }, { page: 2 }]);
+    expect(docs.map((d) => d.metadata)).toEqual([
+      { page: 1, chars: 66 },
+      { page: 2, chars: 63 },
+    ]);
     expect(docs.map((d) => d.chunk())).toEqual([
       ["Full-time employees receive twenty days of paid vacation per year."],
       ["Remote work is allowed two days per week with manager approval."],
@@ -165,11 +168,16 @@ describe("readDocuments and ingest with PDF and Word files", () => {
         "Remote work is allowed two days per week with manager approval.",
       ],
       pages: [1, 2],
+      pageStats: [
+        { page: 1, chars: 66, status: "indexed" },
+        { page: 2, chars: 63, status: "indexed" },
+      ],
     });
     const [docx] = await readDocuments(path.join(dir, "docs", "policy.docx"), {
       baseDir: dir,
     });
     expect(docx).not.toHaveProperty("pages");
+    expect(docx).not.toHaveProperty("pageStats");
     expect(docx.source).toBe("docs/policy.docx");
   });
 

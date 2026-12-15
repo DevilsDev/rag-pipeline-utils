@@ -199,12 +199,27 @@ rag-pipeline ingest ./docs --rebuild
 - Markdown files are chunked along their headings: each chunk holds one section, starts with the headings above it, and keeps code blocks and tables whole when they fit ([Chunking Markdown](./Concepts-Core#chunking-markdown-along-its-headings), new in 4.1.0). Ingest Markdown again after upgrading to get the new chunks.
 - Chunks are stored as `<source path>#<chunk number>`; ingesting a file again replaces its previous chunks.
 - A file that can't be read stops the ingest before anything is stored, with an error that names it, and the page for a PDF page that failed: `Ingestion failed: Could not read docs/handbook.pdf, page 3: …` (new in 4.3.3).
+- **PDF pages with too little text** are left out of the index (new in the next release). A scanned page that gives only a folio, a stamp or a header line has a few characters of text; a page with fewer than 50 characters (whitespace collapsed) is flagged low-text, like a page with no text, and `ingest` ends with a line for each such file (`docs/scan.pdf: pages 2, 4 (p.2 2, p.4 21 chars)`). Run OCR on the file, then ingest it again. Set the floor with `--min-page-chars <n>` or `ingest.minPageChars` in `.ragrc.json`; `0` flags only pages with no text, as before. The floor is the core check of [pdf-slice](https://github.com/kamalmosadegh/pdf-slice) by Kamal Mosadegh.
+- **Every PDF page is accounted for.** `ingest --dry-run`, and `ingest --verbose`, print one line per PDF page with its character count and what became of it, so that pages = pages indexed + pages flagged:
+
+  ```text
+  🧪 Dry run: would ingest 1 file(s)
+    docs/scan.pdf (2 chunks; 5 pages: 2 indexed, 3 flagged)
+      p.1  66 chars  indexed
+      p.2   2 chars  low text (under 50): run OCR, then re-ingest
+      p.3   0 chars  no text: run OCR, then re-ingest
+      p.4  21 chars  low text (under 50): run OCR, then re-ingest
+      p.5  63 chars  indexed
+  ```
+
+- A file keeps at most 1,000,000 characters of text. The pages after that point are flagged `left out: past the 1,000,000-character limit for one file`, the file's line says it hit the limit, and `ingest` ends with a line for the file. Split the file to index all of it.
 - The index records which embedder built it. Changing the embedder requires `--rebuild`, which discards the index first.
 - With a retriever that embeds text itself, the pipeline needs no embedder: `ingest` stores the chunks' text and computes no vectors, and `query` sends the question's text. See [No embedder](#no-embedder-a-retriever-that-embeds-text).
 
-| Option      | Description                                 |
-| ----------- | ------------------------------------------- |
-| `--rebuild` | Discard the existing index before ingesting |
+| Option                 | Description                                                                                                       |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `--rebuild`            | Discard the existing index before ingesting                                                                       |
+| `--min-page-chars <n>` | Leave out PDF pages with fewer characters (default 50, or `ingest.minPageChars`); `0` leaves out only empty pages |
 
 ### No embedder: a retriever that embeds text
 

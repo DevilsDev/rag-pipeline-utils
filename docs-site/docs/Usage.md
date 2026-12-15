@@ -192,6 +192,15 @@ process.on("warning", (warning) => {
 
 The message names the file and the pages. `loadDocuments` doesn't return the pages as data.
 
+PDF pages with fewer than 50 characters of text, such as a scanned page that gives only a folio or a stamp, are left out too, with one `RAG_PAGES_LOW_TEXT` warning per file that gives each page's character count: run OCR on the file, then load it again. Pass `minPageChars` to set the floor, `0` to leave out only pages with no text:
+
+```js
+const docs = await loadDocuments("./docs", { minPageChars: 20 });
+// docs/scan.pdf: too little text on page 2 (1 of 5; under 20 characters: p.2 2), left out of the index. …
+```
+
+A file keeps at most 1,000,000 characters of text; when a PDF passes that, its `RAG_PAGES_TRUNCATED` warning names the pages left out.
+
 ### **Querying & Response Generation**
 
 ```javascript

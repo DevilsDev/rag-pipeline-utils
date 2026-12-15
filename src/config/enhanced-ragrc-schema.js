@@ -264,6 +264,21 @@ const enhancedRagrcSchema = {
       },
     },
 
+    // Ingestion
+    ingest: {
+      type: "object",
+      properties: {
+        minPageChars: {
+          type: "integer",
+          minimum: 0,
+          default: 50,
+          description:
+            "PDF pages with fewer characters are left out of the index as low-text (run OCR, then ingest again); 0 leaves out only pages with no text",
+        },
+      },
+      additionalProperties: false,
+    },
+
     // Metadata
     metadata: {
       type: "object",

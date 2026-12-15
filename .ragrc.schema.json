@@ -28,6 +28,19 @@
       "description": "Components in pipeline order. At least an embedder and a retriever are needed for ingest and query.",
       "items": { "$ref": "#/definitions/pipelineEntry" }
     },
+    "ingest": {
+      "type": "object",
+      "description": "Ingestion settings.",
+      "properties": {
+        "minPageChars": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 50,
+          "description": "PDF pages with fewer characters (whitespace collapsed) are left out of the index as low-text: run OCR on the file, then ingest it again. 0 leaves out only pages with no text."
+        }
+      },
+      "additionalProperties": false
+    },
     "plugins": {
       "type": "object",
       "description": "Custom plugin modules by stage and name. Paths are relative to the configuration file; the module exports a class (constructed with the entry's config) or an object.",

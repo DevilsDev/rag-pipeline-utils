@@ -52,8 +52,12 @@ async function pageText(pdf, pageNumber) {
 /**
  * PDFLoader reads the text layer of a PDF, one document per page, so every
  * chunk knows the page it came from. Scanned pages without a text layer
- * yield no chunks: run OCR on them first. Each page entry says whether it
- * had text (`metadata.noText`), so callers can report those pages.
+ * yield no chunks: run OCR on them first. Each page entry gives its length
+ * in characters, whitespace collapsed (`metadata.chars`), and says whether
+ * it had no text (`metadata.noText`), so callers can report those pages and
+ * pages with too little text. A file keeps at most 1,000,000 characters: a
+ * page past that point gives no chunks and has `metadata.truncated`, and
+ * the page the cap falls in has `metadata.cut`, the characters it kept.
  * A file or page that can't be read fails with an error that names it.
  * Implements the Loader interface.
  */
@@ -69,7 +73,7 @@ class PDFLoader {
   /**
    * Load and extract text from a PDF file
    * @param {string} filePath - Path to .pdf file
-   * @returns {Promise<Array<{ metadata: { page: number, noText?: true }, chunk(): string[] }>>}
+   * @returns {Promise<Array<{ metadata: { page: number, chars: number, noText?: true, truncated?: true, cut?: number }, chunk(): string[] }>>}
    *   One entry per page, pages counted from 1
    * @throws {Error} code MISSING_DEPENDENCY when the optional `unpdf` peer
    *   dependency is not installed; otherwise an error whose message names
@@ -100,13 +104,21 @@ class PDFLoader {
       await pdf.destroy?.();
     }
 
+    // A file keeps at most MAX_LEN characters. A page past that point gives
+    // no chunks and says so (`truncated`), so no page goes missing unseen.
     let remaining = MAX_LEN;
     return pages.map((rawText, i) => {
-      const full = String(rawText || '').replace(/\s+/g, ' ').trim();
+      const full = String(rawText || '')
+        .replace(/\s+/g, ' ')
+        .trim();
       const text = full.slice(0, Math.max(0, remaining));
       remaining -= text.length;
+      const metadata = { page: i + 1, chars: full.length };
+      if (!full) metadata.noText = true;
+      else if (text.length === 0) metadata.truncated = true;
+      else if (text.length < full.length) metadata.cut = text.length;
       return {
-        metadata: full ? { page: i + 1 } : { page: i + 1, noText: true },
+        metadata,
         chunk: () => this._chunkText(text),
       };
     });
@@ -128,4 +140,5 @@ class PDFLoader {
 
 module.exports = {
   PDFLoader,
+  MAX_LEN,
 };

@@ -20,7 +20,7 @@ Your chatbot just told someone they get _thirty_ vacation days. The handbook say
 npm install @devilsdev/rag-pipeline-utils
 ```
 
-Node.js 22+. CommonJS, ESM and TypeScript types out of the box. To ingest PDF or Word files, also run `npm install unpdf mammoth`. Scanned PDF pages have no text layer and need OCR first, for example with [OCRmyPDF](https://ocrmypdf.readthedocs.io/): the library doesn't run OCR, and `ingest` lists the pages that gave no text.
+Node.js 22+. CommonJS, ESM and TypeScript types out of the box. To ingest PDF or Word files, also run `npm install unpdf mammoth`. Scanned PDF pages have no text layer and need OCR first, for example with [OCRmyPDF](https://ocrmypdf.readthedocs.io/): the library doesn't run OCR, and `ingest` lists the pages that gave no text or too little (under 50 characters) and leaves them out.
 
 ## New in 4.3
 

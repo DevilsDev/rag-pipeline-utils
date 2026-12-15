@@ -121,10 +121,10 @@ describe("PDF pages with no text", () => {
   test("the loader marks them", async () => {
     const docs = await new PDFLoader().load(file("scanned-pages.pdf"));
     expect(docs.map((d) => d.metadata)).toEqual([
-      { page: 1 },
-      { page: 2, noText: true },
-      { page: 3, noText: true },
-      { page: 4 },
+      { page: 1, chars: 66 },
+      { page: 2, chars: 0, noText: true },
+      { page: 3, chars: 0, noText: true },
+      { page: 4, chars: 63 },
     ]);
   });
 
@@ -139,6 +139,12 @@ describe("PDF pages with no text", () => {
         "Remote work is allowed two days per week with manager approval.",
       ],
       pages: [1, 4],
+      pageStats: [
+        { page: 1, chars: 66, status: "indexed" },
+        { page: 2, chars: 0, status: "no-text" },
+        { page: 3, chars: 0, status: "no-text" },
+        { page: 4, chars: 63, status: "indexed" },
+      ],
       pagesWithoutText: [2, 3],
     });
     expect(warnings).toEqual([
@@ -226,7 +232,8 @@ describe("rag-pipeline ingest", () => {
     await handleIngest({ config: configPath, dryRun: true }, file("blank.pdf"));
     expect(lines).toEqual([
       "🧪 Dry run: would ingest 1 file(s)",
-      "  docs/blank.pdf (0 chunks)",
+      "  docs/blank.pdf (0 chunks; 1 page: 0 indexed, 1 flagged)",
+      "    p.1  0 chars  no text: run OCR, then re-ingest",
       "⚠️  No text on some PDF pages. Scanned pages need OCR first, for example with OCRmyPDF:",
       "  docs/blank.pdf: no text on any page",
     ]);

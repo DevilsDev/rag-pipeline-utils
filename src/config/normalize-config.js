@@ -85,6 +85,7 @@ function normalizeConfig(cfg) {
 
   // Preserve known top-level fields (non-breaking)
   const known = [
+    "ingest",
     "cache",
     "limits",
     "plugins",
