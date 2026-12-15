@@ -134,7 +134,7 @@ describe("expectAbstain", () => {
       [DATASET[1]],
       pipelineAnswering({
         "How long is parental leave?":
-          "The handbook doesn't say how long parental leave is. They only cover vacation (twenty days, or 20 days a year).",
+          "The handbook doesn't say how long parental leave is. They only cover vacation (thirty days, or 30 days a year).",
       }),
     );
     expect(report.cases[0].scores.abstention).toBe(0);

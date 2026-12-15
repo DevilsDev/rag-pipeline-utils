@@ -16,6 +16,26 @@ page.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A scope sentence's numbers are checked with what they belong to, and
+  number words count.** Since 4.3.4 a sentence next to an abstention that
+  says what the sources cover could give numbers, and counted as part of
+  the abstention when each number appeared anywhere in the sources. So
+  "They only cover remote work (a one-time home office allowance of up to
+  180 euros, …)" passed because 180 euros is the hotel rate, and number
+  words were not read at all: "paid vacation of fifty days per year"
+  passed with fifty in no source, and "2 days per week" failed against a
+  source that says "two days". Now each number, in digits or in words, must
+  be stated, with its unit, in the source sentence about the same thing as
+  the clause that gives it. A number on another policy or in no source
+  makes the sentence a claim, checked as usual. This applies in
+  `checkAnswer`, `CitationTracker`, `pipeline.run()` citations and the
+  `abstention` eval score. A scope sentence with a number word ("They cover
+  two topics…") that counted before may now be checked as a claim. Thanks
+  to KolmoPDF for the regression idea: assert the amount and its policy
+  together.
+
 ## [4.3.4] - 2026-12-12
 
 A patch release with no API changes. It fixes what the 4.3.3 verification
