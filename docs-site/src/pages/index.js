@@ -35,10 +35,10 @@ const STACKBLITZ =
   "https://stackblitz.com/github/DevilsDev/rag-pipeline-utils/tree/main/examples/use-cases?file=check-your-answer.js";
 
 const NEW_IN_4 = [
-  'Correct answers stay grounded: allowAbstention and allowFraming stop "The documents don\'t say…", lead-ins and referrals from counting as hallucinations.',
-  "loadDocuments() reads PDF, Word and HTML from code, with the CLI's ids. Word and HTML files with headings are chunked by section.",
-  "rag-pipeline eval warns about sourceIds that match nothing in the index, and fails when none match.",
-  "4.3.1 to 4.3.4: more referrals and scope sentences count as part of an abstention, ingest names the file it failed on and lists PDF pages with no text, and near-miss abstentions are caught.",
+  "PDF pages with under 50 characters of text, such as a scanned page that gives only a page number, are flagged for OCR and left out of the index.",
+  "ingest --dry-run prints one line per PDF page, and pages past the character limit are reported.",
+  "In a sentence that says what the sources cover, each number is checked with the policy it belongs to, in digits or in words.",
+  "4.3 added allowFraming, loadDocuments() for PDF, Word and HTML, and a sourceIds check in rag-pipeline eval.",
 ];
 
 // Same example as the README "Quick start". It runs in the test suite
@@ -183,11 +183,11 @@ function NewIn4() {
       <div className="container">
         <div className={styles.compare}>
           <div>
-            <p className={styles.eyebrow}>New in 4.3</p>
-            <h2>Fixes from a new-user test run</h2>
+            <p className={styles.eyebrow}>New in 4.4</p>
+            <h2>Every PDF page accounted for</h2>
             <p>
-              No API breaks. Upgrading from 3.x? 4.0 removed only what 3.x
-              deprecated.
+              No code changes needed. Upgrading from 3.x? 4.0 removed only what
+              3.x deprecated.
             </p>
             <ul>
               {NEW_IN_4.map((item) => (
@@ -197,9 +197,9 @@ function NewIn4() {
           </div>
           <Link
             className="button button--secondary button--lg"
-            to="/blog/v4-3-4-release"
+            to="/blog/v4-4-release"
           >
-            Read the 4.3.4 post
+            Read the 4.4 post
           </Link>
         </div>
       </div>

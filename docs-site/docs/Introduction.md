@@ -186,14 +186,12 @@ Evaluate a test set from the command line with `rag-pipeline eval <dataset>`
 
 ---
 
-## New in 4.3
+## New in 4.4
 
-4.3 fixes what a new-user test run of 4.2.1 found. No API breaks.
-
-- **Correct answers stay grounded**: `allowAbstention` and `allowFraming` stop "The documents don't say…", lead-ins ("A few related points:") and referrals ("Please check with HR.") from counting as hallucinations. See [Evaluation](./Evaluation.md).
-- **`loadDocuments()`** reads PDF, Word and HTML files from code, with the ids `rag-pipeline ingest` uses. Word and HTML files with headings are chunked by section.
-- **`rag-pipeline eval` checks your `sourceIds`**, and fails when none match the index.
-- **4.3.1 and 4.3.2**: scope sentences and referrals ("Check with HR.", "…that isn't included here") next to an abstention stay grounded, `serve` reports the reranker, and `init` after `npx -p` prints a command that works.
+- **PDF pages with too little text stay out of the index**: a page under 50 characters, such as a scanned page that gives only a folio or a stamp, is flagged for OCR. Set the floor with `--min-page-chars`, `ingest.minPageChars` or `loadDocuments`' `minPageChars`; `0` keeps the 4.3 behaviour. See the [CLI Reference](./CLI.md).
+- **`ingest --dry-run` accounts for every PDF page**, and pages past the 1,000,000-character limit for one file are reported.
+- **Numbers in scope sentences are checked with the policy they belong to**, in digits or in words. See [Evaluation](./Evaluation.md).
+- **4.3** added `allowFraming`, `loadDocuments()` for PDF, Word and HTML files, and the `sourceIds` check in `rag-pipeline eval`.
 
 Upgrading from 3.x? 4.0 removed only what 3.x deprecated: see [Upgrading to v4.0.0](./Migration.md#upgrading-to-v400). Full details are in the [changelog](./Changelog.md).
 
