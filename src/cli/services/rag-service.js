@@ -10,6 +10,7 @@
 const { buildComponents } = require("../../config/component-factory");
 const {
   readDocuments,
+  checkPageOptions,
   chunkMetadata,
 } = require("../../loader/document-reader");
 const { embedQuery } = require("../../utils/embed-query");
@@ -139,6 +140,8 @@ async function embedAndStore({
  * @param {boolean} [params.rebuild=false] - Discard the existing index first
  * @param {number} [params.minPageChars=50] - PDF pages with fewer characters
  *   are left out as low-text (see readDocuments)
+ * @param {Object<string, number[]>} [params.keepPages=config.ingest.keepPages] -
+ *   Pages to index although they are under the floor, by source
  * @returns {Promise<{files: number, chunks: number, totalChunks: number, sources: string[], withoutText: Array, pageReports: Array}>}
  */
 async function ingest({
@@ -148,7 +151,10 @@ async function ingest({
   rebuild = false,
   warnNoText = true,
   minPageChars,
+  keepPages = config?.ingest?.keepPages,
 }) {
+  // Before --rebuild clears the index: a config mistake must not empty it.
+  checkPageOptions({ minPageChars, keepPages });
   const components = buildComponents(config, { configDir });
   const embedder = await embedderOrNone(components);
   const store = requireStage(components, "retriever");
@@ -165,6 +171,7 @@ async function ingest({
       rebuild,
       warnNoText,
       minPageChars,
+      keepPages,
     });
 
   assertEmbedderFits(components);
@@ -183,6 +190,7 @@ async function ingest({
     baseDir: configDir,
     warnNoText,
     minPageChars,
+    keepPages,
   });
   for (const { source } of documents) await store.removeBySource?.(source);
 
@@ -224,7 +232,7 @@ async function ingest({
 /**
  * Files with pages (PDF), each with every page's character count and status
  * ('indexed', 'no-text', 'low-text' or 'truncated'), so that pages = pages
- * indexed + pages flagged
+ * indexed + pages flagged; `kept` marks a short page that keepPages indexed
  */
 function pageReports(documents) {
   return documents
@@ -234,6 +242,7 @@ function pageReports(documents) {
       chunks: d.chunks.length,
       pageStats: d.pageStats,
       ...(d.truncated && { truncated: true }),
+      ...(d.keepPagesMissing && { keepPagesMissing: d.keepPagesMissing }),
     }));
 }
 
@@ -259,12 +268,14 @@ async function ingestText({
   rebuild,
   warnNoText,
   minPageChars,
+  keepPages,
 }) {
   if (rebuild) await store.clear?.();
   const documents = await readDocuments(inputPath, {
     baseDir: configDir,
     warnNoText,
     minPageChars,
+    keepPages,
   });
   for (const { source } of documents) await store.removeBySource?.(source);
   const entries = documents.flatMap(({ source, chunks, pages }) =>

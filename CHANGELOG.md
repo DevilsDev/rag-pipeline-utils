@@ -16,6 +16,21 @@ page.
 
 ## [Unreleased]
 
+### Added
+
+- **Keep a short PDF page in the index with `ingest.keepPages`.** The
+  50-character floor flags a scan that gives only its page number, and also a
+  page that is short but complete. Until now the only way to index the second
+  was to lower the floor for the whole run. List the page in `.ragrc.json`,
+  by file and original page number, and every later `ingest` keeps it, while
+  the other short pages stay flagged:
+  `"ingest": { "keepPages": { "docs/handbook.pdf": [2] } }`. `loadDocuments`
+  takes the same `keepPages`. `ingest` and `--dry-run` say which pages were
+  kept, and report a listed page that the file no longer has (the library
+  gives a `RAG_KEEP_PAGES_MISSING` warning). A page with no text can't be
+  kept. Nothing changes unless `keepPages` is set, except that the low-text
+  report now ends with a line that points to it.
+
 ## [4.4.0] - 2026-12-30
 
 A minor release with one behaviour change to know about: PDF pages with

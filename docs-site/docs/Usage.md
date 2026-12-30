@@ -199,6 +199,16 @@ const docs = await loadDocuments("./docs", { minPageChars: 20 });
 // docs/scan.pdf: too little text on page 2 (1 of 5; under 20 characters: p.2 2), left out of the index. …
 ```
 
+To load a page that is short but complete, and leave the other short pages out, list it in `keepPages` (coming in the next release), by the file's `metadata.source` and the page number counted from 1:
+
+```js
+const docs = await loadDocuments("./docs", {
+  keepPages: { "docs/handbook.pdf": [2] },
+});
+```
+
+When the file doesn't have a listed page, a `RAG_KEEP_PAGES_MISSING` warning says so.
+
 A file keeps at most 1,000,000 characters of text; when a PDF passes that, its `RAG_PAGES_TRUNCATED` warning names the pages left out.
 
 ### **Querying & Response Generation**

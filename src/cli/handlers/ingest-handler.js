@@ -42,6 +42,14 @@ function printWithoutText(files = []) {
 
 const LIMIT = "1,000,000-character limit";
 
+/** "  docs/scan.pdf: pages 2, 4 (p.2 2, p.4 21 chars)" */
+function printPageCounts(source, pages) {
+  const counts = pages.map((p) => `p.${p.page} ${p.chars}`).join(", ");
+  console.log(
+    `  ${source}: page${pages.length === 1 ? "" : "s"} ${pageRanges(pages.map((p) => p.page))} (${counts} chars)`,
+  );
+}
+
 /**
  * PDF pages under the character floor, one line per file with each page's
  * count: they were left out of the index and need OCR.
@@ -57,11 +65,39 @@ function printLowText(reports = [], floor) {
   console.log(
     `⚠️  Too little text on some PDF pages (under ${floor} characters), left out of the index. Run OCR on the file, for example with OCRmyPDF, then ingest it again:`,
   );
-  for (const { source, pages } of files) {
-    const counts = pages.map((p) => `p.${p.page} ${p.chars}`).join(", ");
+  for (const { source, pages } of files) printPageCounts(source, pages);
+  console.log(
+    "  If a page is short but complete, list it under ingest.keepPages in the config to index it.",
+  );
+}
+
+/**
+ * What ingest.keepPages did: the short pages it kept in the index, and the
+ * pages it lists that the file doesn't have (the file has changed).
+ */
+function printKept(reports = []) {
+  const kept = reports
+    .map(({ source, pageStats }) => ({
+      source,
+      pages: pageStats.filter((p) => p.kept),
+    }))
+    .filter((f) => f.pages.length > 0);
+  if (kept.length > 0) {
     console.log(
-      `  ${source}: page${pages.length === 1 ? "" : "s"} ${pageRanges(pages.map((p) => p.page))} (${counts} chars)`,
+      "ℹ️  Short PDF pages indexed because ingest.keepPages lists them:",
     );
+    for (const { source, pages } of kept) printPageCounts(source, pages);
+  }
+  const missing = reports.filter((r) => r.keepPagesMissing);
+  if (missing.length > 0) {
+    console.log(
+      "⚠️  ingest.keepPages lists pages that these files don't have. Check their page numbers again:",
+    );
+    for (const { source, pageStats, keepPagesMissing: pages } of missing) {
+      console.log(
+        `  ${source}: page${pages.length === 1 ? "" : "s"} ${pageRanges(pages)} (the file has ${pageStats.length})`,
+      );
+    }
   }
 }
 
@@ -94,6 +130,8 @@ function pageOutcome(stat, floor) {
     case "truncated":
       return `left out: past the ${LIMIT} for one file`;
     default:
+      if (stat.kept)
+        return `indexed: kept by ingest.keepPages (under ${floor})`;
       return stat.cut !== undefined
         ? `indexed, cut after ${number(stat.cut)} chars at the ${LIMIT}`
         : "indexed";
@@ -124,10 +162,11 @@ function printPages(report, floor) {
   }
 }
 
-/** Every page warning after a run: no text, low text, cut files */
+/** Every page note after a run: no text, low text, kept pages, cut files */
 function printPageProblems(withoutText, reports, floor) {
   printWithoutText(withoutText);
   printLowText(reports, floor);
+  printKept(reports);
   printTruncated(reports);
 }
 
@@ -157,6 +196,7 @@ async function handleIngest(globalOptions, inputPath, options = {}) {
         baseDir: configDir,
         warnNoText: false,
         minPageChars,
+        keepPages: config.ingest?.keepPages,
       });
       console.log(`🧪 Dry run: would ingest ${documents.length} file(s)`);
       for (const doc of documents) {
@@ -188,6 +228,7 @@ async function handleIngest(globalOptions, inputPath, options = {}) {
             source: d.source,
             pageStats: d.pageStats,
             truncated: d.truncated,
+            keepPagesMissing: d.keepPagesMissing,
           })),
         minPageChars,
       );
