@@ -16,6 +16,25 @@ page.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A wrong policy number next to an abstention no longer passes
+  `checkAnswer`.** "The handbook doesn't mention pets. It only covers remote
+  work (working from home for up to ten days per year) and travel." was
+  grounded when ten days is the limit for working from another country. Each
+  statement in a sentence is now compared with the sources on its own, in
+  brackets, lists and clauses too. It fails when a source sentence gives
+  another amount for the same subject, and the sentence that has the claim's
+  amount is about less of that subject. This applies in `checkAnswer`,
+  `CitationTracker`, `pipeline.run()` citations and the faithfulness score,
+  with or without an abstention. **Behaviour change:** such an answer can go
+  from grounded to not grounded.
+- **A number in the same sentence as an abstention is checked.** "The
+  handbook doesn't mention pets, only remote work (up to ninety days per
+  year)" passed with `allowAbstention` whatever the number was. The part that
+  says what the sources hold is now checked; numbers in the part that
+  abstains still make no claim.
+
 ## [4.6.0] - 2026-12-30
 
 A minor release with one behaviour change to know about: `DAG.resume()` skips
@@ -103,6 +122,10 @@ needs to change.
 - **A scope sentence can't borrow a number from a neighbouring rule.** Next
   to an abstention, "working from home for up to ten days per year" counted
   as part of it when ten days is the limit for working from another country.
+  **Correction:** this was only partly fixed. The sentence stopped counting
+  as part of the abstention, but the claim check could then support it, so
+  `checkAnswer` still returned `grounded: true` for this clause with some
+  sources, in 4.5.0 and 4.6.0. See the fix under Unreleased.
 - **A number word is checked when its source has no such quantity.** "Ten
   days" passed against a source with no durations at all, where "10 days"
   failed. Both fail now.
