@@ -16,6 +16,70 @@ page.
 
 ## [Unreleased]
 
+## [4.7.0] - 2026-12-31
+
+A minor release. No API is removed and no config needs to change. Two results
+can differ from 4.6.1:
+
+- **An answer that swaps amounts can now fail** where it passed.
+- **With `allowAbstention`, more answers that say the sources don't cover
+  something now pass,** including wrong ones: see the known gaps.
+
+### Added
+
+- **A scan hidden by its header is reported.** A scanned page with 50 or more
+  characters of text, such as a long header and footer that a scanner or an
+  archive stamped on it, was indexed as a normal page, and nothing said that
+  its content was missing. `ingest` now lists a page when images cover a third
+  of it or more and fewer than 50 characters are between its header and
+  footer (the top and bottom 15%). `loadDocuments` gives a
+  `RAG_PAGES_LIKELY_SCAN` warning. The page's text is still indexed, so no
+  index changes. A cover or a photo page can be listed too: if nothing is
+  missing from it, add it to `keepPages` and it is no longer reported.
+  Suggested by [KolmoPDF](https://bsky.app/profile/kolmopdf.bsky.social).
+
+### Changed
+
+- **A page with only a page number no longer gets OCR advice.** A page under
+  the character floor with nothing else on it (no image or drawing) is still
+  left out, but `ingest` and the `RAG_PAGES_LOW_TEXT` warning say that OCR
+  won't find more there.
+
+### Fixed
+
+- **Swapped amounts no longer pass `checkAnswer`.** With "140 euros per night
+  in Germany and 190 euros per night in Switzerland" in the source, "Hotels in
+  Switzerland are limited to 140 euros per night" was grounded, because one
+  source sentence held every word and the number. Each amount in a source
+  sentence is now compared with the words that belong to it. The check
+  decides nothing when it can't tell which words those are. This also
+  applies in `CitationTracker`, `pipeline.run()` citations and the
+  faithfulness score. **Behaviour change:** such an answer can go from
+  grounded to not grounded.
+- **More correct "not covered" answers are grounded** with `allowAbstention`:
+  "The staff rules don't mention…", "The policy has nothing on…", "There is
+  nothing about…", "I found nothing on…" and "A canteen isn't covered."
+  The last kind doesn't name the sources, so it counts only when they don't
+  have what it names: "Dental treatment isn't covered" is still checked as a
+  claim against an insurance policy that covers it. A wrong number in the
+  same sentence is flagged, also after "and", a colon or a bracket.
+
+### Known gaps
+
+- A wrong number can still pass when the answer and the source differ by a
+  number or a small word ("one dog", "over 55"), when the source puts the
+  subject in another sentence, or when an answer is worded very differently.
+- **A wrong "not covered" answer passes with `allowAbstention`.** "The rules
+  don't mention fire drills" is grounded even when they do. This was so
+  before, but 4.7.0 recognises more wordings, so more of them pass. Pass
+  `question` and check for `abstention.verdict` `"unneeded_abstention"`. It
+  compares words, so it can also mark a correct abstention.
+- Some correct answers are still flagged: rarer "not covered" wordings ("The
+  school rules make no reference to phones."), and some sentences that
+  combine facts from two sources.
+- A hidden scan is not reported when its image covers under a third of the
+  page.
+
 ## [4.6.1] - 2026-12-31
 
 Fixes the two serious problems found while testing 4.6.0: a wrong policy

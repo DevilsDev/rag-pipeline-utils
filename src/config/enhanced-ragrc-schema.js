@@ -295,7 +295,7 @@ const enhancedRagrcSchema = {
             },
           },
           description:
-            "PDF pages to index although they are under minPageChars, by file (relative to the config file): reviewed pages that are short but complete, as page numbers or { page, reason }",
+            "PDF pages to index although they are under minPageChars, by file (relative to the config file): reviewed pages that are short but complete, as page numbers or { page, reason }. A listed page is not reported as a possible scan either",
         },
       },
       additionalProperties: false,

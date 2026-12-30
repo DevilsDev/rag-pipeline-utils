@@ -25,7 +25,7 @@ const SCAN_STREAM =
 
 /**
  * A minimal PDF with one Helvetica text line per string, per page; a page
- * without strings is a scan.
+ * with under 50 characters is a scan, with an image under its text.
  */
 function makePdf(pages) {
   const objects = [
@@ -35,9 +35,11 @@ function makePdf(pages) {
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
   ];
   pages.forEach((lines, i) => {
-    const stream = lines.length
+    const text = lines.length
       ? `BT /F1 10 Tf ${lines.map((l, j) => `1 0 0 1 72 ${720 - (j % 50) * 12} Tm (${l}) Tj`).join(" ")} ET`
-      : SCAN_STREAM;
+      : "";
+    const isScan = lines.join(" ").length < 50;
+    const stream = isScan ? `${SCAN_STREAM} ${text}` : text;
     objects.push(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`,
       `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
@@ -92,9 +94,9 @@ describe("the per-page character floor", () => {
     const docs = await new PDFLoader().load(scan());
     expect(docs.map((d) => d.metadata)).toEqual([
       { page: 1, chars: 66 },
-      { page: 2, chars: 2 },
+      { page: 2, chars: 2, likelyScan: true },
       { page: 3, chars: 0, noText: true },
-      { page: 4, chars: 21 },
+      { page: 4, chars: 21, likelyScan: true },
       { page: 5, chars: 63 },
     ]);
   });
@@ -329,7 +331,9 @@ describe("rag-pipeline ingest", () => {
     expect(lines[1]).toBe(
       "  docs/scan.pdf (3 chunks; 5 pages: 3 indexed, 2 flagged)",
     );
-    expect(lines).toContain("    p.4  21 chars  indexed");
+    expect(lines).toContain(
+      "    p.4  21 chars  indexed, but may be a scan: only header or footer text",
+    );
   });
 
   test("ingest prints the flagged pages after the summary; --verbose lists every page", async () => {

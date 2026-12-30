@@ -62,12 +62,38 @@ function printLowText(reports = [], floor) {
     }))
     .filter((f) => f.pages.length > 0);
   if (files.length === 0) return;
+  const textOnly = files.every((f) => f.pages.every((p) => p.textOnly));
   console.log(
-    `⚠️  Too little text on some PDF pages (under ${floor} characters), left out of the index. Run OCR on the file, for example with OCRmyPDF, then ingest it again:`,
+    `⚠️  Too little text on some PDF pages (under ${floor} characters), left out of the index. ${
+      textOnly
+        ? "Nothing else is on them, so OCR won't find more:"
+        : "Run OCR on the file, for example with OCRmyPDF, then ingest it again:"
+    }`,
   );
   for (const { source, pages } of files) printPageCounts(source, pages);
   console.log(
     "  If a page is short but complete, list it under ingest.keepPages in the config to index it.",
+  );
+}
+
+/**
+ * Indexed pages that look like a scan under a header: an image covers much
+ * of the page, and its only text is in the header or footer.
+ */
+function printLikelyScans(reports = []) {
+  const files = reports
+    .map(({ source, pageStats }) => ({
+      source,
+      pages: pageStats.filter((p) => p.likelyScan),
+    }))
+    .filter((f) => f.pages.length > 0);
+  if (files.length === 0) return;
+  console.log(
+    "⚠️  Some PDF pages may be scanned: an image covers much of the page, and the only text is in the header or footer. That text is indexed, but not what the image says. Run OCR on the file, for example with OCRmyPDF, then ingest it again:",
+  );
+  for (const { source, pages } of files) printPageCounts(source, pages);
+  console.log(
+    "  If nothing is missing from a page, list it under ingest.keepPages in the config to stop this warning.",
   );
 }
 
@@ -158,12 +184,16 @@ function pageOutcome(stat, floor) {
     case "no-text":
       return "no text: run OCR, then re-ingest";
     case "low-text":
-      return `low text (under ${floor}): run OCR, then re-ingest`;
+      return stat.textOnly
+        ? `low text (under ${floor}), and nothing else on the page`
+        : `low text (under ${floor}): run OCR, then re-ingest`;
     case "truncated":
       return `left out: past the ${LIMIT} for one file`;
     default:
       if (stat.kept)
         return `indexed: kept by ingest.keepPages (under ${floor})`;
+      if (stat.likelyScan)
+        return "indexed, but may be a scan: only header or footer text";
       return stat.cut !== undefined
         ? `indexed, cut after ${number(stat.cut)} chars at the ${LIMIT}`
         : "indexed";
@@ -195,11 +225,12 @@ function printPages(report, floor) {
   }
 }
 
-/** Every page note after a run: no text, blank, low text, kept pages, cut files */
+/** Every page note after a run: no text, blank, low text, likely scans, kept pages, cut files */
 function printPageProblems(withoutText, reports, floor) {
   printWithoutText(withoutText);
   printBlank(reports);
   printLowText(reports, floor);
+  printLikelyScans(reports);
   printKept(reports);
   printTruncated(reports);
 }
