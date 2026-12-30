@@ -16,9 +16,9 @@ page.
 
 ## [Unreleased]
 
-## [4.5.1] - 2026-12-30
+## [4.6.0] - 2026-12-30
 
-No code or config needs to change. `ingest` and `loadDocuments` index the
+A minor release. No code or config needs to change. `ingest` and `loadDocuments` index the
 same pages as 4.5.0; what changes is what they say about kept and blank
 pages.
 
