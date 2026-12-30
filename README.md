@@ -22,13 +22,12 @@ npm install @devilsdev/rag-pipeline-utils
 
 Node.js 22+. CommonJS, ESM and TypeScript types out of the box. To ingest PDF or Word files, also run `npm install unpdf mammoth`. Scanned PDF pages have no text layer and need OCR first, for example with [OCRmyPDF](https://ocrmypdf.readthedocs.io/): the library doesn't run OCR, and `ingest` lists the pages that gave no text or too little (under 50 characters) and leaves them out.
 
-## New in 4.3
+## New in 4.4
 
-- **Correct answers stay grounded.** `allowAbstention` and the new `allowFraming` stop "The documents don't say…", "A few related points:" and "Please check with HR." from counting as hallucinations, in `checkAnswer`, `CitationTracker`, `toBeGroundedIn`, the AI SDK middleware and Mastra scorers. `rag-pipeline query` and the starters turn them on.
-- **Load PDF, Word and HTML from code.** `loadDocuments("./docs")` returns chunks with the CLI's ids (`docs/vacation.md#0`), ready for `store()`. Word files with headings are chunked by section.
-- **`eval` checks your `sourceIds`.** An id that matches nothing in the index gets a "did you mean `docs/vacation.md`?" warning, and eval fails when none match instead of passing with recall 0.
-- **The small packages stand alone.** `@devilsdev/rag-core` exports `LocalEmbedder`, and `@devilsdev/rag-guardrails` exports `validateInput`.
-- **4.3.1 to 4.3.4** keep scope sentences (with their numbers checked against the sources) and referrals ("Check with HR.") next to an abstention grounded, chunk HTML pages by heading, report the reranker in `serve`, fix the `init` hint after `npx -p`, name the file and page an `ingest` fails on, list PDF pages with no text, and catch near-miss abstentions. 4.2 added answer repair (`repairAnswer`, `createStreamGuard`), checks against agent tool results, a local paraphrase check and reranker, keyword and hybrid search, and the MCP server's `repair_answer` tool: see [4.2.0](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#420---2026-12-07).
+- **PDF pages with too little text stay out of the index.** A scanned page that gives only a folio or a stamp (under 50 characters) is flagged for OCR instead of being indexed as a near-empty chunk. Set the floor with `--min-page-chars`, `ingest.minPageChars` or `loadDocuments`' `minPageChars`; `0` keeps the 4.3 behaviour.
+- **`ingest --dry-run` accounts for every PDF page,** with its character count and whether it was indexed. Pages past the 1,000,000-character limit for one file are reported too.
+- **Scope sentences are checked number by number.** Next to an abstention, "They only cover a home office allowance of up to 180 euros" is flagged when 180 euros is the hotel rate, and number words ("fifty days") are read.
+- **4.3** added `allowFraming`, `loadDocuments()` for PDF, Word and HTML from code, and `sourceIds` checks in `eval`; 4.2 added answer repair, checks against agent tool results, a local reranker and hybrid search: see the [changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#430---2026-12-08).
 
 Upgrading from 3.x? 4.0 removed only what 3.x deprecated: [Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
 

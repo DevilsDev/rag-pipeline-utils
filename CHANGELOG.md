@@ -16,6 +16,12 @@ page.
 
 ## [Unreleased]
 
+## [4.4.0] - 2026-12-30
+
+A minor release with one behaviour change to know about: PDF pages with
+under 50 characters of text are left out of the index by default. No code
+needs to change, and `minPageChars: 0` keeps the 4.3 behaviour.
+
 ### Changed
 
 - **PDF pages with too little text are left out of the index** (#308).
@@ -34,7 +40,8 @@ page.
   **Behaviour change:** pages that were indexed as a short chunk (under 50
   characters) are now left out, so an index rebuilt after upgrading can have
   fewer chunks, and the chunk numbers in the ids of a PDF after such a page
-  move down.
+  move down. `@devilsdev/rag-mcp-server` reads PDFs itself and still indexes
+  short pages.
 - **`ingest --dry-run` accounts for every PDF page.** It prints one line per
   page with its character count and what became of it (indexed, no text,
   low text or past the character limit), so that pages = pages indexed +
