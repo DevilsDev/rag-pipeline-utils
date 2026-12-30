@@ -186,7 +186,7 @@ describe("PDF pages with no text", () => {
       inputPath: file("scanned-pages.pdf"),
     });
     expect(summary.withoutText).toEqual([
-      { source: "docs/scanned-pages.pdf", pages: [2, 3], chunks: 2 },
+      { source: "docs/scanned-pages.pdf", pages: [2, 3], total: 4 },
     ]);
   });
 });

@@ -5,11 +5,13 @@ const {
   splitSentences,
   prepareDocument,
   prepareAnswer,
+  NUMERIC_MISMATCH_FACTOR,
 } = require('../evaluate/scoring');
 const { mapSentenceToSources, buildIDFWeights } = require('./source-mapper');
 const { detectHallucinations } = require('./hallucination-detector');
 const { checkAbstention } = require('../grounding/abstention');
 const { isFraming } = require('../grounding/framing');
+const { borrowedNumber } = require('../grounding/borrowed-number');
 
 /**
  * Default configuration for the CitationTracker.
@@ -160,6 +162,13 @@ class CitationTracker extends EventEmitter {
         preparedSources,
         conditionCheck: this.config.conditionCheck,
       });
+
+      // A number the sources give for something else: no source supports the
+      // sentence, though one holds its words and its number
+      if (sources.length > 0 && borrowedNumber(sentence, docs)) {
+        best.bestScore *= NUMERIC_MISMATCH_FACTOR;
+        return { sentence, sources: [] };
+      }
 
       return {
         sentence,

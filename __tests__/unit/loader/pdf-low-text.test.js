@@ -553,3 +553,77 @@ describe("keepPages", () => {
     expect(clear).not.toHaveBeenCalled();
   });
 });
+
+/** What the 4.4.0 check on Windows found (DevilsDev/rag-test#15) */
+describe("4.4.0 recheck", () => {
+  const { handleIngest } = require("../../../src/cli/handlers/ingest-handler");
+  let mixedDir;
+  let lines;
+  const dryRun = async (pages, ingestSettings) => {
+    fs.writeFileSync(path.join(mixedDir, "mixed.pdf"), makePdf(pages));
+    const config = path.join(mixedDir, ".ragrc.json");
+    fs.writeFileSync(
+      config,
+      JSON.stringify({
+        pipeline: [
+          { stage: "loader", name: "auto" },
+          { stage: "embedder", name: "local" },
+          {
+            stage: "retriever",
+            name: "file-store",
+            config: { path: "index.json" },
+          },
+        ],
+        ...(ingestSettings && { ingest: ingestSettings }),
+      }),
+    );
+    const file = path.join(mixedDir, "mixed.pdf");
+    await handleIngest({ config, dryRun: true }, file);
+    await handleIngest({ config }, file);
+  };
+  beforeEach(() => {
+    mixedDir = fs.mkdtempSync(path.join(os.tmpdir(), "rpu-mixed-"));
+    lines = [];
+    jest
+      .spyOn(console, "log")
+      .mockImplementation((...a) => lines.push(a.join(" ")));
+  });
+  afterEach(() => fs.rmSync(mixedDir, { recursive: true, force: true }));
+
+  test('F-037: "no text on any page" only when every page is empty', async () => {
+    await dryRun([["12"], [], ["CONFIDENTIAL - page 3"]]);
+    const noText = () => lines.filter((l) => l.includes(": no text on"));
+    expect(noText()).toEqual([
+      "  mixed.pdf: no text on page 2",
+      "  mixed.pdf: no text on page 2",
+    ]);
+    expect(lines).toContain(
+      "⚠️  Ingested 1 file(s), 0 chunk(s). Index now holds 0 chunk(s).",
+    );
+    lines.length = 0;
+    await dryRun([[], []]);
+    expect(noText()).toEqual([
+      "  mixed.pdf: no text on any page",
+      "  mixed.pdf: no text on any page",
+    ]);
+  });
+
+  test("F-039: a null floor in the config is the default, and printed as 50", async () => {
+    await dryRun([[VACATION], ["12"]], { minPageChars: null });
+    expect(lines.join("\n")).toContain("(under 50 characters)");
+    expect(lines.join("\n")).not.toContain("null");
+  });
+
+  test("--min-page-chars takes digits only", () => {
+    const { EnhancedCLI } = require("../../../src/cli/enhanced-cli-commands");
+    const option = new EnhancedCLI().program.commands
+      .find((c) => c.name() === "ingest")
+      .options.find((o) => o.long === "--min-page-chars");
+    expect(option.parseArg("20")).toBe(20);
+    for (const value of ["-1", "2.5", "1e2", "abc", ""]) {
+      expect(() => option.parseArg(value)).toThrow(
+        "Expected a whole number, 0 or more.",
+      );
+    }
+  });
+});

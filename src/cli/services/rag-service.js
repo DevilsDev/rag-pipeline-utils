@@ -253,7 +253,7 @@ function withoutText(documents) {
     .map((d) => ({
       source: d.source,
       pages: d.pagesWithoutText,
-      chunks: d.chunks.length,
+      total: d.pageStats.length,
     }));
 }
 

@@ -983,7 +983,12 @@ function checkNumericConsistency(claimText, docText) {
       // week" against a source with "7:00")
       (docParts.has(q.number) &&
         (doc.unitWords.has(q.unit) || !(kind && kind.numbers.has(q.number))));
-    if (sameKind === 0 && !q.words && !found) continue;
+    // A whole number in words ("ten days") is a plain number too; "half a
+    // year" and "three quarters of" are not
+    const plainWords =
+      q.words &&
+      String(extractNumbers(claim.slice(q.start, q.end)).values) === q.number;
+    if (sameKind === 0 && (!q.words || plainWords) && !found) continue;
     spans.push([q.start, q.end]);
     // Its words count as supported only when the source states it in
     // another unit ("90 minutes" for "one and a half hours"); "20 days"

@@ -31,9 +31,9 @@ function printWithoutText(files = []) {
   console.log(
     "⚠️  No text on some PDF pages. Scanned pages need OCR first, for example with OCRmyPDF:",
   );
-  for (const { source, pages, chunks } of files) {
+  for (const { source, pages, total } of files) {
     const which =
-      chunks === 0
+      pages.length === total
         ? "no text on any page"
         : `no text on page${pages.length === 1 ? "" : "s"} ${pageRanges(pages)}`;
     console.log(`  ${source}: ${which}`);
@@ -176,8 +176,7 @@ function printPageProblems(withoutText, reports, floor) {
  */
 function minPageCharsFor(options, config) {
   if (options.minPageChars !== undefined) return options.minPageChars;
-  const configured = config && config.ingest && config.ingest.minPageChars;
-  return configured !== undefined ? configured : DEFAULT_MIN_PAGE_CHARS;
+  return config?.ingest?.minPageChars ?? DEFAULT_MIN_PAGE_CHARS;
 }
 
 /**
@@ -220,7 +219,7 @@ async function handleIngest(globalOptions, inputPath, options = {}) {
           .map((d) => ({
             source: d.source,
             pages: d.pagesWithoutText,
-            chunks: d.chunks.length,
+            total: d.pageStats.length,
           })),
         documents
           .filter((d) => d.pageStats)
@@ -244,7 +243,7 @@ async function handleIngest(globalOptions, inputPath, options = {}) {
       minPageChars,
     });
     console.log(
-      `✅ Ingested ${summary.files} file(s), ${summary.chunks} chunk(s). ` +
+      `${summary.chunks > 0 ? "✅" : "⚠️ "} Ingested ${summary.files} file(s), ${summary.chunks} chunk(s). ` +
         `Index now holds ${summary.totalChunks} chunk(s).`,
     );
     printPageProblems(summary.withoutText, summary.pageReports, minPageChars);
