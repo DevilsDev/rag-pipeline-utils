@@ -80,7 +80,16 @@ const config = {
     [
       // /docs/ has no page of its own: send it to the Introduction.
       "@docusaurus/plugin-client-redirects",
-      { redirects: [{ from: "/docs", to: "/docs/Introduction" }] },
+      {
+        redirects: [
+          { from: "/docs", to: "/docs/Introduction" },
+          // DAG is documented under its alias
+          {
+            from: "/docs/api/rag-pipeline-utils/classes/DAG",
+            to: "/docs/api/rag-pipeline-utils/classes/DAGEngine",
+          },
+        ],
+      },
     ],
     [
       // /llms.txt (an index) and /llms-full.txt (every docs page as plain

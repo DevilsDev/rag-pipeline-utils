@@ -235,10 +235,23 @@ class DAG {
    * `dag.resume(dag.loadCheckpoint(checkpointId))`.
    * @param {any} seedOrOptions - Seed data or options object
    * @param {Object} _options - Additional options (if first param is seed)
-   * @returns {Promise<any>} - Execution results
+   * @returns {Promise<any>} - The final node's result; when several final
+   *   nodes succeed, an object of their results by node id
    */
   async execute(seedOrOptions, _options = {}) {
     const { seed, options } = this._parseExecuteParams(seedOrOptions, _options);
+    return (await this._run(seed, options)).output;
+  }
+
+  /**
+   * Run the nodes that aren't in `finished`; execute() and resume() share it,
+   * so both treat a failure the same way.
+   * @param {any} seed - Input of the source nodes
+   * @param {Object} options - Options from _parseExecuteParams
+   * @param {Map} [finished] - Results of the nodes not to run, by node id
+   * @returns {Promise<{output: any, results: Map}>}
+   */
+  async _run(seed, options, finished = new Map()) {
     const {
       concurrency,
       timeout,
@@ -247,7 +260,6 @@ class DAG {
       enableCheckpoints,
       checkpointId,
       requiredNodes,
-      returnFormat,
       retryFailedNodes,
       maxRetries,
     } = options;
@@ -257,37 +269,43 @@ class DAG {
       executionState = this._initializeExecutionState();
 
       const { results, errors, order, fwd, requiredIds } = executionState;
+      for (const [id, result] of finished) results.set(id, result);
 
       // Execute nodes with optional timeout
       await this._executeWithTimeout(
         () =>
-          this._runAllNodes(order, {
-            concurrency,
-            results,
-            errors,
-            fwd,
-            continueOnError,
-            requiredIds,
-            seed,
-            gracefulDegradation,
-            requiredNodes,
-            retryFailedNodes,
-            maxRetries,
-          }),
+          this._runAllNodes(
+            order.filter((node) => !finished.has(node.id)),
+            {
+              concurrency,
+              results,
+              errors,
+              fwd,
+              continueOnError,
+              requiredIds,
+              seed,
+              gracefulDegradation,
+              requiredNodes,
+              retryFailedNodes,
+              maxRetries,
+              finished: finished.keys(),
+            },
+          ),
         timeout,
       );
 
-      return this._processResults(results, errors, fwd, {
+      const output = this._processResults(results, errors, fwd, {
         gracefulDegradation,
         retryFailedNodes,
       });
+      return { output, results };
     } catch (error) {
       this._handleExecutionError(error);
     } finally {
       // Also when the run failed: that is the run to resume
       if (executionState && enableCheckpoints && checkpointId) {
         const { results, errors } = executionState;
-        this.saveCheckpoint(checkpointId, { results, errors, seed });
+        this.saveCheckpoint(checkpointId, { results, errors, seed, options });
       }
     }
   }
@@ -413,88 +431,51 @@ class DAG {
 
   /**
    * Resume execution from a checkpoint: nodes with a saved result are not run
-   * again, and the others run with the saved results as their inputs.
+   * again, and the others run with the saved results as their inputs. A
+   * failure is treated as in `execute()`: when a node that isn't optional
+   * fails, the nodes after it don't run and this rejects. A checkpoint from
+   * `loadCheckpoint()` is updated when the resume ends, also when it fails,
+   * so it can be resumed again.
    * @param {Object} checkpointData - What `loadCheckpoint()` returns, or an
    *   object with `results` (a Map or a plain object, by node id), and
    *   optionally `completed` (the ids of the nodes to skip; by default those
-   *   with a result) and `seed` (the input of source nodes)
-   * @returns {Promise<Map>} - Results Map from resumed execution
+   *   with a result), `seed` (the input of source nodes) and `options`
+   *   (options for `execute()`)
+   * @param {Object} [options] - Options for `execute()`, such as `timeout`,
+   *   that replace the ones the checkpoint was saved with
+   * @returns {Promise<Map>} - The result of every finished node by its id,
+   *   the saved ones included
+   * @throws {Error} When `checkpointData` is null: no checkpoint was saved
+   *   under that id
    */
-  async resume(checkpointData = {}) {
-    const { results: priorResults = {}, seed = null } = checkpointData;
-
-    // Start with prior results as they were
-    const results = new Map(
-      priorResults instanceof Map ? priorResults : Object.entries(priorResults),
-    );
-    const completed = new Set(checkpointData.completed ?? results.keys());
-
-    // The same check as execute(), so any DAG that ran can be resumed
-    this.validate();
-
-    // Get topological order and adjacency
-    const order = this.topoSort();
-    const { fwd } = this._buildAdjacency();
-
-    // Execute remaining nodes
-    for (const node of order) {
-      if (completed.has(node.id)) {
-        continue; // Skip already completed nodes
-      }
-
-      try {
-        // Handle undefined node.run function
-        if (typeof node.run !== 'function') {
-          throw new Error(`Node ${node.id} has no run function`);
-        }
-
-        // Prepare input based on dependencies
-        let input;
-        if (node.inputs.length === 0) {
-          input = seed;
-        } else if (node.inputs.length === 1) {
-          input = results.get(node.inputs[0].id);
-        } else {
-          input = node.inputs.map((inputNode) => results.get(inputNode.id));
-        }
-
-        // Retry logic
-        const maxRetries = Math.max(0, node?.retry?.retries ?? 0);
-        const delayMs = Math.max(0, node?.retry?.delayMs ?? 0);
-        let attempt = 0;
-        let keepRetrying = true;
-
-        while (keepRetrying) {
-          try {
-            // Execute the node
-            const output = await node.run(input);
-            results.set(node.id, output);
-            keepRetrying = false;
-          } catch (e) {
-            attempt += 1;
-            if (attempt <= maxRetries) {
-              if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
-              continue; // no error recorded yet
-            }
-            // FINAL failure path - warn EXACT string and keep going
-            logger.warn(`Node ${node.id} failed during resume: ${e.message}`);
-            keepRetrying = false; // Don't throw, just continue
-          }
-        }
-      } catch (error) {
-        logger.warn(`Node ${node.id} failed during resume: ${error.message}`);
-        continue;
-      }
+  async resume(checkpointData = {}, options = {}) {
+    if (checkpointData === null || typeof checkpointData !== 'object') {
+      throw new Error(
+        'No checkpoint to resume: loadCheckpoint() returns null when nothing was saved under that id. ' +
+          'Run execute() with enableCheckpoints: true and a checkpointId first; listCheckpoints() shows what is saved.',
+      );
     }
-
-    return results;
+    const { results: saved = {}, completed } = checkpointData;
+    const results = new Map(
+      saved instanceof Map ? saved : Object.entries(saved),
+    );
+    // A node that runs again starts without its old result
+    const finished = completed
+      ? new Map([...completed].map((id) => [id, results.get(id)]))
+      : results;
+    const seed = 'seed' in checkpointData ? checkpointData.seed : null;
+    const { options: runOptions } = this._parseExecuteParams(undefined, {
+      ...checkpointData.options,
+      ...options,
+    });
+    return new Map((await this._run(seed, runOptions, finished)).results);
   }
 
   /**
    * Save execution checkpoint
    * @param {string} checkpointId - Unique checkpoint identifier
    * @param {Object} state - Execution state to save: the `results` and
-   *   `errors` Maps and the `seed`
+   *   `errors` Maps, the `seed` and the `options` of the run
    */
   saveCheckpoint(checkpointId, state) {
     if (!this.checkpoints) {
@@ -505,6 +486,8 @@ class DAG {
       results: new Map(state.results),
       errors: new Map(state.errors),
       seed: state.seed,
+      // Resuming this checkpoint saves its progress under the same id
+      options: { ...state.options, enableCheckpoints: true, checkpointId },
     });
   }
 

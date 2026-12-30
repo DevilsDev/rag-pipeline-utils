@@ -27,7 +27,8 @@ Node.js 22+. CommonJS, ESM and TypeScript types out of the box. To ingest PDF or
 - **A short PDF page you kept says so in the index.** Pages under 50 characters are left out as likely scans, unless you list them in `.ragrc.json`: `"ingest": { "keepPages": { "docs/handbook.pdf": [2] } }`, or pass `keepPages` to `loadDocuments`. The chunks of a kept page now have `kept: true` next to their page number, and can carry your reason: `[{ "page": 2, "reason": "Section divider" }]`.
 - **A blank PDF page is not called a scan.** `ingest` lists pages with no text, image or drawing apart from the pages that need OCR.
 - **Resuming a DAG skips finished nodes.** `dag.resume(dag.loadCheckpoint(id))` ran every node again. Runs that fail now save a checkpoint too.
-- **4.5** added `keepPages`, and flags the right number on the wrong thing: an answer that passed on 4.4 can fail. **4.4** added the 50-character page floor (`--min-page-chars`) and a line per PDF page in `ingest --dry-run`: see the [changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#460---2026-12-30).
+- **4.6.1 fixes two serious problems.** A wrong policy number inside a longer sentence is flagged, so an answer that passed on 4.6.0 can fail. `dag.resume()` rejects when a node fails; before, it resolved.
+- **4.5** added `keepPages`, and flags the right number on the wrong thing: an answer that passed on 4.4 can fail. **4.4** added the 50-character page floor (`--min-page-chars`) and a line per PDF page in `ingest --dry-run`: see the [changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#461---2026-12-31).
 
 Upgrading from 3.x? 4.0 removed only what 3.x deprecated: [Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
 

@@ -16,6 +16,69 @@ page.
 
 ## [Unreleased]
 
+## [4.6.1] - 2026-12-31
+
+Fixes the two serious problems found while testing 4.6.0: a wrong policy
+number that `checkAnswer` passed, and a failed `DAG.resume()` that looked like
+a success. No API is removed and no config needs to change, but two results
+can differ from 4.6.0:
+
+- **An answer that passed on 4.6.0 can now fail,** when it gives a rule the
+  number of another rule. If a build or an alert depends on `checkAnswer`,
+  faithfulness or citation scores, compare them before you upgrade.
+- **`DAG.resume()` can now reject** where it used to resolve, so handle the
+  error as for `execute()`. It also uses the options of the original run,
+  such as `timeout`, unless you pass others.
+
+### Fixed
+
+- **A wrong policy number next to an abstention no longer passes
+  `checkAnswer`.** "The handbook doesn't mention pets. It only covers remote
+  work (working from home for up to ten days per year) and travel." was
+  grounded when ten days is the limit for working from another country. Each
+  statement in a sentence is now compared with the sources on its own, in
+  brackets, lists and clauses too. It fails when a source sentence gives
+  another amount for the same subject, and the sentence that has the claim's
+  amount is about less of that subject. This applies in `checkAnswer`,
+  `CitationTracker`, `pipeline.run()` citations and the faithfulness score,
+  with or without an abstention. **Behaviour change:** such an answer can go
+  from grounded to not grounded.
+- **A number in the same sentence as an abstention is checked.** "The
+  handbook doesn't mention pets, only remote work (up to ninety days per
+  year)" passed with `allowAbstention` whatever the number was. The part that
+  says what the sources hold is now checked; numbers in the part that
+  abstains still make no claim.
+- **`DAG.resume()` rejects when a node fails.** A failure during a resume was
+  only logged: the nodes after it ran with `undefined` as their input, and
+  `resume()` resolved as if the run had succeeded. It now treats a failure as
+  `execute()` does, so the nodes after it don't run and the call rejects.
+  Optional nodes can still fail without stopping the run.
+- **A resume updates its checkpoint,** also when it fails, so resuming again
+  doesn't repeat the steps that finished in the last resume.
+- **A resume uses the options of the original run,** such as `timeout`,
+  `concurrency` and `retryFailedNodes`, and each node's own `timeout`. Pass
+  `resume(checkpoint, options)` to replace some of them.
+- **Resuming a checkpoint that was never saved** rejects with "No checkpoint
+  to resume" and what to do, not a `TypeError` about `null`.
+
+### Known gaps
+
+- **A DAG with several final nodes:** when only one of them fails, the failure
+  is logged and neither `execute()` nor `resume()` throws. With checkpoints
+  on, `loadCheckpoint(id).errors` has it.
+- **A wrong number can still pass** when one source sentence gives the amounts
+  for two things ("140 euros per night in Germany and 190 euros per night in
+  Switzerland") and the answer swaps them, or when an answer is worded very
+  differently from its source.
+
+### Documentation
+
+- The 4.5.0 entry said a scope sentence can't borrow a number from a
+  neighbouring rule. That was wrong for `checkAnswer`, and is corrected.
+- The API Reference shows how to save and resume a DAG checkpoint, and what
+  `execute()` and `resume()` return. The `DAG` class page redirects to
+  `DAGEngine`, where it is documented.
+
 ## [4.6.0] - 2026-12-30
 
 A minor release with one behaviour change to know about: `DAG.resume()` skips
@@ -103,6 +166,10 @@ needs to change.
 - **A scope sentence can't borrow a number from a neighbouring rule.** Next
   to an abstention, "working from home for up to ten days per year" counted
   as part of it when ten days is the limit for working from another country.
+  **Correction:** this was only partly fixed. The sentence stopped counting
+  as part of the abstention, but the claim check could then support it, so
+  `checkAnswer` still returned `grounded: true` for this clause with some
+  sources, in 4.5.0 and 4.6.0. Fixed in 4.6.1.
 - **A number word is checked when its source has no such quantity.** "Ten
   days" passed against a source with no durations at all, where "10 days"
   failed. Both fail now.
