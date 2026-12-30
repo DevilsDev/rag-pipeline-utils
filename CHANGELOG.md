@@ -16,6 +16,13 @@ page.
 
 ## [Unreleased]
 
+## [4.5.0] - 2026-12-30
+
+A minor release with one new option and one behaviour change to know about:
+the answer checks fail a claim whose number belongs to something else in the
+sources, so an answer that was grounded on 4.4 can now be flagged. No code
+needs to change.
+
 ### Added
 
 - **Keep a short PDF page in the index with `ingest.keepPages`.** The

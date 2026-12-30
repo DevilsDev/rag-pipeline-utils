@@ -186,11 +186,11 @@ Evaluate a test set from the command line with `rag-pipeline eval <dataset>`
 
 ---
 
-## New in 4.4
+## New in 4.5
 
-- **PDF pages with too little text stay out of the index**: a page under 50 characters, such as a scanned page that gives only a folio or a stamp, is flagged for OCR. Set the floor with `--min-page-chars`, `ingest.minPageChars` or `loadDocuments`' `minPageChars`; `0` keeps the 4.3 behaviour. See the [CLI Reference](./CLI.md).
-- **`ingest --dry-run` accounts for every PDF page**, and pages past the 1,000,000-character limit for one file are reported.
-- **Numbers in scope sentences are checked with the policy they belong to**, in digits or in words. See [Evaluation](./Evaluation.md).
+- **Keep a short PDF page that is complete**: list it under `ingest.keepPages` in `.ragrc.json`, or pass `keepPages` to `loadDocuments`, and it stays indexed on every ingest. See the [CLI Reference](./CLI.md).
+- **A number that belongs to something else in the sources is flagged**: a hotel rate given as the meal limit is unsupported. An answer that passed on 4.4 can now fail. See [Evaluation](./Evaluation.md).
+- **4.4** added the 50-character page floor (`--min-page-chars`) and a line per PDF page in `ingest --dry-run`.
 - **4.3** added `allowFraming`, `loadDocuments()` for PDF, Word and HTML files, and the `sourceIds` check in `rag-pipeline eval`.
 
 Upgrading from 3.x? 4.0 removed only what 3.x deprecated: see [Upgrading to v4.0.0](./Migration.md#upgrading-to-v400). Full details are in the [changelog](./Changelog.md).

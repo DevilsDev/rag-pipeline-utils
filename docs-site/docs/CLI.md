@@ -200,7 +200,7 @@ rag-pipeline ingest ./docs --rebuild
 - Chunks are stored as `<source path>#<chunk number>`; ingesting a file again replaces its previous chunks.
 - A file that can't be read stops the ingest before anything is stored, with an error that names it, and the page for a PDF page that failed: `Ingestion failed: Could not read docs/handbook.pdf, page 3: …` (new in 4.3.3).
 - **PDF pages with too little text** are left out of the index (new in 4.4.0). A scanned page that gives only a folio, a stamp or a header line has a few characters of text; a page with fewer than 50 characters (whitespace collapsed) is flagged low-text, like a page with no text, and `ingest` ends with a line for each such file (`docs/scan.pdf: pages 2, 4 (p.2 2, p.4 21 chars)`). Run OCR on the file, then ingest it again. Set the floor with `--min-page-chars <n>` or `ingest.minPageChars` in `.ragrc.json`; `0` flags only pages with no text, as before. The floor is the core check of [pdf-slice](https://github.com/kamalmosadegh/pdf-slice) by Kamal Mosadegh.
-- **Keep a page that is short but complete** (coming in the next release). The floor can't tell a scan that gives only its page number from a page that holds one real line, so it flags both. When you have looked at a page and its text is complete, list it under `ingest.keepPages` in `.ragrc.json`, and every later ingest indexes it:
+- **Keep a page that is short but complete** (new in 4.5.0). The floor can't tell a scan that gives only its page number from a page that holds one real line, so it flags both. When you have looked at a page and its text is complete, list it under `ingest.keepPages` in `.ragrc.json`, and every later ingest indexes it:
 
   ```json
   {

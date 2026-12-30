@@ -22,12 +22,11 @@ npm install @devilsdev/rag-pipeline-utils
 
 Node.js 22+. CommonJS, ESM and TypeScript types out of the box. To ingest PDF or Word files, also run `npm install unpdf mammoth`. Scanned PDF pages have no text layer and need OCR first, for example with [OCRmyPDF](https://ocrmypdf.readthedocs.io/): the library doesn't run OCR, and `ingest` lists the pages that gave no text or too little (under 50 characters) and leaves them out.
 
-## New in 4.4
+## New in 4.5
 
-- **PDF pages with too little text stay out of the index.** A scanned page that gives only a folio or a stamp (under 50 characters) is flagged for OCR instead of being indexed as a near-empty chunk. Set the floor with `--min-page-chars`, `ingest.minPageChars` or `loadDocuments`' `minPageChars`; `0` keeps the 4.3 behaviour.
-- **`ingest --dry-run` accounts for every PDF page,** with its character count and whether it was indexed. Pages past the 1,000,000-character limit for one file are reported too.
-- **Scope sentences are checked number by number.** Next to an abstention, "They only cover a home office allowance of up to 180 euros" is flagged when 180 euros is the hotel rate, and number words ("fifty days") are read.
-- **4.3** added `allowFraming`, `loadDocuments()` for PDF, Word and HTML from code, and `sourceIds` checks in `eval`; 4.2 added answer repair, checks against agent tool results, a local reranker and hybrid search: see the [changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#430---2026-12-08).
+- **Keep a short PDF page that is complete.** Pages under 50 characters are left out of the index as likely scans. When you have checked one, list it in `.ragrc.json`: `"ingest": { "keepPages": { "docs/handbook.pdf": [2] } }`, or pass `keepPages` to `loadDocuments`. It stays indexed on every ingest.
+- **The right number on the wrong thing is flagged.** "Meals are reimbursed up to 250 euros per day" is unsupported when the sources give 60 euros for meals and 250 euros for a hotel. An answer that passed on 4.4 can now fail.
+- **4.4** added the 50-character page floor (`--min-page-chars`) and a line per PDF page in `ingest --dry-run`. **4.3** added `allowFraming`, `loadDocuments()` and `sourceIds` checks in `eval`: see the [changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#450---2026-12-30).
 
 Upgrading from 3.x? 4.0 removed only what 3.x deprecated: [Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
 
