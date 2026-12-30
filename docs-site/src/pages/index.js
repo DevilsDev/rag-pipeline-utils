@@ -35,9 +35,9 @@ const STACKBLITZ =
   "https://stackblitz.com/github/DevilsDev/rag-pipeline-utils/tree/main/examples/use-cases?file=check-your-answer.js";
 
 const NEW_IN_4 = [
-  "PDF pages with under 50 characters of text, such as a scanned page that gives only a page number, are flagged for OCR and left out of the index.",
-  "ingest --dry-run prints one line per PDF page, and pages past the character limit are reported.",
-  "In a sentence that says what the sources cover, each number is checked with the policy it belongs to, in digits or in words.",
+  "Keep a short PDF page that is complete: list it under ingest.keepPages, or pass keepPages to loadDocuments, and it stays indexed on every ingest.",
+  "A claim whose number belongs to something else in the sources, such as a hotel rate given as the meal limit, is flagged.",
+  "4.4 left near-empty PDF pages out of the index and added a line per PDF page to ingest --dry-run.",
   "4.3 added allowFraming, loadDocuments() for PDF, Word and HTML, and a sourceIds check in rag-pipeline eval.",
 ];
 
@@ -183,8 +183,8 @@ function NewIn4() {
       <div className="container">
         <div className={styles.compare}>
           <div>
-            <p className={styles.eyebrow}>New in 4.4</p>
-            <h2>Every PDF page accounted for</h2>
+            <p className={styles.eyebrow}>New in 4.5</p>
+            <h2>Short pages kept, borrowed numbers caught</h2>
             <p>
               No code changes needed. Upgrading from 3.x? 4.0 removed only what
               3.x deprecated.
@@ -197,9 +197,9 @@ function NewIn4() {
           </div>
           <Link
             className="button button--secondary button--lg"
-            to="/blog/v4-4-release"
+            to="/blog/v4-5-release"
           >
-            Read the 4.4 post
+            Read the 4.5 post
           </Link>
         </div>
       </div>
