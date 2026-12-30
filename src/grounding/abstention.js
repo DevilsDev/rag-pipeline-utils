@@ -13,6 +13,14 @@ const {
   extractNumbers,
   STOPWORDS,
 } = require('../evaluate/scoring');
+const {
+  UNIT_WORDS,
+  numberOf,
+  subjectOf,
+  stem,
+  sourceText,
+} = require('./claim-words');
+const { borrowedNumber } = require('./borrowed-number');
 
 // What the answer refers to when it abstains.
 const SOURCE_NOUNS =
@@ -56,17 +64,6 @@ const SCOPE_PATTERN = new RegExp(
   'i',
 );
 
-// Words that give a number's unit or bound, not what it is about: "up to
-// 300 euros", "two days per week". They are not the subject of a clause.
-const UNIT_WORDS = new Set(
-  (
-    'up over under least most about around once twice per each every a an ' +
-    'day days week weeks month months year years hour hours minute minutes ' +
-    'euro euros eur dollar dollars usd pound pounds percent time times ' +
-    'maximum minimum max min total'
-  ).split(' '),
-);
-
 // Where a list of what the sources cover breaks into clauses: commas that
 // don't sit inside a number ("1,000"), semicolons, colons, "and", "or", "but"
 const CLAUSE_BREAK =
@@ -78,13 +75,6 @@ const BOUNDS = new Set(
     ' ',
   ),
 );
-
-/** A token as a number value ("300", "twenty" -> "20"), or null. */
-function numberOf(token) {
-  if (/^\d+$/.test(token)) return String(Number(token));
-  const { values } = extractNumbers(token);
-  return token !== 'one' && values.length === 1 ? values[0] : null;
-}
 
 /**
  * The clauses of a scope sentence that hold a number, each with its
@@ -123,23 +113,6 @@ function numberedClauses(sentence) {
     }
   }
   return clauses;
-}
-
-/** The content words of a text: no stopwords, numbers or unit words. */
-function subjectOf(text) {
-  return [
-    ...new Set(
-      tokenize(text)
-        .filter(
-          (t) =>
-            !STOPWORDS.has(t) &&
-            !UNIT_WORDS.has(t) &&
-            t !== 'one' &&
-            numberOf(t) === null,
-        )
-        .map(stem),
-    ),
-  ];
 }
 
 /** The sentences of the sources, each with its words and number values. */
@@ -227,7 +200,42 @@ function isScope(sentence, sources) {
   if (clauses.length === 0) return !/\d/.test(text);
   if (!sources || sources.length === 0) return false;
   const sentences = sourceSentences(sources);
-  return clauses.every((clause) => stated(clause, sentences));
+  return (
+    clauses.every((clause) => stated(clause, sentences)) &&
+    borrowedNumber(text, sources) === null
+  );
+}
+
+// Where a sentence turns from what the sources lack to what they hold:
+// "…doesn't mention pets, only remote work", "…; it covers travel"
+const TURN =
+  /[;–—]|\s-\s|,?\s\b(?:but|though|although|however|whereas|while)\b|,\s*(?=(?:only|just|it|they)\b)|\.\s/i;
+
+/**
+ * Whether an abstaining sentence also gives a number the sources don't
+ * state for what it ties it to: "The handbook doesn't mention pets, only
+ * working from home for up to ten days per year" when ten days is the limit
+ * for working from another country. Only the parts that don't abstain are
+ * read, so "The handbook doesn't say whether 3 days' notice is enough" makes
+ * no claim.
+ * @param {string} sentence - One that abstains (see isAbstention)
+ * @param {Array<string|Object>} [sources]
+ * @returns {boolean}
+ */
+function hasWrongNumber(sentence, sources) {
+  if (!sources || sources.length === 0) return false;
+  const claims = String(sentence)
+    .replace(/\s+/g, ' ')
+    .split(TURN)
+    .filter((part) => part && !isAbstention(part))
+    .filter((part) => extractNumbers(part).values.length > 0);
+  if (claims.length === 0) return false;
+  const held = new Set(sourceSentences(sources).flatMap((s) => [...s.numbers]));
+  return claims.some(
+    (claim) =>
+      extractNumbers(claim).values.some((n) => !held.has(n)) ||
+      borrowedNumber(claim, sources) !== null,
+  );
 }
 
 /**
@@ -258,31 +266,6 @@ const QUESTION_WORDS = new Set([
   'whos',
   'hows',
 ]);
-
-/** A token without a plural "s", for loose matching ("days", "policies"). */
-function stem(token) {
-  if (token.length > 4 && token.endsWith('ies'))
-    return `${token.slice(0, -3)}y`;
-  if (token.length > 4 && /(?:ss|x|z|ch|sh)es$/.test(token)) {
-    return token.slice(0, -2);
-  }
-  if (token.length > 3 && token.endsWith('s') && !token.endsWith('ss')) {
-    return token.slice(0, -1);
-  }
-  return token;
-}
-
-function sourceText(source) {
-  if (typeof source === 'string') return source;
-  if (!source) return '';
-  return (
-    source.content ||
-    source.pageContent ||
-    source.text ||
-    (source.node && (source.node.text || source.node.content)) ||
-    ''
-  );
-}
 
 /**
  * How much of the question the sources mention: the share of the
@@ -412,12 +395,13 @@ function checkAbstention({ answer, sources, question, minCoverage = 0.5 }) {
     throw new TypeError('answer must be a string');
   }
   const all = answer.trim() ? splitSentences(answer) : [];
-  let sentences = all.filter(isAbstention);
+  const abstained = all.some(isAbstention);
   // "They cover only remote work and leave." explains an abstention
-  if (sentences.length > 0) {
-    sentences = all.filter((s) => isAbstention(s) || isScope(s, sources));
-  }
-  const abstained = sentences.length > 0;
+  const sentences = !abstained
+    ? []
+    : all.filter((s) =>
+        isAbstention(s) ? !hasWrongNumber(s, sources) : isScope(s, sources),
+      );
   const partial = abstained && sentences.length < all.length;
   const coverage = question ? questionCoverage(question, sources) : null;
   let covered = coverage === null ? null : coverage >= minCoverage;
