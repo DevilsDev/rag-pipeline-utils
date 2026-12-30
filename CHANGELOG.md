@@ -18,9 +18,10 @@ page.
 
 ## [4.6.0] - 2026-12-30
 
-A minor release. No code or config needs to change. `ingest` and `loadDocuments` index the
-same pages as 4.5.0; what changes is what they say about kept and blank
-pages.
+A minor release with one behaviour change to know about: `DAG.resume()` skips
+nodes that already have a result. No config needs to change. `ingest` and
+`loadDocuments` index the same pages as 4.5.0; what changes is what they say
+about kept and blank pages.
 
 ### Added
 
@@ -45,6 +46,14 @@ pages.
 
 ### Fixed
 
+- **`DAG.resume()` no longer runs finished nodes again.** Resuming from
+  `loadCheckpoint()` ignored the saved results and ran every node. It now runs
+  only the nodes without a saved result, and gives source nodes the original
+  seed. A run with `enableCheckpoints` and a `checkpointId` also saves its
+  checkpoint when it fails or times out; before, most failed runs saved none.
+  **Behaviour change:** data you build yourself with `results` but no
+  `completed` list used to run every node, and now skips the nodes that have
+  a result. Pass `completed: []` to run them all.
 - The PDF loader closes PDF.js's document after each file again. unpdf 2.2.3
   no longer has the call it used, so the document was left open.
 

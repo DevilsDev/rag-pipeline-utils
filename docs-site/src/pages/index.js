@@ -37,6 +37,7 @@ const STACKBLITZ =
 const NEW_IN_4 = [
   "A short PDF page you chose to keep says so in the index: its chunks have kept: true next to the page number, and your reason if you give one.",
   "A blank PDF page is told from a likely scan, so ingest suggests OCR only for pages with something on them.",
+  "Resuming a DAG from a checkpoint runs only the nodes that have not finished.",
   "4.5 added keepPages for short pages that are complete, and flags a claim whose number belongs to something else in the sources.",
   "4.4 left near-empty PDF pages out of the index and added a line per PDF page to ingest --dry-run.",
 ];
