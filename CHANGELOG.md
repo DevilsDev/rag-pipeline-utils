@@ -16,6 +16,31 @@ page.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Swapped amounts no longer pass `checkAnswer`.** With "140 euros per night
+  in Germany and 190 euros per night in Switzerland" in the source, "Hotels in
+  Switzerland are limited to 140 euros per night" was grounded, because one
+  source sentence held every word and the number. Each amount in a source
+  sentence is now compared with the words that belong to it. The check
+  decides nothing when it can't tell which words those are. This also
+  applies in `CitationTracker`, `pipeline.run()` citations and the
+  faithfulness score. **Behaviour change:** such an answer can go from
+  grounded to not grounded.
+- **More correct "not covered" answers are grounded** with `allowAbstention`:
+  "The staff rules don't mention…", "The policy has nothing on…", "There is
+  nothing about…", "I found nothing on…" and "A canteen isn't covered."
+  The last kind doesn't name the sources, so it counts only when they don't
+  have what it names: "Dental treatment isn't covered" is still checked as a
+  claim against an insurance policy that covers it. A wrong number in the
+  same sentence is flagged, also after "and", a colon or a bracket.
+
+### Known gaps
+
+- A wrong number can still pass when the answer and the source differ by a
+  number or a small word ("one dog", "over 55"), when the source puts the
+  subject in another sentence, or when an answer is worded very differently.
+
 ## [4.6.1] - 2026-12-31
 
 Fixes the two serious problems found while testing 4.6.0: a wrong policy

@@ -24,11 +24,16 @@ const { borrowedNumber } = require('./borrowed-number');
 
 // What the answer refers to when it abstains.
 const SOURCE_NOUNS =
-  '(?:context|contexts|documents?|docs|sources?|passages?|text|texts|information|materials?|handbook|manual|policy|policies|guide|records?|data|knowledge base|excerpts?|files?|articles?|pages?|search results|results)';
+  '(?:context|contexts|documents?|docs|sources?|passages?|text|texts|information|materials?|handbook|manual|policy|policies|guides?|guidelines|rules|sections?|records?|data|knowledge base|excerpts?|files?|articles?|pages?|search results|results)';
 const NEGATED_VERB =
-  '(?:doesn[\'’]t|does not|don[\'’]t|do not|didn[\'’]t|did not|isn[\'’]t|is not|aren[\'’]t|are not|wasn[\'’]t|was not)';
+  "(?:doesn['’]t|does not|don['’]t|do not|didn['’]t|did not|isn['’]t|is not|aren['’]t|are not|wasn['’]t|was not)";
 const REPORT_VERB =
   '(?:say|state|mention|specify|contain|cover|include|provide|address|describe|explain|discuss|list|give|tell|indicate|answer|have)';
+
+// What a source lacks, and on what: "no rule on", "nothing about"
+const NOTHING =
+  '(?:nothing|no\\s+(?:specific\\s+|explicit\\s+|further\\s+)?(?:information|details?|mention|rules?|guidance|sections?|provisions?|reference))';
+const ON = '(?:about|on|regarding|concerning|of)\\b';
 
 /**
  * Patterns for a sentence that abstains. Kept narrow on purpose: a claim
@@ -51,6 +56,32 @@ const ABSTENTION_PATTERNS = [
   ),
   // "They cover remote work and leave, but nothing on pets."
   /\b(?:but|and)\s+(?:say\s+|have\s+|contain\s+|mention\s+)?nothing\s+(?:on|about|regarding|concerning)\b/i,
+  // "The handbook has no rule on gyms." "The policies say nothing about dogs."
+  new RegExp(
+    `\\b${SOURCE_NOUNS}\\s+(?:here\\s+)?(?:has|have|had|says?|contains?|gives?|makes?|offers?|holds?|provides?|includes?|states?)\\s+${NOTHING}\\s+${ON}`,
+    'i',
+  ),
+  new RegExp(`\\b${SOURCE_NOUNS}\\s+(?:is|are)\\s+silent\\s+${ON}`, 'i'),
+  // "There is nothing about dogs in these documents." "There's no section on…"
+  new RegExp(
+    `\\bthere(?:['’]s|\\s+is|\\s+are|\\s+was|\\s+were)\\s+${NOTHING}\\s+(?:here\\s+|in\\s+[^,.;]{1,40}?\\s+)?${ON}`,
+    'i',
+  ),
+  // "I don't see anything about bikes."
+  new RegExp(
+    `\\bi\\s+(?:do\\s+not|don['’]t)\\s+(?:see|find)\\s+(?:anything|any\\s+(?:information|mention|details?|rules?))\\s+${ON}`,
+    'i',
+  ),
+  // "I found no information about a canteen." "I see nothing on gyms."
+  new RegExp(
+    `\\bi\\s+(?:can\\s+)?(?:find|found|see|saw)\\s+${NOTHING}\\s+(?:here\\s+)?${ON}`,
+    'i',
+  ),
+  // "None of the documents mention…" "Nothing in the rules covers a gym."
+  new RegExp(
+    `^\\s*(?:none|nothing)\\s+(?:of|in)\\s+(?:the\\s+|these\\s+|those\\s+|your\\s+|our\\s+)?(?:\\w+\\s+)?${SOURCE_NOUNS}\\s+(?:mentions?|covers?|says?|address(?:es)?|discuss(?:es)?|describes?|explains?|specif(?:y|ies)|states?)\\b`,
+    'i',
+  ),
   /\b(?:cannot|can['’]t|unable\s+to)\s+(?:answer|tell|say|determine)\b.*\b(?:based\s+on|from|with)\s+(?:the\s+)?(?:provided|given|available)?\s*(?:context|documents?|sources?|information)\b/i,
 ];
 
@@ -209,7 +240,7 @@ function isScope(sentence, sources) {
 // Where a sentence turns from what the sources lack to what they hold:
 // "…doesn't mention pets, only remote work", "…; it covers travel"
 const TURN =
-  /[;–—]|\s-\s|,?\s\b(?:but|though|although|however|whereas|while)\b|,\s*(?=(?:only|just|it|they)\b)|\.\s/i;
+  /[;:–—]|\s-\s|,?\s\b(?:but|though|although|however|whereas|while)\b|,\s*(?=(?:only|just|it|they|which)\b)|\((?=(?:only|just|it|they|the)\b)|,\s*and\b|\sand\s(?=(?:it|they|the|only|just|you|your|there|sets?|says?|states?|gives?|allows?|limits?|caps?|covers?)\b)|\.\s/i;
 
 /**
  * Whether an abstaining sentence also gives a number the sources don't
@@ -227,7 +258,7 @@ function hasWrongNumber(sentence, sources) {
   const claims = String(sentence)
     .replace(/\s+/g, ' ')
     .split(TURN)
-    .filter((part) => part && !isAbstention(part))
+    .filter((part) => part && !isAbstention(part, sources))
     .filter((part) => extractNumbers(part).values.length > 0);
   if (claims.length === 0) return false;
   const held = new Set(sourceSentences(sources).flatMap((s) => [...s.numbers]));
@@ -238,14 +269,57 @@ function hasWrongNumber(sentence, sources) {
   );
 }
 
+// "A canteen isn't covered." "Travelling with a partner is not mentioned."
+const NOT_MENTIONED = new RegExp(
+  `^\\s*(?:(?:unfortunately|sorry|no|however),?\\s+)?([^,.;:]{1,80}?)\\s+(?:is|are|was|were)(?:n['’]t|\\s+not)\\s+(?:\\w+ly\\s+)?(mentioned|addressed|discussed|described|specified|stated|covered|included|listed)(?:\\s+(?:here|anywhere|at\\s+all|in\\s+(?:any\\s+of\\s+)?(?:this|these|it|them|(?:(?:the|these|those|your|our)\\s+)?(?:\\w+\\s+)?${SOURCE_NOUNS})))*\\s*(?=[.!;–—]|,\\s*(?:and|but|though|although|only)\\b|\\s(?:but|though|although)\\b|$)`,
+  'i',
+);
+// Sources where "covered" is a benefit, so "X isn't covered" is a rule
+const COVER_IS_BENEFIT =
+  /\b(?:is|are|be|also|only|fully|not)\s+(?:covered|included)\b|\b(?:insur\w+|warrant\w+|coverage)\b/i;
+
+/**
+ * Whether a sentence says that a thing isn't mentioned, and the sources
+ * bear it out. Unlike "The handbook doesn't mention…", "Dental treatment
+ * isn't covered" can be a rule, so what it names must be missing from the
+ * sources: one of its words for "mentioned", all of them for "covered" and
+ * "included", which also need sources that don't use those words of a
+ * benefit.
+ * @param {string} sentence
+ * @param {Array<string|Object>} [sources]
+ * @returns {boolean}
+ */
+function isNotMentioned(sentence, sources) {
+  const match = NOT_MENTIONED.exec(String(sentence || ''));
+  if (!match || !sources || sources.length === 0) return false;
+  const named = subjectOf(match[1]);
+  if (named.length === 0 || extractNumbers(match[1]).values.length > 0) {
+    return false;
+  }
+  const words = new Set(
+    sources.flatMap((source) => tokenize(sourceText(source)).map(stem)),
+  );
+  const missing = named.filter((word) => !words.has(word));
+  if (!/^(?:covered|included)$/i.test(match[2])) return missing.length > 0;
+  return (
+    missing.length === named.length &&
+    !sources.some((source) => COVER_IS_BENEFIT.test(sourceText(source)))
+  );
+}
+
 /**
  * Whether one sentence abstains.
  * @param {string} sentence
+ * @param {Array<string|Object>} [sources] - Needed for a sentence that
+ *   doesn't name the sources ("A canteen isn't mentioned.")
  * @returns {boolean}
  */
-function isAbstention(sentence) {
+function isAbstention(sentence, sources) {
   const text = String(sentence || '');
-  return ABSTENTION_PATTERNS.some((pattern) => pattern.test(text));
+  return (
+    ABSTENTION_PATTERNS.some((pattern) => pattern.test(text)) ||
+    isNotMentioned(text, sources)
+  );
 }
 
 // Question words that say what kind of answer is wanted, not what about.
@@ -395,12 +469,14 @@ function checkAbstention({ answer, sources, question, minCoverage = 0.5 }) {
     throw new TypeError('answer must be a string');
   }
   const all = answer.trim() ? splitSentences(answer) : [];
-  const abstained = all.some(isAbstention);
+  const abstained = all.some((s) => isAbstention(s, sources));
   // "They cover only remote work and leave." explains an abstention
   const sentences = !abstained
     ? []
     : all.filter((s) =>
-        isAbstention(s) ? !hasWrongNumber(s, sources) : isScope(s, sources),
+        isAbstention(s, sources)
+          ? !hasWrongNumber(s, sources)
+          : isScope(s, sources),
       );
   const partial = abstained && sentences.length < all.length;
   const coverage = question ? questionCoverage(question, sources) : null;

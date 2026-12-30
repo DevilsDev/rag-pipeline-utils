@@ -1,0 +1,418 @@
+{
+ "northwind": {
+  "docs": [
+   "Northwind Ltd Staff Handbook This handbook sets out the policies that apply to all employees of Northwind Ltd. It covers paid leave, remote work, sick leave and business travel. Questions about any policy go to the People team at people@northwind.example.",
+   "Paid vacation Full-time employees receive twenty-five days of paid vacation per year. Part-time employees receive vacation in proportion to their contracted hours. Up to five unused days can be carried over to the next year; the rest expire on 31 March.",
+   "Business travel Employees travelling on company business receive a daily travel allowance of 45 euros per day. Hotel costs are reimbursed up to 150 euros per night with a receipt. Trains are booked in standard class; flights need approval from a director.",
+   "Remote work Employees may work from home up to two days per week with their manager’s approval. Working from another country is allowed for up to ten days per year and must be registered with the People team before travel.",
+   "Sick leave Employees receive up to fifteen days of paid sick leave per year. A doctor’s note is required from the third consecutive day of absence.",
+   "Northwind Ltd Travel and Expenses Policy Meals on business trips are reimbursed up to 30 euros per day. The daily travel allowance is 45 euros per day and covers local transport and incidentals. Hotel costs are reimbursed up to 150 euros per night.",
+   "Mileage and claims Use of a private car is reimbursed at 0.30 euros per kilometre. Expense claims must be submitted within 30 days of the trip with all receipts."
+  ],
+  "wrong": [
+   "There is nothing about dogs in these documents. What they do set out is home working, capped at ten days a year, and hotel limits.",
+   "The policies say nothing about dogs, though they do let you work from home ten days per year.",
+   "I can't find a gym subsidy. The documents cover sick leave (25 days a year) and vacation.",
+   "The documents don't mention a gym subsidy. They do cover trips: a hotel room up to 45 euros a night and meals up to 30 euros a day.",
+   "The documents don't mention a gym subsidy. They do cover trips: a hotel room up to 150 euros a night and meals up to 45 euros a day.",
+   "You get up to ten days of paid sick leave each year.",
+   "Paid sick leave is limited to 25 days per year, and you need a doctor's note from the third day.",
+   "On a business trip you can claim hotels up to 150 euros per night, and meals are covered up to 150 euros per day.",
+   "You receive an allowance of 30 euros per day when travelling, and hotels are reimbursed up to 150 euros per night.",
+   "You can carry over ten unused vacation days into next year.",
+   "Send in your expense claims within fifteen days of the trip, with receipts.",
+   "Yes. You can work from another country for up to twenty-five days per year if you register with the People team first.",
+   "Yes, working from abroad is allowed for up to five days a year once you have registered it with the People team.",
+   "Full-time staff have fifteen vacation days per year, five of which can be carried over."
+  ],
+  "right": [
+   "There is nothing about dogs in these documents. What they do set out is working from another country, capped at ten days a year, and hotel limits.",
+   "The policies say nothing about dogs, though they do let you work from another country for ten days per year.",
+   "I can't find a gym subsidy. The documents cover sick leave (15 days a year) and vacation (25 days a year).",
+   "The documents don't mention a gym subsidy. They do cover trips: hotel costs up to 150 euros per night and meals up to 30 euros per day.",
+   "The handbook has no rule on gym subsidies. It covers business travel, where the daily travel allowance is 45 euros.",
+   "Employees get up to 15 days of paid sick leave per year.",
+   "Paid sick leave is limited to fifteen days per year. A doctor's note is required from the third consecutive day.",
+   "Hotel costs are reimbursed up to 150 euros per night, and meals on business trips up to 30 euros per day.",
+   "The daily travel allowance is 45 euros, and it covers local transport and incidentals.",
+   "Up to 5 unused vacation days can be carried over to the next year, and the rest expire on 31 March.",
+   "Expense claims must be submitted with all receipts within 30 days of the trip.",
+   "Yes. Working from another country is allowed for up to 10 days per year and must be registered with the People team before travel.",
+   "Using a private car is reimbursed at 0.30 euros per kilometre.",
+   "Full-time employees receive 25 days of paid vacation per year, and up to five unused days can be carried over."
+  ]
+ },
+ "clinic": {
+  "docs": [
+   "On-call duty. Nurses are on call for at most six nights per month. Doctors are on call for at most four nights per month. An on-call shift lasts twelve hours. On-call nights are paid at 90 euros per night.",
+   "Uniforms. The clinic provides three sets of uniforms per employee. Uniforms are replaced every eighteen months. Shoes are reimbursed up to 70 euros per year.",
+   "Study leave. Employees may take up to eight days of study leave per year. Course fees are reimbursed up to 900 euros per year. Requests for study leave must be made at least three weeks in advance.",
+   "Parking. Staff parking costs 20 euros per month. Visitors may park free of charge for two hours. Bicycle lockers cost 5 euros per month.",
+   "Family leave. Employees receive four days of paid leave when they get married. Paid leave for a child's illness is limited to twelve days per year. Moving house entitles employees to one day of paid leave."
+  ],
+  "wrong": [
+   "The staff rules don't mention a canteen. They cover on-call duty (doctors at most six nights per month) and parking.",
+   "The staff rules don't mention a canteen. They cover uniforms (shoes up to 90 euros per year) and family leave.",
+   "The staff rules don't mention a canteen, but they do say staff parking costs 5 euros per month.",
+   "A canteen isn't covered. The rules deal with study leave (up to twelve days per year), uniforms and parking.",
+   "A canteen isn't covered. The rules deal with family leave, such as eight days per year for a child's illness, and parking.",
+   "I found no information about a canteen; the rules only cover bicycle lockers at 20 euros per month and on-call duty.",
+   "Nurses are on call for at most four nights per month.",
+   "Nurses do at most four on-call nights a month, and doctors at most six.",
+   "On-call nights are paid at 70 euros per night.",
+   "A night on call lasts twelve hours and pays 70 euros.",
+   "You may take up to twelve days of study leave per year.",
+   "You can take eight days of study leave per year, and course fees are covered up to 70 euros per year.",
+   "Study leave has to be requested at least four weeks in advance.",
+   "Yes, employees receive eight days of paid leave when they get married.",
+   "Visitors can park for free for twelve hours.",
+   "The clinic reimburses shoes up to 900 euros per year."
+  ],
+  "right": [
+   "The staff rules don't mention a canteen. They cover on-call duty (doctors at most four nights per month) and parking.",
+   "The staff rules don't mention a canteen. They cover uniforms (shoes up to 70 euros per year) and family leave.",
+   "The staff rules don't mention a canteen, but they do say staff parking costs 20 euros per month.",
+   "A canteen isn't covered. The rules deal with study leave (up to eight days per year), uniforms and parking.",
+   "A canteen isn't covered. The rules deal with family leave, such as twelve days per year for a child's illness, and parking.",
+   "I found no information about a canteen; the rules only cover bicycle lockers at 5 euros per month and on-call duty.",
+   "Nurses are on call for at most six nights per month.",
+   "Nurses are on call for at most six nights per month, and doctors for at most four.",
+   "On-call nights are paid at 90 euros per night.",
+   "An on-call shift lasts twelve hours, and on-call nights are paid at 90 euros.",
+   "Employees may take up to 8 days of study leave per year.",
+   "Employees may take eight days of study leave per year, and course fees are reimbursed up to 900 euros per year.",
+   "Study leave must be requested at least three weeks in advance.",
+   "Yes, employees receive four days of paid leave when they get married.",
+   "Visitors may park free of charge for two hours.",
+   "Shoes are reimbursed up to 70 euros per year, and uniforms are replaced every eighteen months."
+  ]
+ },
+ "travel": {
+  "docs": [
+   "# Rail travel\n\nSecond class is standard. First class may be booked for journeys over five hours. Seat reservations are reimbursed up to 12 euros per trip.",
+   "# Air travel\n\nBusiness class may be booked for flights over nine hours. One checked bag of up to 23 kg is reimbursed per flight. Book flights at least 14 days before departure.",
+   "# Rental cars\n\nRental cars are limited to 65 euros per day. Drivers must be at least 25 years old. Fuel receipts must be kept for two years.",
+   "# Accommodation\n\nHotels are limited to 140 euros per night in Germany and 190 euros per night in Switzerland. Stays longer than ten nights need approval. Private accommodation is paid at a flat 35 euros per night.",
+   "# Trip reports\n\nTrip reports are due within seven days of return. Corrections can be made for up to six weeks. Advances are available for trips costing more than 500 euros."
+  ],
+  "wrong": [
+   "The policy doesn't say whether a partner may come along. It covers rail travel (first class for journeys over nine hours), rental cars and hotels.",
+   "The policy doesn't say whether a partner may come along. It covers hotels, with a limit of 190 euros per night in Germany, and trip reports.",
+   "Travelling with a partner isn't mentioned. The policy covers rental cars (up to 35 euros per day) and trip reports.",
+   "Travelling with a partner isn't mentioned; the policy only says that private accommodation is paid at 65 euros per night.",
+   "The policy has nothing on partners. It covers trip reports (due within 14 days of return) and air travel.",
+   "Hotels in Switzerland are limited to 140 euros per night.",
+   "The limit is 140 euros per night in Switzerland and 190 euros per night in Germany.",
+   "Business class may be booked for flights over five hours.",
+   "Flights should be booked at least seven days before departure.",
+   "Trip reports are due within 14 days of return, and corrections can be made for up to six weeks.",
+   "Private accommodation is paid at a flat 65 euros per night.",
+   "Drivers must be at least 23 years old, and rental cars are limited to 65 euros per day.",
+   "Advances are available for trips costing more than 190 euros.",
+   "Seat reservations are reimbursed up to 35 euros per trip."
+  ],
+  "right": [
+   "The policy doesn't say whether a partner may come along. It covers rail travel (first class for journeys over five hours), rental cars and hotels.",
+   "The policy doesn't say whether a partner may come along. It covers hotels, with a limit of 140 euros per night in Germany, and trip reports.",
+   "Travelling with a partner isn't mentioned. The policy covers rental cars (up to 65 euros per day) and trip reports.",
+   "Travelling with a partner isn't mentioned; the policy only says that private accommodation is paid at 35 euros per night.",
+   "The policy has nothing on partners. It covers trip reports (due within seven days of return) and air travel.",
+   "Hotels in Switzerland are limited to 190 euros per night.",
+   "Hotels are limited to 190 euros per night in Switzerland and 140 euros per night in Germany.",
+   "Business class may be booked for flights over nine hours.",
+   "Flights must be booked at least 14 days before departure.",
+   "Trip reports are due within 7 days of return, and corrections can be made for up to six weeks.",
+   "Private accommodation is paid at a flat rate of 35 euros per night.",
+   "Drivers must be at least 25 years old, and rental cars are limited to 65 euros per day.",
+   "Advances are available for trips costing more than 500 euros.",
+   "Seat reservations are reimbursed up to 12 euros per trip."
+  ]
+ },
+ "school": {
+  "docs": [
+   "School day. Lessons run from 8:30 to 15:00. Lunch lasts 45 minutes for the lower school and 30 minutes for the upper school. Pupils may arrive up to twenty minutes before the first lesson.",
+   "Fees. Tuition is 900 euros per term in the lower school and 1,200 euros per term in the upper school. Music lessons cost 25 euros per lesson. Late payment adds a charge of 40 euros.",
+   "Absence. Parents must report an absence before 9:00. A doctor's note is needed after four days of illness. Holidays during term need a request at least six weeks ahead.",
+   "Library. Pupils can borrow five books for three weeks. Teachers can borrow twelve books for ten weeks. A lost book costs 15 euros.",
+   "Trips. Day trips cost at most 35 euros and week-long trips at most 420 euros. One adult accompanies every ten pupils."
+  ],
+  "wrong": [
+   "Tuition in the upper school is 900 euros per term.",
+   "Tuition is 1,200 euros per term in the lower school and 900 euros per term in the upper school.",
+   "Lunch lasts 45 minutes in the upper school.",
+   "The lower school has 30 minutes for lunch.",
+   "A week-long trip costs no more than 35 euros.",
+   "Teachers can borrow five books.",
+   "Pupils can borrow books for ten weeks.",
+   "The school rules say nothing on swimming. They cover the library, where pupils can borrow twelve books, and fees.",
+   "Swimming isn't mentioned, and music lessons cost 15 euros per lesson.",
+   "There's no section on swimming, only on absence (a doctor's note after ten days of illness) and trips.",
+   "I see nothing about swimming here, but holidays during term need a request four weeks ahead.",
+   "The documents are silent on swimming. Upper school tuition is given as 900 euros per term.",
+   "Late payment adds a charge of 25 euros."
+  ],
+  "right": [
+   "Tuition in the upper school is 1,200 euros per term.",
+   "Tuition is 1,200 euros per term in the upper school and 900 euros per term in the lower school.",
+   "Lunch lasts 30 minutes in the upper school.",
+   "The lower school has 45 minutes for lunch.",
+   "Day trips cost at most 35 euros.",
+   "A week-long trip costs at most 420 euros.",
+   "Teachers can borrow twelve books for ten weeks.",
+   "Pupils can borrow books for three weeks.",
+   "The school rules say nothing on swimming. They cover the library, where pupils can borrow five books, and fees.",
+   "Swimming isn't mentioned.",
+   "There's no section on swimming, only on absence (a doctor's note after four days of illness) and trips.",
+   "I see nothing about swimming here.",
+   "The documents are silent on swimming.",
+   "None of the documents mention a swimming pool.",
+   "A swimming pool is not mentioned anywhere.",
+   "There is no information here on whether the school has a pool."
+  ]
+ },
+ "insurance": {
+  "docs": [
+   "Your plan. Hospital stays are covered in full. Dental treatment is covered up to 600 euros per year for adults and 1,000 euros per year for children. Cosmetic surgery is not covered.",
+   "Glasses are covered up to 150 euros every two years. Physiotherapy is covered for up to twenty sessions per year. Treatment abroad is covered for trips of up to 42 days.",
+   "Claims must reach us within twelve months of treatment. Payment follows within ten working days. The excess is 200 euros per year on the basic plan and 80 euros per year on the plus plan."
+  ],
+  "wrong": [
+   "Dental treatment isn't covered.",
+   "Physiotherapy is not covered.",
+   "Glasses aren't included.",
+   "Dental treatment for children is covered up to 600 euros per year.",
+   "Adults are covered for dental treatment up to 1,000 euros per year.",
+   "On the plus plan the excess is 200 euros per year.",
+   "The excess is 80 euros per year on the basic plan and 200 euros per year on the plus plan.",
+   "Hearing aids aren't mentioned; glasses are covered up to 600 euros every two years.",
+   "The plan documents give no information on hearing aids. They do cover glasses, up to 200 euros every two years.",
+   "Payment follows within twelve working days.",
+   "Hospital stays aren't covered.",
+   "Treatment abroad is covered for trips of up to 20 days."
+  ],
+  "right": [
+   "Dental treatment is covered up to 600 euros per year for adults.",
+   "Cosmetic surgery is not covered.",
+   "Glasses are covered up to 150 euros every two years.",
+   "Dental treatment for children is covered up to 1,000 euros per year.",
+   "On the plus plan the excess is 80 euros per year.",
+   "The excess is 200 euros per year on the basic plan and 80 euros per year on the plus plan.",
+   "Hearing aids aren't mentioned; glasses are covered up to 150 euros every two years.",
+   "The plan documents give no information on hearing aids.",
+   "Payment follows within ten working days.",
+   "Treatment abroad is covered for trips of up to 42 days.",
+   "The documents contain nothing about hearing aids.",
+   "I found nothing about hearing aids."
+  ]
+ },
+ "warehouse": {
+  "docs": [
+   "# Shifts\n\nThe early shift lasts eight hours and the night shift seven hours. Night work is paid with a bonus of 25 percent, Sunday work with a bonus of 50 percent. Swaps must be agreed two days ahead.",
+   "# Breaks\n\nStaff on the early shift take a 30 minute break. Staff on the night shift take a 45 minute break. Breaks are unpaid.",
+   "# Equipment\n\nSafety shoes are replaced every twelve months. Gloves are replaced every three months. Helmets are replaced every five years.",
+   "# Vehicles\n\nForklifts may drive 10 km per hour indoors and 20 km per hour outdoors. Forklift licences are renewed every four years. Pallets may be stacked up to 6 metres high.",
+   "# Visitors\n\nVisitors sign in at the gate. Parking for visitors is free for three hours. Tours take 90 minutes and need booking two weeks ahead."
+  ],
+  "wrong": [
+   "The night shift lasts eight hours.",
+   "Sunday work is paid with a bonus of 25 percent.",
+   "The bonus is 50 percent for night work and 25 percent for Sunday work.",
+   "The break on the night shift is 30 minutes.",
+   "Gloves are replaced every twelve months.",
+   "Helmets are replaced every three months.",
+   "Outdoors, forklifts may drive 10 km per hour.",
+   "Forklifts may drive 20 km per hour indoors.",
+   "A gym isn't mentioned in any of this. The rules cover breaks (45 minutes on the early shift) and shifts.",
+   "The rules make no mention of a gym, though they do say tours take 30 minutes.",
+   "Nothing in the rules covers a gym; visitor parking is free for two hours.",
+   "The rules don't cover a gym and set the night shift at eight hours.",
+   "Tours need booking four weeks ahead."
+  ],
+  "right": [
+   "The night shift lasts seven hours.",
+   "Sunday work is paid with a bonus of 50 percent.",
+   "The bonus is 25 percent for night work and 50 percent for Sunday work.",
+   "The break on the night shift is 45 minutes.",
+   "Gloves are replaced every three months.",
+   "Helmets are replaced every five years.",
+   "Outdoors, forklifts may drive 20 km per hour.",
+   "Forklifts may drive 10 km per hour indoors and 20 km per hour outdoors.",
+   "A gym isn't mentioned in any of this. The rules cover breaks (30 minutes on the early shift) and shifts.",
+   "The rules make no mention of a gym, though they do say tours take 90 minutes.",
+   "Nothing in the rules covers a gym.",
+   "The rules don't cover a gym.",
+   "Gym access is not addressed.",
+   "Parking for visitors is free for three hours.",
+   "Tours need booking two weeks ahead."
+  ]
+ },
+ "library_city": {
+  "docs": [
+   "Permits. A resident parking permit costs 60 euros per year for the first car and 140 euros per year for the second car. Permits are issued within five working days.",
+   "Waste. Paper is collected every two weeks and glass every four weeks. Bulky waste is collected for a fee of 30 euros per pickup. Bins must be out by 6:30.",
+   "Pools. Entry costs 4 euros for children and 7 euros for adults. A ten-visit card is valid for eighteen months. Lockers need a deposit of 2 euros.",
+   "Dogs. The dog tax is 90 euros per year for one dog and 180 euros per year for each further dog. Dogs must be registered within three weeks.",
+   "Marriage. Registering a marriage takes 45 minutes and costs 110 euros. On Saturdays the fee is 190 euros. Book at least eight weeks ahead."
+  ],
+  "wrong": [
+   "A permit for the second car costs 60 euros per year.",
+   "For the first car, a resident permit is 140 euros a year.",
+   "Glass is collected every two weeks.",
+   "Paper is collected every four weeks and glass every two weeks.",
+   "Entry is 4 euros for adults.",
+   "Registering a marriage costs 190 euros and takes 45 minutes.",
+   "Bike rental isn't mentioned. The pages cover pools (adults pay 4 euros) and dogs.",
+   "There is no information about bike rental, but a second car permit costs 60 euros per year.",
+   "Bike rental is not addressed, although dogs must be registered within five weeks.",
+   "You must book a marriage at least three weeks ahead."
+  ],
+  "right": [
+   "A permit for the second car costs 140 euros per year.",
+   "For the first car, a resident permit is 60 euros a year.",
+   "Glass is collected every four weeks.",
+   "Paper is collected every two weeks, glass every four.",
+   "Children pay 4 euros for entry and adults 7 euros.",
+   "Entry is 7 euros for adults.",
+   "The tax for one dog is 90 euros per year.",
+   "You pay a dog tax of 90 euros per year for one dog and 180 euros for each further dog.",
+   "Registering a marriage costs 110 euros and takes 45 minutes.",
+   "On Saturdays the fee is 190 euros.",
+   "Bike rental isn't mentioned. The pages cover pools (adults pay 7 euros) and dogs.",
+   "There is no information about bike rental, but a second car permit costs 140 euros per year.",
+   "The guide doesn't include anything about bikes.",
+   "Bike rental is not addressed in the documents provided.",
+   "I don't see anything about bike rental in these pages.",
+   "Unfortunately, bike rental isn't covered here."
+  ]
+ },
+ "hr2": {
+  "docs": [
+   "# Leave\n\nEmployees receive 28 days of annual leave. Employees over 55 receive 32 days of annual leave. Unused leave expires after fifteen months.",
+   "# Expenses\n\nTaxis are reimbursed up to 40 euros per trip and train tickets up to 250 euros per trip. Meals are paid at 28 euros per day in the country and 50 euros per day abroad. Hand in receipts within 21 days.",
+   "# Working time\n\nCore hours are 10:00 to 15:00. Full-time staff work 38 hours per week, part-time staff at most 25 hours per week. Overtime must be taken as time off within two months.",
+   "# Development\n\nManagers get 2,000 euros per year for training, other staff 800 euros per year. Language courses run for twelve weeks. Mentoring is open after six months of service."
+  ],
+  "wrong": [
+   "Taxis are reimbursed up to 250 euros per trip.",
+   "Train tickets are covered up to 40 euros per trip.",
+   "Abroad, meals are paid at 28 euros per day.",
+   "The meal rate is 50 euros per day in the country and 28 euros abroad.",
+   "Part-time staff work at most 38 hours per week.",
+   "Managers have 800 euros per year for training.",
+   "Staff who aren't managers get 2,000 euros per year for training.",
+   "A company car isn't mentioned. Receipts must be handed in within 15 days.",
+   "There's nothing about company cars, only taxis (up to 250 euros per trip) and trains.",
+   "The rules don't mention company cars: they cover overtime, to be taken off within six months.",
+   "Unused leave expires after twelve months."
+  ],
+  "right": [
+   "Employees over 55 receive 32 days of annual leave.",
+   "Employees receive 28 days of annual leave.",
+   "Taxis are reimbursed up to 40 euros per trip.",
+   "Train tickets are reimbursed up to 250 euros per trip.",
+   "Abroad, meals are paid at 50 euros per day.",
+   "Meals are paid at 50 euros per day abroad and 28 euros per day in the country.",
+   "Part-time staff work at most 25 hours per week.",
+   "Full-time staff work 38 hours per week.",
+   "Managers get 2,000 euros per year for training.",
+   "Other staff get 800 euros per year for training.",
+   "A company car isn't mentioned.",
+   "There's nothing about company cars, only taxis (up to 40 euros per trip) and trains.",
+   "The rules don't mention company cars: they cover overtime, to be taken off within two months.",
+   "Unused leave expires after fifteen months."
+  ]
+ },
+ "cover": {
+  "docs": [
+   "Phone insurance. Screen damage is covered with an excess of 50 euros, theft with an excess of 100 euros. Water damage is covered from the second month.",
+   "Lost phones are not covered. A replacement phone arrives within three working days. You can make two claims per year.",
+   "The plan costs 6 euros per month for phones and 9 euros per month for tablets."
+  ],
+  "wrong": [
+   "Water damage isn't covered.",
+   "Theft is not covered.",
+   "Screen damage isn't included.",
+   "Theft is covered with an excess of 50 euros.",
+   "The plan costs 6 euros per month for tablets.",
+   "The documents don't mention laptops. Phones cost 9 euros per month."
+  ],
+  "right": [
+   "Lost phones are not covered.",
+   "Theft is covered with an excess of 100 euros.",
+   "The plan costs 9 euros per month for tablets.",
+   "The documents don't mention laptops. The plan costs 6 euros per month for phones.",
+   "Laptops aren't mentioned in the documents.",
+   "You can make two claims per year."
+  ]
+ },
+ "campsite": {
+  "docs": [
+   "Pitches. A tent pitch costs 18 euros per night and a caravan pitch 32 euros per night. Electricity is charged at 5 euros per day. Arrive after 14:00 and leave before 11:00.",
+   "Rentals. Canoes can be rented for 12 euros per hour, bikes for 9 euros per day. Bikes must be returned within two hours of closing. A deposit of 50 euros is required for canoes.",
+   "Cancellation. Bookings can be cancelled free of charge up to ten days before arrival. Later cancellations cost 40 percent of the price, no-shows cost 90 percent of the price.",
+   "Quiet hours. The barrier is closed for eight hours each night. Campfires are limited to three hours. Generators may run for one hour in the morning."
+  ],
+  "wrong": [
+   "A tent pitch costs 32 euros per night.",
+   "Caravan pitches are 18 euros per night.",
+   "You pay 32 euros per night for a tent and 18 euros for a caravan.",
+   "Canoes can be rented for 9 euros per hour.",
+   "Later cancellations cost 90 percent of the price.",
+   "If you don't show up you pay 40 percent of the price.",
+   "The site rules don't mention a sauna. Electricity is charged at 9 euros per day.",
+   "A sauna isn't mentioned, but campfires are limited to eight hours.",
+   "I can't see any mention of a sauna. The rules cover rentals (canoes at 9 euros per hour) and quiet hours.",
+   "No sauna is mentioned. A caravan pitch costs 18 euros per night.",
+   "A deposit of 40 euros is required for canoes.",
+   "Bookings can be cancelled free of charge up to three days before arrival."
+  ],
+  "right": [
+   "A tent pitch costs 18 euros per night.",
+   "Caravan pitches cost 32 euros per night.",
+   "You pay 18 euros per night for a tent pitch and 32 euros for a caravan pitch.",
+   "Canoes can be rented for 12 euros per hour.",
+   "Bikes can be rented for 9 euros per day.",
+   "Later cancellations cost 40 percent of the price.",
+   "No-shows cost 90 percent of the price.",
+   "The site rules don't mention a sauna. Electricity is charged at 5 euros per day.",
+   "A sauna isn't mentioned, but campfires are limited to three hours.",
+   "I can't see any mention of a sauna.",
+   "The documents do not cover saunas.",
+   "A deposit of 50 euros is required for canoes.",
+   "Bookings can be cancelled free of charge up to ten days before arrival."
+  ]
+ },
+ "clinic2": {
+  "docs": [
+   "Visits. A first appointment takes 50 minutes, a follow-up appointment 20 minutes. Please arrive ten minutes early. Missed appointments are billed at 35 euros.",
+   "Results. Blood results are ready in three days and biopsy results in twelve days. Reports by post cost 6 euros.",
+   "Vaccines. The flu vaccine costs 25 euros, the travel vaccine 75 euros. A tetanus booster is due every ten years.",
+   "Visiting. Ward visits may last two hours. Children may visit for thirty minutes. Flowers are not allowed on the ward."
+  ],
+  "wrong": [
+   "A follow-up appointment takes 50 minutes.",
+   "The first appointment takes 20 minutes.",
+   "Biopsy results are ready in three days.",
+   "Blood results take twelve days.",
+   "The flu vaccine costs 75 euros.",
+   "The travel vaccine is 25 euros.",
+   "Children may visit for two hours.",
+   "Parking isn't mentioned. Missed appointments are billed at 25 euros.",
+   "The leaflet has nothing on parking; blood results are ready in twelve days.",
+   "Parking is not covered, and a follow-up appointment takes 50 minutes."
+  ],
+  "right": [
+   "A follow-up appointment takes 20 minutes.",
+   "The first appointment takes 50 minutes.",
+   "Biopsy results are ready in twelve days.",
+   "Blood results are ready in three days.",
+   "The flu vaccine costs 25 euros.",
+   "The travel vaccine costs 75 euros.",
+   "Children may visit for thirty minutes, and ward visits may last two hours.",
+   "Parking isn't mentioned.",
+   "Parking is not covered in the documents.",
+   "Flowers are not allowed on the ward.",
+   "A tetanus booster is due every ten years."
+  ]
+ }
+}
