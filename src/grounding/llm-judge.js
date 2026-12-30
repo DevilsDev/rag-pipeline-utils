@@ -26,6 +26,7 @@ const {
 } = require('../evaluate/scoring');
 const { buildIDFWeights } = require('../citation/source-mapper');
 const { DEFAULT_CONFIG } = require('../citation/citation-tracker');
+const { borrowedNumber } = require('./borrowed-number');
 
 /** Why the lexical check did not ground a sentence. */
 const REASONS = {
@@ -42,7 +43,8 @@ const REASONS = {
  * "failed because of" numbers, negation or a dropped condition when some source supports its
  * words (plain overlap at or above the threshold) and then fails that
  * check; a sentence stating numbers that no source contains also counts as
- * a number mismatch. Everything else failed for lack of overlap.
+ * a number mismatch, and so does one whose number the sources give for
+ * something else (borrowedNumber). Everything else failed for lack of overlap.
  *
  * @param {string} sentence
  * @param {Array<{content: string}>} docs
@@ -70,6 +72,7 @@ function classifyFailure(
   let numberMismatch = false;
   let polarityMismatch = false;
   let conditionMismatch = false;
+  let covered = false;
   for (const doc of docs) {
     const text = source(doc);
     const overlap = computeSupportScore(
@@ -78,6 +81,7 @@ function classifyFailure(
       idfWeights,
     );
     if (overlap < threshold) continue;
+    covered = true;
     if (!checkNumericConsistency(sentence, text).consistent) {
       numberMismatch = true;
     }
@@ -102,7 +106,11 @@ function classifyFailure(
     );
   }
 
-  if (numberMismatch) return REASONS.numberMismatch;
+  // Only when a source covers the sentence's words: a loose paraphrase is
+  // left to the judge or the paraphrase check
+  if (numberMismatch || (covered && borrowedNumber(sentence, docs))) {
+    return REASONS.numberMismatch;
+  }
   if (polarityMismatch) return REASONS.polarityMismatch;
   if (conditionMismatch) return REASONS.conditionMismatch;
   return REASONS.lowOverlap;
@@ -324,7 +332,7 @@ const REASON_TEXT = {
   [REASONS.supported]: 'supported by word overlap with a source',
   [REASONS.lowOverlap]: 'not enough word overlap with any source',
   [REASONS.numberMismatch]:
-    'states a number its source does not contain; no model (judge or paraphrase check) is asked',
+    'states a number its source does not contain, or gives for something else; no model (judge or paraphrase check) is asked',
   [REASONS.polarityMismatch]:
     'negated where its source is not, or the reverse; no model (judge or paraphrase check) is asked',
   [REASONS.conditionMismatch]:

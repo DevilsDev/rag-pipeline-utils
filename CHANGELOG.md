@@ -16,6 +16,56 @@ page.
 
 ## [Unreleased]
 
+### Added
+
+- **Keep a short PDF page in the index with `ingest.keepPages`.** The
+  50-character floor flags a scan that gives only its page number, and also a
+  page that is short but complete. Until now the only way to index the second
+  was to lower the floor for the whole run. List the page in `.ragrc.json`,
+  by file and original page number, and every later `ingest` keeps it, while
+  the other short pages stay flagged:
+  `"ingest": { "keepPages": { "docs/handbook.pdf": [2] } }`. `loadDocuments`
+  takes the same `keepPages`. `ingest` and `--dry-run` say which pages were
+  kept, and report a listed page that the file no longer has (the library
+  gives a `RAG_KEEP_PAGES_MISSING` warning). A page with no text can't be
+  kept. Nothing changes unless `keepPages` is set, except that the low-text
+  report now ends with a line that points to it.
+
+### Changed
+
+- **A claim that takes its number from something else in the sources is
+  unsupported.** "Meals are reimbursed up to 250 euros per day" passed when
+  the sources give 60 euros for meals and 250 euros for a hotel, because one
+  source held both the words and the number. Now, when a source sentence
+  covers everything the claim is about and gives a different amount in the
+  same unit (or the same number in another unit: 300 euros, not 300 days),
+  and no such sentence gives the claim's amount, the claim fails as a number
+  mismatch. This applies in `checkAnswer`, `CitationTracker`,
+  `pipeline.run()` citations and the faithfulness score. The check decides
+  nothing when no single source sentence covers the claim's subject, so it
+  can miss a borrowed number. **Behaviour change:** such an answer can go
+  from grounded to not grounded.
+
+### Fixed
+
+- **`ingest` no longer says "no text on any page" when only some pages are
+  empty.** With 4.4.0's page floor, a PDF whose other pages were all left out
+  as low-text got that line. It now names the empty pages, and says "any
+  page" only when every page is empty.
+- **A scope sentence can't borrow a number from a neighbouring rule.** Next
+  to an abstention, "working from home for up to ten days per year" counted
+  as part of it when ten days is the limit for working from another country.
+- **A number word is checked when its source has no such quantity.** "Ten
+  days" passed against a source with no durations at all, where "10 days"
+  failed. Both fail now.
+- **`"minPageChars": null` in `.ragrc.json` uses the default floor,** and the
+  report says 50 instead of "null".
+- **A bad `--min-page-chars` or `--port` value is reported with the option's
+  name,** and only digits are accepted (`1e2` was read as 100).
+- `ingest` shows ⚠️ instead of ✅ when it indexed 0 chunks.
+- The Usage page's `minPageChars` example shows its import, so it runs as
+  printed.
+
 ## [4.4.0] - 2026-12-30
 
 A minor release with one behaviour change to know about: PDF pages with

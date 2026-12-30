@@ -193,7 +193,20 @@ function stated(clause, sentences) {
       closest.push(sentence);
     }
   }
-  return closest.length > 0 && closest.every(holds);
+  // A subject word they lack, but that another source sentence has, says the
+  // number is on something else: "working from home for up to ten days"
+  // against "Working from another country … ten working days", with a home
+  // office mentioned elsewhere (F-036)
+  const elsewhere = (word, sentence) =>
+    !sentence.words.has(word) && sentences.some((s) => s.words.has(word));
+  return (
+    closest.length > 0 &&
+    closest.every(
+      (sentence) =>
+        holds(sentence) &&
+        !clause.subject.some((word) => elsewhere(word, sentence)),
+    )
+  );
 }
 
 /**
@@ -439,4 +452,7 @@ module.exports = {
   isScope,
   questionCoverage,
   askedFor,
+  stem,
+  subjectOf,
+  sourceText,
 };

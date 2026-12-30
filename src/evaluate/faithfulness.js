@@ -7,8 +7,10 @@ const {
   prepareDocument,
   prepareAnswer,
   sourceTokenSet,
+  NUMERIC_MISMATCH_FACTOR,
 } = require('./scoring');
 const { buildIDFWeights } = require('../citation/source-mapper');
+const { borrowedNumber } = require('../grounding/borrowed-number');
 
 /**
  * Compute faithfulness score for an answer against retrieved documents.
@@ -94,6 +96,11 @@ function computeFaithfulness(answer, retrievedDocs, options = {}) {
         bestScore = similarity;
         bestSource = i;
       }
+    }
+
+    // As CitationTracker: a number the sources give for something else
+    if (bestScore >= threshold && borrowedNumber(sentence, idfDocs)) {
+      bestScore *= NUMERIC_MISMATCH_FACTOR;
     }
 
     return {

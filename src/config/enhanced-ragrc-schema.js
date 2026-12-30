@@ -275,6 +275,15 @@ const enhancedRagrcSchema = {
           description:
             "PDF pages with fewer characters are left out of the index as low-text (run OCR, then ingest again); 0 leaves out only pages with no text",
         },
+        keepPages: {
+          type: "object",
+          additionalProperties: {
+            type: "array",
+            items: { type: "integer", minimum: 1 },
+          },
+          description:
+            "PDF pages to index although they are under minPageChars, by file (relative to the config file): reviewed pages that are short but complete",
+        },
       },
       additionalProperties: false,
     },

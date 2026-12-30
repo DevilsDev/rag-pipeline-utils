@@ -38,11 +38,11 @@ const handlers = {
 /* eslint-enable global-require */
 
 function parseNonNegativeInt(value) {
-  const n = Number(value);
-  if (!Number.isInteger(n) || n < 0) {
-    throw new Error(`Expected a non-negative integer, got "${value}"`);
+  // Commander's error names the option: "option '--min-page-chars <n>' …"
+  if (!/^\d+$/.test(String(value).trim())) {
+    throw new InvalidArgumentError("Expected a whole number, 0 or more.");
   }
-  return n;
+  return Number(value);
 }
 
 function parseWeight(value) {

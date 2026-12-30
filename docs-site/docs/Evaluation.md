@@ -59,6 +59,8 @@ An abbreviation followed by a capital ends a sentence: "Funding comes from the U
 
 From 3.7.0 a number with a unit is checked as a quantity, converted exactly within its kind ("2 kg" matches "2,000 grams", "2 pounds" doesn't match "2 kilograms"; a month is not converted to days), "three quarters of" reads as 75%, and "5 pm" matches 17:00 when the source states clock times. It does not handle ordinals, a lone "one", differently split decimals, units it doesn't know (currencies, temperatures), or claims that combine facts from several documents. Document-side matching is lenient: "twenty-five" in a source also supports "twenty" or "five". Treat the scores as a regression signal, not as proof of correctness.
 
+A number must also belong to what the claim is about (coming in the next release). When a source sentence covers everything the claim names and gives a different amount in the same unit, a claim with an amount from somewhere else fails: "Meals are reimbursed up to 250 euros per day" is unsupported when the sources give 60 euros for meals and 250 euros for a hotel. When no single source sentence covers the claim's subject, this check decides nothing, so a borrowed number can still pass there.
+
 `checkAnswer`'s cost grows with answer words × source clauses and with answer sentences × source length, so cap the size of untrusted answers and sources before you check them.
 
 ### Paraphrases: the optional LLM judge

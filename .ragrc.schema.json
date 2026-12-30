@@ -37,6 +37,14 @@
           "minimum": 0,
           "default": 50,
           "description": "PDF pages with fewer characters (whitespace collapsed) are left out of the index as low-text: run OCR on the file, then ingest it again. 0 leaves out only pages with no text."
+        },
+        "keepPages": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 1 }
+          },
+          "description": "PDF pages to index although they are under minPageChars, by file: reviewed pages that are short but complete. Paths are relative to the configuration file, as ingest prints them, and pages count from 1: { \"docs/handbook.pdf\": [2] }."
         }
       },
       "additionalProperties": false

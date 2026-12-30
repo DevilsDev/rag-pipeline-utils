@@ -116,7 +116,7 @@ describe("the per-page character floor", () => {
       {
         code: "RAG_PAGES_LOW_TEXT",
         message:
-          "docs/scan.pdf: too little text on pages 2, 4 (2 of 5; under 50 characters: p.2 2, p.4 21), left out of the index. Scanned pages have no text layer: run OCR on the file first, for example with OCRmyPDF, then ingest it again.",
+          "docs/scan.pdf: too little text on pages 2, 4 (2 of 5; under 50 characters: p.2 2, p.4 21), left out of the index. Scanned pages have no text layer: run OCR on the file first, for example with OCRmyPDF, then ingest it again. If a page is short but complete, list it in keepPages to index it.",
       },
     ]);
   });
@@ -294,6 +294,7 @@ describe("rag-pipeline ingest", () => {
       "  docs/scan.pdf: no text on page 3",
       "⚠️  Too little text on some PDF pages (under 50 characters), left out of the index. Run OCR on the file, for example with OCRmyPDF, then ingest it again:",
       "  docs/scan.pdf: pages 2, 4 (p.2 2, p.4 21 chars)",
+      "  If a page is short but complete, list it under ingest.keepPages in the config to index it.",
     ]);
     expect(warnings).toEqual([]);
   });
@@ -355,5 +356,274 @@ describe("rag-pipeline ingest", () => {
         ]),
       },
     ]);
+  });
+});
+
+/**
+ * keepPages: a reviewed page that is short but complete stays in the index
+ * on every re-ingest, while a scan that gives only its page number doesn't.
+ */
+describe("keepPages", () => {
+  const { handleIngest } = require("../../../src/cli/handlers/ingest-handler");
+  const SHORT = "This page is left blank on purpose.";
+  const SOURCE = "docs/handbook.pdf";
+  let keepDir;
+  let file;
+  let lines;
+  beforeEach(() => {
+    keepDir = fs.mkdtempSync(path.join(os.tmpdir(), "rpu-keep-pages-"));
+    fs.mkdirSync(path.join(keepDir, "docs"));
+    file = path.join(keepDir, "docs", "handbook.pdf");
+    // p.2 is short and complete, p.3 is a scan with only its page number,
+    // p.4 is a scan with no text
+    fs.writeFileSync(file, makePdf([[VACATION], [SHORT], ["3"], [], [REMOTE]]));
+    lines = [];
+    jest
+      .spyOn(console, "log")
+      .mockImplementation((...a) => lines.push(a.join(" ")));
+    jest
+      .spyOn(console, "error")
+      .mockImplementation((...a) => lines.push(a.join(" ")));
+  });
+  afterEach(() => fs.rmSync(keepDir, { recursive: true, force: true }));
+
+  const configWith = (ingestSettings) => {
+    const configPath = path.join(keepDir, ".ragrc.json");
+    fs.writeFileSync(
+      configPath,
+      JSON.stringify({
+        pipeline: [
+          { stage: "loader", name: "auto" },
+          { stage: "embedder", name: "local" },
+          {
+            stage: "retriever",
+            name: "file-store",
+            config: { path: "index.json" },
+          },
+        ],
+        ...(ingestSettings && { ingest: ingestSettings }),
+      }),
+    );
+    return configPath;
+  };
+  const indexedPages = () => {
+    const found = fs
+      .readdirSync(keepDir, { recursive: true })
+      .map(String)
+      .find((f) => path.basename(f) === "index.json");
+    const text = fs.readFileSync(path.join(keepDir, found), "utf8");
+    return [VACATION, SHORT, REMOTE].map((t) => text.includes(t));
+  };
+
+  test("without it, both the short page and the page-number scan are flagged", async () => {
+    const [doc] = await readDocuments(file, { baseDir: keepDir });
+    expect(doc.pagesLowText).toEqual([2, 3]);
+    expect(doc.pages).toEqual([1, 5]);
+  });
+
+  test("indexes the listed page only, under its original page number", async () => {
+    const [doc] = await readDocuments(file, {
+      baseDir: keepDir,
+      keepPages: { [SOURCE]: [2] },
+    });
+    expect(doc.chunks).toEqual([VACATION, SHORT, REMOTE]);
+    expect(doc.pages).toEqual([1, 2, 5]);
+    expect(doc.pagesLowText).toEqual([3]);
+    expect(doc.pageStats[1]).toEqual({
+      page: 2,
+      chars: SHORT.length,
+      status: "indexed",
+      kept: true,
+    });
+    const docs = await loadDocuments(file, {
+      baseDir: keepDir,
+      keepPages: { [SOURCE]: [2] },
+    });
+    expect(docs[1]).toEqual({
+      id: `${SOURCE}#1`,
+      content: SHORT,
+      metadata: { source: SOURCE, chunk: 1, page: 2 },
+    });
+  });
+
+  test("reads ./ and Windows paths, and leaves other files alone", async () => {
+    for (const key of [`./${SOURCE}`, "docs\\handbook.pdf"]) {
+      const [doc] = await readDocuments(file, {
+        baseDir: keepDir,
+        keepPages: { [key]: [2] },
+      });
+      expect(doc.pages).toEqual([1, 2, 5]);
+    }
+    const [doc] = await readDocuments(file, {
+      baseDir: keepDir,
+      keepPages: { "docs/other.pdf": [2] },
+    });
+    expect(doc.pages).toEqual([1, 5]);
+  });
+
+  test("a page over the floor isn't marked kept, and a page with no text can't be kept", async () => {
+    const [doc] = await readDocuments(file, {
+      baseDir: keepDir,
+      keepPages: { [SOURCE]: [1, 4] },
+    });
+    expect(doc.pageStats.some((p) => p.kept)).toBe(false);
+    expect(doc.pagesWithoutText).toEqual([4]);
+  });
+
+  test("warns about listed pages the file doesn't have", async () => {
+    const [doc] = await readDocuments(file, {
+      baseDir: keepDir,
+      keepPages: { [SOURCE]: [2, 9] },
+    });
+    expect(doc.keepPagesMissing).toEqual([9]);
+    expect(warnings).toContainEqual({
+      code: "RAG_KEEP_PAGES_MISSING",
+      message:
+        "docs/handbook.pdf: keepPages lists page 9, but the file has 5 pages. Check its page numbers again.",
+    });
+  });
+
+  test("refuses anything but files with lists of page numbers", async () => {
+    for (const keepPages of [
+      [2],
+      "docs/handbook.pdf",
+      { [SOURCE]: 2 },
+      { [SOURCE]: [0] },
+      { [SOURCE]: ["2"] },
+    ]) {
+      await expect(
+        readDocuments(file, { baseDir: keepDir, keepPages }),
+      ).rejects.toThrow(/keepPages.*must be/);
+    }
+  });
+
+  test("ingest.keepPages keeps the page in the index on every re-ingest", async () => {
+    await handleIngest({ config: configWith() }, file);
+    expect(indexedPages()).toEqual([true, false, true]);
+
+    const config = configWith({ keepPages: { [SOURCE]: [2] } });
+    for (const options of [{}, {}, { rebuild: true }]) {
+      lines.length = 0;
+      await handleIngest({ config }, file, options);
+      expect(lines[0]).toBe(
+        "✅ Ingested 1 file(s), 3 chunk(s). Index now holds 3 chunk(s).",
+      );
+      expect(indexedPages()).toEqual([true, true, true]);
+      expect(lines).toContain("  docs/handbook.pdf: page 3 (p.3 1 chars)");
+      expect(lines).toContain("  docs/handbook.pdf: page 2 (p.2 35 chars)");
+    }
+  });
+
+  test("--dry-run says which page was kept, and which listed page is missing", async () => {
+    const config = configWith({ keepPages: { [SOURCE]: [2, 9] } });
+    await handleIngest({ config, dryRun: true }, file);
+    expect(lines).toEqual([
+      "🧪 Dry run: would ingest 1 file(s)",
+      "  docs/handbook.pdf (3 chunks; 5 pages: 3 indexed, 2 flagged)",
+      "    p.1  66 chars  indexed",
+      "    p.2  35 chars  indexed: kept by ingest.keepPages (under 50)",
+      "    p.3   1 chars  low text (under 50): run OCR, then re-ingest",
+      "    p.4   0 chars  no text: run OCR, then re-ingest",
+      "    p.5  63 chars  indexed",
+      "⚠️  No text on some PDF pages. Scanned pages need OCR first, for example with OCRmyPDF:",
+      "  docs/handbook.pdf: no text on page 4",
+      "⚠️  Too little text on some PDF pages (under 50 characters), left out of the index. Run OCR on the file, for example with OCRmyPDF, then ingest it again:",
+      "  docs/handbook.pdf: page 3 (p.3 1 chars)",
+      "  If a page is short but complete, list it under ingest.keepPages in the config to index it.",
+      "ℹ️  Short PDF pages indexed because ingest.keepPages lists them:",
+      "  docs/handbook.pdf: page 2 (p.2 35 chars)",
+      "⚠️  ingest.keepPages lists pages that these files don't have. Check their page numbers again:",
+      "  docs/handbook.pdf: page 9 (the file has 5)",
+    ]);
+  });
+
+  test("a mistake in ingest.keepPages stops --rebuild before it clears the index", async () => {
+    const {
+      FileVectorStore,
+    } = require("../../../src/retrieval/file-vector-store");
+    const clear = jest.spyOn(FileVectorStore.prototype, "clear");
+    const config = JSON.parse(
+      fs.readFileSync(configWith({ keepPages: { [SOURCE]: [0] } }), "utf8"),
+    );
+    await expect(
+      ingest({ config, configDir: keepDir, inputPath: file, rebuild: true }),
+    ).rejects.toThrow(
+      'keepPages["docs/handbook.pdf"] must be a list of page numbers, counted from 1 (got [0])',
+    );
+    expect(clear).not.toHaveBeenCalled();
+  });
+});
+
+/** What the 4.4.0 check on Windows found (DevilsDev/rag-test#15) */
+describe("4.4.0 recheck", () => {
+  const { handleIngest } = require("../../../src/cli/handlers/ingest-handler");
+  let mixedDir;
+  let lines;
+  const dryRun = async (pages, ingestSettings) => {
+    fs.writeFileSync(path.join(mixedDir, "mixed.pdf"), makePdf(pages));
+    const config = path.join(mixedDir, ".ragrc.json");
+    fs.writeFileSync(
+      config,
+      JSON.stringify({
+        pipeline: [
+          { stage: "loader", name: "auto" },
+          { stage: "embedder", name: "local" },
+          {
+            stage: "retriever",
+            name: "file-store",
+            config: { path: "index.json" },
+          },
+        ],
+        ...(ingestSettings && { ingest: ingestSettings }),
+      }),
+    );
+    const file = path.join(mixedDir, "mixed.pdf");
+    await handleIngest({ config, dryRun: true }, file);
+    await handleIngest({ config }, file);
+  };
+  beforeEach(() => {
+    mixedDir = fs.mkdtempSync(path.join(os.tmpdir(), "rpu-mixed-"));
+    lines = [];
+    jest
+      .spyOn(console, "log")
+      .mockImplementation((...a) => lines.push(a.join(" ")));
+  });
+  afterEach(() => fs.rmSync(mixedDir, { recursive: true, force: true }));
+
+  test('F-037: "no text on any page" only when every page is empty', async () => {
+    await dryRun([["12"], [], ["CONFIDENTIAL - page 3"]]);
+    const noText = () => lines.filter((l) => l.includes(": no text on"));
+    expect(noText()).toEqual([
+      "  mixed.pdf: no text on page 2",
+      "  mixed.pdf: no text on page 2",
+    ]);
+    expect(lines).toContain(
+      "⚠️  Ingested 1 file(s), 0 chunk(s). Index now holds 0 chunk(s).",
+    );
+    lines.length = 0;
+    await dryRun([[], []]);
+    expect(noText()).toEqual([
+      "  mixed.pdf: no text on any page",
+      "  mixed.pdf: no text on any page",
+    ]);
+  });
+
+  test("F-039: a null floor in the config is the default, and printed as 50", async () => {
+    await dryRun([[VACATION], ["12"]], { minPageChars: null });
+    expect(lines.join("\n")).toContain("(under 50 characters)");
+    expect(lines.join("\n")).not.toContain("null");
+  });
+
+  test("--min-page-chars takes digits only", () => {
+    const { EnhancedCLI } = require("../../../src/cli/enhanced-cli-commands");
+    const option = new EnhancedCLI().program.commands
+      .find((c) => c.name() === "ingest")
+      .options.find((o) => o.long === "--min-page-chars");
+    expect(option.parseArg("20")).toBe(20);
+    for (const value of ["-1", "2.5", "1e2", "abc", ""]) {
+      expect(() => option.parseArg(value)).toThrow(
+        "Expected a whole number, 0 or more.",
+      );
+    }
   });
 });

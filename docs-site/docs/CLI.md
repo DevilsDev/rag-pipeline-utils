@@ -200,6 +200,18 @@ rag-pipeline ingest ./docs --rebuild
 - Chunks are stored as `<source path>#<chunk number>`; ingesting a file again replaces its previous chunks.
 - A file that can't be read stops the ingest before anything is stored, with an error that names it, and the page for a PDF page that failed: `Ingestion failed: Could not read docs/handbook.pdf, page 3: …` (new in 4.3.3).
 - **PDF pages with too little text** are left out of the index (new in 4.4.0). A scanned page that gives only a folio, a stamp or a header line has a few characters of text; a page with fewer than 50 characters (whitespace collapsed) is flagged low-text, like a page with no text, and `ingest` ends with a line for each such file (`docs/scan.pdf: pages 2, 4 (p.2 2, p.4 21 chars)`). Run OCR on the file, then ingest it again. Set the floor with `--min-page-chars <n>` or `ingest.minPageChars` in `.ragrc.json`; `0` flags only pages with no text, as before. The floor is the core check of [pdf-slice](https://github.com/kamalmosadegh/pdf-slice) by Kamal Mosadegh.
+- **Keep a page that is short but complete** (coming in the next release). The floor can't tell a scan that gives only its page number from a page that holds one real line, so it flags both. When you have looked at a page and its text is complete, list it under `ingest.keepPages` in `.ragrc.json`, and every later ingest indexes it:
+
+  ```json
+  {
+    "ingest": {
+      "keepPages": { "docs/handbook.pdf": [2] }
+    }
+  }
+  ```
+
+  Files are named as `ingest` prints them, relative to the config file, and pages are the PDF's own page numbers, counted from 1. Other short pages stay flagged. The dry run shows a kept page as `indexed: kept by ingest.keepPages (under 50)`, and `ingest` ends with a line for each file with kept pages. A page with no text can't be kept: it needs OCR. When a file changes, check its page numbers again; `ingest` warns when `keepPages` lists a page the file doesn't have.
+
 - **Every PDF page is accounted for.** `ingest --dry-run`, and `ingest --verbose`, print one line per PDF page with its character count and what became of it, so that pages = pages indexed + pages flagged:
 
   ```text
@@ -211,6 +223,8 @@ rag-pipeline ingest ./docs --rebuild
       p.4  21 chars  low text (under 50): run OCR, then re-ingest
       p.5  63 chars  indexed
   ```
+
+  Chunks keep their original page number in `metadata.page`. Chunk numbers in ids count the indexed chunks only, so keeping a page moves the ids after it: compare by page across two ingests.
 
 - A file keeps at most 1,000,000 characters of text. The pages after that point are flagged `left out: past the 1,000,000-character limit for one file`, the file's line says it hit the limit, and `ingest` ends with a line for the file. Split the file to index all of it.
 - The index records which embedder built it. Changing the embedder requires `--rebuild`, which discards the index first.
