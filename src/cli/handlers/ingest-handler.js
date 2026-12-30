@@ -86,7 +86,12 @@ function printKept(reports = []) {
     console.log(
       "ℹ️  Short PDF pages indexed because ingest.keepPages lists them:",
     );
-    for (const { source, pages } of kept) printPageCounts(source, pages);
+    for (const { source, pages } of kept) {
+      printPageCounts(source, pages);
+      for (const { page, keptReason } of pages) {
+        if (keptReason) console.log(`    p.${page}: ${keptReason}`);
+      }
+    }
   }
   const missing = reports.filter((r) => r.keepPagesMissing);
   if (missing.length > 0) {
@@ -98,6 +103,31 @@ function printKept(reports = []) {
         `  ${source}: page${pages.length === 1 ? "" : "s"} ${pageRanges(pages)} (the file has ${pageStats.length})`,
       );
     }
+  }
+}
+
+/**
+ * Blank PDF pages (no text, image or drawing), one line per file: left out,
+ * and nothing to do about them.
+ */
+function printBlank(reports = []) {
+  const files = reports
+    .map(({ source, pageStats }) => ({
+      source,
+      pages: pageStats.filter((p) => p.status === "blank").map((p) => p.page),
+      total: pageStats.length,
+    }))
+    .filter((f) => f.pages.length > 0);
+  if (files.length === 0) return;
+  console.log(
+    "ℹ️  Blank PDF pages (no text, image or drawing), left out. They need no OCR:",
+  );
+  for (const { source, pages, total } of files) {
+    const which =
+      pages.length === total
+        ? "every page"
+        : `page${pages.length === 1 ? "" : "s"} ${pageRanges(pages)}`;
+    console.log(`  ${source}: ${which}`);
   }
 }
 
@@ -123,6 +153,8 @@ const number = (n) => (typeof n === "number" ? n.toLocaleString("en-US") : "?");
 /** What became of one page, as its per-page line says it */
 function pageOutcome(stat, floor) {
   switch (stat.status) {
+    case "blank":
+      return "blank: no text, image or drawing";
     case "no-text":
       return "no text: run OCR, then re-ingest";
     case "low-text":
@@ -140,7 +172,7 @@ function pageOutcome(stat, floor) {
 
 /**
  * A file line with its page counts, then one line per page, so that pages =
- * pages indexed + pages flagged:
+ * pages indexed + pages blank + pages flagged:
  *   docs/handbook.pdf (14 chunks; 3 pages: 1 indexed, 2 flagged)
  *     p.1  1,832 chars  indexed
  *     p.2     12 chars  low text (under 50): run OCR, then re-ingest
@@ -148,9 +180,10 @@ function pageOutcome(stat, floor) {
 function printPages(report, floor) {
   const { pageStats } = report;
   const indexed = pageStats.filter((p) => p.status === "indexed").length;
-  const flagged = pageStats.length - indexed;
+  const blank = pageStats.filter((p) => p.status === "blank").length;
+  const flagged = pageStats.length - indexed - blank;
   console.log(
-    `  ${report.source} (${report.chunks} chunks; ${pageStats.length} page${pageStats.length === 1 ? "" : "s"}: ${indexed} indexed, ${flagged} flagged` +
+    `  ${report.source} (${report.chunks} chunks; ${pageStats.length} page${pageStats.length === 1 ? "" : "s"}: ${indexed} indexed, ${blank > 0 ? `${blank} blank, ` : ""}${flagged} flagged` +
       `${report.truncated ? `; hit the ${LIMIT}` : ""})`,
   );
   const pageWidth = Math.max(...pageStats.map((p) => `p.${p.page}`.length));
@@ -162,9 +195,10 @@ function printPages(report, floor) {
   }
 }
 
-/** Every page note after a run: no text, low text, kept pages, cut files */
+/** Every page note after a run: no text, blank, low text, kept pages, cut files */
 function printPageProblems(withoutText, reports, floor) {
   printWithoutText(withoutText);
+  printBlank(reports);
   printLowText(reports, floor);
   printKept(reports);
   printTruncated(reports);

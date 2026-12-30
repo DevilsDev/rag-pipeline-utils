@@ -42,9 +42,26 @@
           "type": "object",
           "additionalProperties": {
             "type": "array",
-            "items": { "type": "integer", "minimum": 1 }
+            "items": {
+              "oneOf": [
+                { "type": "integer", "minimum": 1 },
+                {
+                  "type": "object",
+                  "properties": {
+                    "page": { "type": "integer", "minimum": 1 },
+                    "reason": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "description": "Why the page is kept; stored with its chunks as metadata.keptReason."
+                    }
+                  },
+                  "required": ["page"],
+                  "additionalProperties": false
+                }
+              ]
+            }
           },
-          "description": "PDF pages to index although they are under minPageChars, by file: reviewed pages that are short but complete. Paths are relative to the configuration file, as ingest prints them, and pages count from 1: { \"docs/handbook.pdf\": [2] }."
+          "description": "PDF pages to index although they are under minPageChars, by file: reviewed pages that are short but complete. Paths are relative to the configuration file, as ingest prints them, and pages count from 1: { \"docs/handbook.pdf\": [2] }. Use { \"page\": 2, \"reason\": \"...\" } in place of a number to say why."
         }
       },
       "additionalProperties": false

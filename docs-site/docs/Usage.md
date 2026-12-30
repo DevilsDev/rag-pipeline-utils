@@ -190,7 +190,7 @@ process.on("warning", (warning) => {
 });
 ```
 
-The message names the file and the pages. `loadDocuments` doesn't return the pages as data.
+The message names the file and the pages. `loadDocuments` doesn't return the pages as data. A blank page, with no text, image or drawing, is not in the warning (since 4.5.1), unless every page of the file is blank.
 
 PDF pages with fewer than 50 characters of text, such as a scanned page that gives only a folio or a stamp, are left out too, with one `RAG_PAGES_LOW_TEXT` warning per file that gives each page's character count: run OCR on the file, then load it again. Pass `minPageChars` to set the floor, `0` to leave out only pages with no text:
 
@@ -209,6 +209,19 @@ import { loadDocuments } from "@devilsdev/rag-pipeline-utils";
 const docs = await loadDocuments("./docs", {
   keepPages: { "docs/handbook.pdf": [2] },
 });
+```
+
+The chunks of a kept page have `kept: true` in their metadata, next to `page` (new in 4.5.1). To record why the page was kept, list it as an object, and its chunks carry the reason as `keptReason`:
+
+```js no-run
+import { loadDocuments } from "@devilsdev/rag-pipeline-utils";
+
+const docs = await loadDocuments("./docs", {
+  keepPages: {
+    "docs/handbook.pdf": [{ page: 2, reason: "Section divider, checked" }],
+  },
+});
+// metadata: { source: "docs/handbook.pdf", chunk: 1, page: 2, kept: true, keptReason: "Section divider, checked" }
 ```
 
 When the file doesn't have a listed page, a `RAG_KEEP_PAGES_MISSING` warning says so.
