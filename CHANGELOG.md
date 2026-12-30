@@ -16,6 +16,20 @@ page.
 
 ## [Unreleased]
 
+## [4.6.1] - 2026-12-31
+
+Fixes the two serious problems found while testing 4.6.0: a wrong policy
+number that `checkAnswer` passed, and a failed `DAG.resume()` that looked like
+a success. No API is removed and no config needs to change, but two results
+can differ from 4.6.0:
+
+- **An answer that passed on 4.6.0 can now fail,** when it gives a rule the
+  number of another rule. If a build or an alert depends on `checkAnswer`,
+  faithfulness or citation scores, compare them before you upgrade.
+- **`DAG.resume()` can now reject** where it used to resolve, so handle the
+  error as for `execute()`. It also uses the options of the original run,
+  such as `timeout`, unless you pass others.
+
 ### Fixed
 
 - **A wrong policy number next to an abstention no longer passes
@@ -47,8 +61,20 @@ page.
 - **Resuming a checkpoint that was never saved** rejects with "No checkpoint
   to resume" and what to do, not a `TypeError` about `null`.
 
+### Known gaps
+
+- **A DAG with several final nodes:** when only one of them fails, the failure
+  is logged and neither `execute()` nor `resume()` throws. With checkpoints
+  on, `loadCheckpoint(id).errors` has it.
+- **A wrong number can still pass** when one source sentence gives the amounts
+  for two things ("140 euros per night in Germany and 190 euros per night in
+  Switzerland") and the answer swaps them, or when an answer is worded very
+  differently from its source.
+
 ### Documentation
 
+- The 4.5.0 entry said a scope sentence can't borrow a number from a
+  neighbouring rule. That was wrong for `checkAnswer`, and is corrected.
 - The API Reference shows how to save and resume a DAG checkpoint, and what
   `execute()` and `resume()` return. The `DAG` class page redirects to
   `DAGEngine`, where it is documented.
@@ -143,7 +169,7 @@ needs to change.
   **Correction:** this was only partly fixed. The sentence stopped counting
   as part of the abstention, but the claim check could then support it, so
   `checkAnswer` still returned `grounded: true` for this clause with some
-  sources, in 4.5.0 and 4.6.0. See the fix under Unreleased.
+  sources, in 4.5.0 and 4.6.0. Fixed in 4.6.1.
 - **A number word is checked when its source has no such quantity.** "Ten
   days" passed against a source with no durations at all, where "10 days"
   failed. Both fail now.
