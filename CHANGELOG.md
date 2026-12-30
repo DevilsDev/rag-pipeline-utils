@@ -16,6 +16,15 @@ page.
 
 ## [Unreleased]
 
+## [4.7.0] - 2026-12-31
+
+A minor release. No API is removed and no config needs to change. Two results
+can differ from 4.6.1:
+
+- **An answer that swaps amounts can now fail** where it passed.
+- **With `allowAbstention`, more answers that say the sources don't cover
+  something now pass,** including wrong ones: see the known gaps.
+
 ### Added
 
 - **A scan hidden by its header is reported.** A scanned page with 50 or more
@@ -60,6 +69,16 @@ page.
 - A wrong number can still pass when the answer and the source differ by a
   number or a small word ("one dog", "over 55"), when the source puts the
   subject in another sentence, or when an answer is worded very differently.
+- **A wrong "not covered" answer passes with `allowAbstention`.** "The rules
+  don't mention fire drills" is grounded even when they do. This was so
+  before, but 4.7.0 recognises more wordings, so more of them pass. Pass
+  `question` and check for `abstention.verdict` `"unneeded_abstention"`. It
+  compares words, so it can also mark a correct abstention.
+- Some correct answers are still flagged: rarer "not covered" wordings ("The
+  school rules make no reference to phones."), and some sentences that
+  combine facts from two sources.
+- A hidden scan is not reported when its image covers under a third of the
+  page.
 
 ## [4.6.1] - 2026-12-31
 

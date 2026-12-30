@@ -35,10 +35,10 @@ const STACKBLITZ =
   "https://stackblitz.com/github/DevilsDev/rag-pipeline-utils/tree/main/examples/use-cases?file=check-your-answer.js";
 
 const NEW_IN_4 = [
-  "A short PDF page you chose to keep says so in the index: its chunks have kept: true next to the page number, and your reason if you give one.",
-  "A blank PDF page is told from a likely scan, so ingest suggests OCR only for pages with something on them.",
-  "Resuming a DAG from a checkpoint runs only the nodes that have not finished.",
-  "4.6.1 flags a wrong policy number inside a longer sentence, and resume() rejects when a node fails.",
+  "Swapped amounts are flagged: Germany's hotel limit given for Switzerland is unsupported, even when one source sentence states both.",
+  "More correct answers that say the documents don't cover something pass with allowAbstention.",
+  "A scanned PDF page hidden by its header is reported, so you know to run OCR on it.",
+  "4.6 marks the PDF pages you kept, tells blank pages from scans, and makes resume() skip finished nodes and reject when one fails.",
   "4.5 added keepPages for short pages that are complete, and flags a claim whose number belongs to something else in the sources.",
   "4.4 left near-empty PDF pages out of the index and added a line per PDF page to ingest --dry-run.",
 ];
@@ -185,8 +185,8 @@ function NewIn4() {
       <div className="container">
         <div className={styles.compare}>
           <div>
-            <p className={styles.eyebrow}>New in 4.6</p>
-            <h2>Kept pages marked, blank pages recognised</h2>
+            <p className={styles.eyebrow}>New in 4.7</p>
+            <h2>Swapped amounts caught, hidden scans reported</h2>
             <p>
               No API is removed. Upgrading from 3.x? 4.0 removed only what 3.x
               deprecated.
@@ -199,9 +199,9 @@ function NewIn4() {
           </div>
           <Link
             className="button button--secondary button--lg"
-            to="/blog/v4-6-1-release"
+            to="/blog/v4-7-release"
           >
-            Read the 4.6.1 post
+            Read the 4.7 post
           </Link>
         </div>
       </div>
