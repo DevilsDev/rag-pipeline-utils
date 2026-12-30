@@ -164,7 +164,7 @@ class DAG {
   }
 
   /**
-   * Process execution results and handle checkpointing
+   * Turn the finished nodes' results into what execute() returns
    * @param {Map} results - Node execution results
    * @param {Map} errors - Node execution errors
    * @param {Map} fwd - Forward adjacency map
@@ -172,12 +172,7 @@ class DAG {
    * @returns {any} - Processed results
    */
   _processResults(results, errors, fwd, options) {
-    const {
-      gracefulDegradation,
-      retryFailedNodes,
-      enableCheckpoints,
-      checkpointId,
-    } = options;
+    const { gracefulDegradation, retryFailedNodes } = options;
 
     // Check for multiple errors first
     const aggregatedError = this.errorContext.aggregateErrors(errors);
@@ -204,11 +199,6 @@ class DAG {
         throw [...errors.values()][0];
       }
       throw new Error('DAG has no sink nodes - no final output available');
-    }
-
-    // Save checkpoint if enabled
-    if (enableCheckpoints && checkpointId) {
-      this.saveCheckpoint(checkpointId, { results, errors });
     }
 
     // For graceful degradation or retry scenarios, always return object with Map-like methods
@@ -239,7 +229,10 @@ class DAG {
   }
 
   /**
-   * Executes the DAG with optional seed data and configuration
+   * Executes the DAG with optional seed data and configuration. With
+   * `enableCheckpoints: true` and a `checkpointId`, the results so far are
+   * saved in memory when the run ends, also when it fails: continue it with
+   * `dag.resume(dag.loadCheckpoint(checkpointId))`.
    * @param {any} seedOrOptions - Seed data or options object
    * @param {Object} _options - Additional options (if first param is seed)
    * @returns {Promise<any>} - Execution results
@@ -259,8 +252,9 @@ class DAG {
       maxRetries,
     } = options;
 
+    let executionState = null;
     try {
-      const executionState = this._initializeExecutionState();
+      executionState = this._initializeExecutionState();
 
       const { results, errors, order, fwd, requiredIds } = executionState;
 
@@ -286,11 +280,15 @@ class DAG {
       return this._processResults(results, errors, fwd, {
         gracefulDegradation,
         retryFailedNodes,
-        enableCheckpoints,
-        checkpointId,
       });
     } catch (error) {
       this._handleExecutionError(error);
+    } finally {
+      // Also when the run failed: that is the run to resume
+      if (executionState && enableCheckpoints && checkpointId) {
+        const { results, errors } = executionState;
+        this.saveCheckpoint(checkpointId, { results, errors, seed });
+      }
     }
   }
 
@@ -414,18 +412,25 @@ class DAG {
   }
 
   /**
-   * Resume execution from checkpoint data
-   * @param {Object} checkpointData - Checkpoint data to resume from
+   * Resume execution from a checkpoint: nodes with a saved result are not run
+   * again, and the others run with the saved results as their inputs.
+   * @param {Object} checkpointData - What `loadCheckpoint()` returns, or an
+   *   object with `results` (a Map or a plain object, by node id), and
+   *   optionally `completed` (the ids of the nodes to skip; by default those
+   *   with a result) and `seed` (the input of source nodes)
    * @returns {Promise<Map>} - Results Map from resumed execution
    */
   async resume(checkpointData = {}) {
-    const { completed = [], results: priorResults = {} } = checkpointData;
+    const { results: priorResults = {}, seed = null } = checkpointData;
 
     // Start with prior results as they were
-    const results = new Map(Object.entries(priorResults));
+    const results = new Map(
+      priorResults instanceof Map ? priorResults : Object.entries(priorResults),
+    );
+    const completed = new Set(checkpointData.completed ?? results.keys());
 
-    // Validate topology first
-    this.validateTopology();
+    // The same check as execute(), so any DAG that ran can be resumed
+    this.validate();
 
     // Get topological order and adjacency
     const order = this.topoSort();
@@ -433,7 +438,7 @@ class DAG {
 
     // Execute remaining nodes
     for (const node of order) {
-      if (completed.includes(node.id)) {
+      if (completed.has(node.id)) {
         continue; // Skip already completed nodes
       }
 
@@ -446,7 +451,7 @@ class DAG {
         // Prepare input based on dependencies
         let input;
         if (node.inputs.length === 0) {
-          input = null; // No seed in resume
+          input = seed;
         } else if (node.inputs.length === 1) {
           input = results.get(node.inputs[0].id);
         } else {
@@ -488,7 +493,8 @@ class DAG {
   /**
    * Save execution checkpoint
    * @param {string} checkpointId - Unique checkpoint identifier
-   * @param {Object} state - Execution state to save
+   * @param {Object} state - Execution state to save: the `results` and
+   *   `errors` Maps and the `seed`
    */
   saveCheckpoint(checkpointId, state) {
     if (!this.checkpoints) {
@@ -498,6 +504,7 @@ class DAG {
       timestamp: Date.now(),
       results: new Map(state.results),
       errors: new Map(state.errors),
+      seed: state.seed,
     });
   }
 

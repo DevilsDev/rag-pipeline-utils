@@ -122,7 +122,10 @@ Adds an edge: `toId` runs after `fromId` and receives its result.
 execute(seedOrOptions, _options?): Promise<any>;
 ```
 
-Executes the DAG with optional seed data and configuration
+Executes the DAG with optional seed data and configuration. With
+`enableCheckpoints: true` and a `checkpointId`, the results so far are
+saved in memory when the run ends, also when it fails: continue it with
+`dag.resume(dag.loadCheckpoint(checkpointId))`.
 
 #### Parameters
 
@@ -228,13 +231,14 @@ Load execution checkpoint
 resume(checkpointData?): Promise<Map<any, any>>;
 ```
 
-Resume execution from checkpoint data
+Resume execution from a checkpoint: nodes with a saved result are not run
+again, and the others run with the saved results as their inputs.
 
 #### Parameters
 
-| Parameter         | Type  | Description                    |
-| ----------------- | ----- | ------------------------------ |
-| `checkpointData?` | `any` | Checkpoint data to resume from |
+| Parameter         | Type  | Description                                                                                                                                                                                                                          |
+| ----------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `checkpointData?` | `any` | What `loadCheckpoint()` returns, or an object with `results` (a Map or a plain object, by node id), and optionally `completed` (the ids of the nodes to skip; by default those with a result) and `seed` (the input of source nodes) |
 
 #### Returns
 
@@ -254,10 +258,10 @@ Save execution checkpoint
 
 #### Parameters
 
-| Parameter      | Type     | Description                  |
-| -------------- | -------- | ---------------------------- |
-| `checkpointId` | `string` | Unique checkpoint identifier |
-| `state`        | `any`    | Execution state to save      |
+| Parameter      | Type     | Description                                                             |
+| -------------- | -------- | ----------------------------------------------------------------------- |
+| `checkpointId` | `string` | Unique checkpoint identifier                                            |
+| `state`        | `any`    | Execution state to save: the `results` and `errors` Maps and the `seed` |
 
 #### Returns
 

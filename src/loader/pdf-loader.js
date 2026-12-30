@@ -5,6 +5,7 @@
 const fs = require('fs/promises');
 const path = require('path');
 const { missingPeer } = require('../utils/optional-peer');
+const { blankPages, closePdf } = require('./pdf-blank');
 
 const UNPDF_HINT =
   'PDFLoader: loading .pdf files needs unpdf, an optional peer dependency. ' +
@@ -55,7 +56,8 @@ async function pageText(pdf, pageNumber) {
  * yield no chunks: run OCR on them first. Each page entry gives its length
  * in characters, whitespace collapsed (`metadata.chars`), and says whether
  * it had no text (`metadata.noText`), so callers can report those pages and
- * pages with too little text. A file keeps at most 1,000,000 characters: a
+ * pages with too little text. A page with no text, image or drawing on it
+ * also has `metadata.blank`: it is empty, not a scan, and needs no OCR. A file keeps at most 1,000,000 characters: a
  * page past that point gives no chunks and has `metadata.truncated`, and
  * the page the cap falls in has `metadata.cut`, the characters it kept.
  * A file or page that can't be read fails with an error that names it.
@@ -73,7 +75,7 @@ class PDFLoader {
   /**
    * Load and extract text from a PDF file
    * @param {string} filePath - Path to .pdf file
-   * @returns {Promise<Array<{ metadata: { page: number, chars: number, noText?: true, truncated?: true, cut?: number }, chunk(): string[] }>>}
+   * @returns {Promise<Array<{ metadata: { page: number, chars: number, noText?: true, blank?: true, truncated?: true, cut?: number }, chunk(): string[] }>>}
    *   One entry per page, pages counted from 1
    * @throws {Error} code MISSING_DEPENDENCY when the optional `unpdf` peer
    *   dependency is not installed; otherwise an error whose message names
@@ -83,11 +85,11 @@ class PDFLoader {
   async load(filePath) {
     const absPath = path.resolve(filePath);
     const raw = await fs.readFile(absPath);
-    const { getDocumentProxy } = await this._importUnpdf();
+    const unpdf = await this._importUnpdf();
     let pdf;
     try {
       // verbosity 0: errors only, not pdf.js's "Indexing all PDF objects"
-      pdf = await getDocumentProxy(new Uint8Array(raw), { verbosity: 0 });
+      pdf = await unpdf.getDocumentProxy(new Uint8Array(raw), { verbosity: 0 });
     } catch (error) {
       throw readError(filePath, undefined, error);
     }
@@ -101,21 +103,27 @@ class PDFLoader {
         }
       }
     } finally {
-      await pdf.destroy?.();
+      await closePdf(pdf);
     }
 
     // A file keeps at most MAX_LEN characters. A page past that point gives
     // no chunks and says so (`truncated`), so no page goes missing unseen.
     let remaining = MAX_LEN;
-    return pages.map((rawText, i) => {
-      const full = String(rawText || '')
+    const texts = pages.map((rawText) =>
+      String(rawText || '')
         .replace(/\s+/g, ' ')
-        .trim();
+        .trim(),
+    );
+    const withoutText = texts.flatMap((text, i) => (text ? [] : [i + 1]));
+    const blank = new Set(await blankPages(unpdf, raw, withoutText));
+    return texts.map((full, i) => {
       const text = full.slice(0, Math.max(0, remaining));
       remaining -= text.length;
       const metadata = { page: i + 1, chars: full.length };
-      if (!full) metadata.noText = true;
-      else if (text.length === 0) metadata.truncated = true;
+      if (!full) {
+        metadata.noText = true;
+        if (blank.has(i + 1)) metadata.blank = true;
+      } else if (text.length === 0) metadata.truncated = true;
       else if (text.length < full.length) metadata.cut = text.length;
       return {
         metadata,

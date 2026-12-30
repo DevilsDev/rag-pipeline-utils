@@ -18,7 +18,15 @@ const {
 } = require("../../../src/loader/document-reader");
 const { ingest } = require("../../../src/cli/services/rag-service");
 
-/** A minimal PDF with one Helvetica text line per string, per page. */
+/** A scanned page: one image over the whole page, and no text */
+const SCAN = [];
+const SCAN_STREAM =
+  "q 612 0 0 792 0 0 cm BI /W 8 /H 8 /BPC 1 /CS /G ID abcdefgh EI Q";
+
+/**
+ * A minimal PDF with one Helvetica text line per string, per page; a page
+ * without strings is a scan.
+ */
 function makePdf(pages) {
   const objects = [
     null,
@@ -29,7 +37,7 @@ function makePdf(pages) {
   pages.forEach((lines, i) => {
     const stream = lines.length
       ? `BT /F1 10 Tf ${lines.map((l, j) => `1 0 0 1 72 ${720 - (j % 50) * 12} Tm (${l}) Tj`).join(" ")} ET`
-      : "";
+      : SCAN_STREAM;
     objects.push(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`,
       `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
@@ -59,10 +67,10 @@ let warnings;
 beforeAll(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "rpu-pdf-low-text-"));
   fs.mkdirSync(path.join(dir, "docs"));
-  // p.2 a folio, p.3 nothing, p.4 a stamp: the scanned pages of a handbook
+  // p.2 a folio, p.3 no text, p.4 a stamp: the scanned pages of a handbook
   fs.writeFileSync(
     path.join(dir, "docs", "scan.pdf"),
-    makePdf([[VACATION], ["12"], [], ["CONFIDENTIAL - page 4"], [REMOTE]]),
+    makePdf([[VACATION], ["12"], SCAN, ["CONFIDENTIAL - page 4"], [REMOTE]]),
   );
 });
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -376,7 +384,10 @@ describe("keepPages", () => {
     file = path.join(keepDir, "docs", "handbook.pdf");
     // p.2 is short and complete, p.3 is a scan with only its page number,
     // p.4 is a scan with no text
-    fs.writeFileSync(file, makePdf([[VACATION], [SHORT], ["3"], [], [REMOTE]]));
+    fs.writeFileSync(
+      file,
+      makePdf([[VACATION], [SHORT], ["3"], SCAN, [REMOTE]]),
+    );
     lines = [];
     jest
       .spyOn(console, "log")
@@ -442,8 +453,71 @@ describe("keepPages", () => {
     expect(docs[1]).toEqual({
       id: `${SOURCE}#1`,
       content: SHORT,
-      metadata: { source: SOURCE, chunk: 1, page: 2 },
+      metadata: { source: SOURCE, chunk: 1, page: 2, kept: true },
     });
+  });
+
+  test("a kept page's chunks say so, with the reason, and only those", async () => {
+    const reason = "Checked against the printed copy";
+    const keepPages = { [SOURCE]: [1, { page: 2, reason }, { page: 3 }] };
+    const docs = await loadDocuments(file, { baseDir: keepDir, keepPages });
+    expect(docs.map((d) => d.metadata)).toEqual([
+      // Listed, but it passes the length check
+      { source: SOURCE, chunk: 0, page: 1 },
+      { source: SOURCE, chunk: 1, page: 2, kept: true, keptReason: reason },
+      { source: SOURCE, chunk: 2, page: 3, kept: true },
+      { source: SOURCE, chunk: 3, page: 5 },
+    ]);
+  });
+
+  test("the reason is stored in the index, and ingest prints it", async () => {
+    const reason = "Section divider, checked";
+    const config = configWith({
+      keepPages: { [SOURCE]: [{ page: 2, reason }] },
+    });
+    await handleIngest({ config }, file);
+    expect(lines).toContain(`    p.2: ${reason}`);
+    const { retrieve } = require("../../../src/cli/services/rag-service");
+    const [hit] = await retrieve({
+      config: JSON.parse(fs.readFileSync(config, "utf8")),
+      configDir: keepDir,
+      question: SHORT,
+      topK: 1,
+    });
+    expect(hit.metadata).toEqual({
+      source: SOURCE,
+      chunk: 1,
+      page: 2,
+      kept: true,
+      keptReason: reason,
+    });
+  });
+
+  test("the config schema takes page numbers and { page, reason }, and nothing else", () => {
+    const Ajv = require("ajv");
+    const schema = require("../../../.ragrc.schema.json");
+    const {
+      buildRagrcJsonSchema,
+    } = require("../../../src/config/enhanced-ragrc-schema");
+    for (const { keepPages } of [
+      schema.properties.ingest.properties,
+      buildRagrcJsonSchema().properties.ingest.properties,
+    ]) {
+      const check = new Ajv({ strict: false }).compile(keepPages);
+      const valid = (pages) => check({ [SOURCE]: pages });
+      expect(valid([2, { page: 3 }, { page: 5, reason: "checked" }])).toBe(
+        true,
+      );
+      for (const entry of [
+        0,
+        "2",
+        {},
+        { page: 2, reason: "" },
+        { page: 2, why: "x" },
+      ]) {
+        expect(valid([entry])).toBe(false);
+      }
+    }
   });
 
   test("reads ./ and Windows paths, and leaves other files alone", async () => {
@@ -490,6 +564,11 @@ describe("keepPages", () => {
       { [SOURCE]: 2 },
       { [SOURCE]: [0] },
       { [SOURCE]: ["2"] },
+      { [SOURCE]: [null] },
+      { [SOURCE]: [{ reason: "checked" }] },
+      { [SOURCE]: [{ page: 0 }] },
+      { [SOURCE]: [{ page: 2, reason: " " }] },
+      { [SOURCE]: [{ page: 2, reason: 5 }] },
     ]) {
       await expect(
         readDocuments(file, { baseDir: keepDir, keepPages }),
@@ -548,7 +627,7 @@ describe("keepPages", () => {
     await expect(
       ingest({ config, configDir: keepDir, inputPath: file, rebuild: true }),
     ).rejects.toThrow(
-      'keepPages["docs/handbook.pdf"] must be a list of page numbers, counted from 1 (got [0])',
+      'keepPages["docs/handbook.pdf"] must be a list of page numbers, counted from 1, or of { "page": 2, "reason": "..." } (got [0])',
     );
     expect(clear).not.toHaveBeenCalled();
   });
@@ -591,7 +670,7 @@ describe("4.4.0 recheck", () => {
   afterEach(() => fs.rmSync(mixedDir, { recursive: true, force: true }));
 
   test('F-037: "no text on any page" only when every page is empty', async () => {
-    await dryRun([["12"], [], ["CONFIDENTIAL - page 3"]]);
+    await dryRun([["12"], SCAN, ["CONFIDENTIAL - page 3"]]);
     const noText = () => lines.filter((l) => l.includes(": no text on"));
     expect(noText()).toEqual([
       "  mixed.pdf: no text on page 2",
@@ -601,7 +680,7 @@ describe("4.4.0 recheck", () => {
       "⚠️  Ingested 1 file(s), 0 chunk(s). Index now holds 0 chunk(s).",
     );
     lines.length = 0;
-    await dryRun([[], []]);
+    await dryRun([SCAN, SCAN]);
     expect(noText()).toEqual([
       "  mixed.pdf: no text on any page",
       "  mixed.pdf: no text on any page",

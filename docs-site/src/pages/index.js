@@ -35,10 +35,11 @@ const STACKBLITZ =
   "https://stackblitz.com/github/DevilsDev/rag-pipeline-utils/tree/main/examples/use-cases?file=check-your-answer.js";
 
 const NEW_IN_4 = [
-  "Keep a short PDF page that is complete: list it under ingest.keepPages, or pass keepPages to loadDocuments, and it stays indexed on every ingest.",
-  "A claim whose number belongs to something else in the sources, such as a hotel rate given as the meal limit, is flagged.",
+  "A short PDF page you chose to keep says so in the index: its chunks have kept: true next to the page number, and your reason if you give one.",
+  "A blank PDF page is told from a likely scan, so ingest suggests OCR only for pages with something on them.",
+  "Resuming a DAG from a checkpoint runs only the nodes that have not finished.",
+  "4.5 added keepPages for short pages that are complete, and flags a claim whose number belongs to something else in the sources.",
   "4.4 left near-empty PDF pages out of the index and added a line per PDF page to ingest --dry-run.",
-  "4.3 added allowFraming, loadDocuments() for PDF, Word and HTML, and a sourceIds check in rag-pipeline eval.",
 ];
 
 // Same example as the README "Quick start". It runs in the test suite
@@ -183,8 +184,8 @@ function NewIn4() {
       <div className="container">
         <div className={styles.compare}>
           <div>
-            <p className={styles.eyebrow}>New in 4.5</p>
-            <h2>Short pages kept, borrowed numbers caught</h2>
+            <p className={styles.eyebrow}>New in 4.6</p>
+            <h2>Kept pages marked, blank pages recognised</h2>
             <p>
               No code changes needed. Upgrading from 3.x? 4.0 removed only what
               3.x deprecated.
@@ -197,9 +198,9 @@ function NewIn4() {
           </div>
           <Link
             className="button button--secondary button--lg"
-            to="/blog/v4-5-release"
+            to="/blog/v4-6-release"
           >
-            Read the 4.5 post
+            Read the 4.6 post
           </Link>
         </div>
       </div>

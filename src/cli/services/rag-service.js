@@ -140,7 +140,7 @@ async function embedAndStore({
  * @param {boolean} [params.rebuild=false] - Discard the existing index first
  * @param {number} [params.minPageChars=50] - PDF pages with fewer characters
  *   are left out as low-text (see readDocuments)
- * @param {Object<string, number[]>} [params.keepPages=config.ingest.keepPages] -
+ * @param {Object<string, Array<number | {page: number, reason?: string}>>} [params.keepPages=config.ingest.keepPages] -
  *   Pages to index although they are under the floor, by source
  * @returns {Promise<{files: number, chunks: number, totalChunks: number, sources: string[], withoutText: Array, pageReports: Array}>}
  */
@@ -194,11 +194,11 @@ async function ingest({
   });
   for (const { source } of documents) await store.removeBySource?.(source);
 
-  let entries = documents.flatMap(({ source, chunks, pages }) =>
-    chunks.map((content, i) => ({
-      id: `${source}#${i}`,
+  let entries = documents.flatMap((doc) =>
+    doc.chunks.map((content, i) => ({
+      id: `${doc.source}#${i}`,
       content,
-      metadata: chunkMetadata(source, i, pages),
+      metadata: chunkMetadata(doc, i),
     })),
   );
 
@@ -231,8 +231,8 @@ async function ingest({
 
 /**
  * Files with pages (PDF), each with every page's character count and status
- * ('indexed', 'no-text', 'low-text' or 'truncated'), so that pages = pages
- * indexed + pages flagged; `kept` marks a short page that keepPages indexed
+ * ('indexed', 'blank', 'no-text', 'low-text' or 'truncated'), so that pages
+ * = pages indexed + blank + flagged; `kept` marks a short page that keepPages indexed
  */
 function pageReports(documents) {
   return documents
@@ -278,11 +278,11 @@ async function ingestText({
     keepPages,
   });
   for (const { source } of documents) await store.removeBySource?.(source);
-  const entries = documents.flatMap(({ source, chunks, pages }) =>
-    chunks.map((content, i) => ({
-      id: `${source}#${i}`,
+  const entries = documents.flatMap((doc) =>
+    doc.chunks.map((content, i) => ({
+      id: `${doc.source}#${i}`,
       content,
-      metadata: chunkMetadata(source, i, pages),
+      metadata: chunkMetadata(doc, i),
     })),
   );
   if (entries.length > 0) await store.store(entries);

@@ -156,14 +156,17 @@ describe("PDF pages with no text", () => {
     ]);
   });
 
-  test("a PDF with no text at all says so", async () => {
+  test("a PDF with nothing on any page says so", async () => {
     const [doc] = await readDocuments(file("blank.pdf"), { baseDir: dir });
     expect(doc.chunks).toEqual([]);
-    expect(doc.pagesWithoutText.length).toBeGreaterThan(0);
+    expect(doc.pagesBlank).toEqual([1]);
+    expect(doc).not.toHaveProperty("pagesWithoutText");
     expect(warnings).toHaveLength(1);
-    expect(warnings[0].message).toMatch(
-      /^docs\/blank\.pdf: no text on any page/,
-    );
+    expect(warnings[0]).toEqual({
+      code: "RAG_PAGES_WITHOUT_TEXT",
+      message:
+        "docs/blank.pdf: every page is blank (no text, image or drawing), so nothing was read from it.",
+    });
   });
 
   test("a PDF with text on every page gets no warning or list", async () => {
@@ -228,14 +231,14 @@ describe("rag-pipeline ingest", () => {
     expect(warnings).toEqual([]);
   });
 
-  test("--dry-run prints them too", async () => {
+  test("--dry-run says a blank page needs no OCR", async () => {
     await handleIngest({ config: configPath, dryRun: true }, file("blank.pdf"));
     expect(lines).toEqual([
       "🧪 Dry run: would ingest 1 file(s)",
-      "  docs/blank.pdf (0 chunks; 1 page: 0 indexed, 1 flagged)",
-      "    p.1  0 chars  no text: run OCR, then re-ingest",
-      "⚠️  No text on some PDF pages. Scanned pages need OCR first, for example with OCRmyPDF:",
-      "  docs/blank.pdf: no text on any page",
+      "  docs/blank.pdf (0 chunks; 1 page: 0 indexed, 1 blank, 0 flagged)",
+      "    p.1  0 chars  blank: no text, image or drawing",
+      "ℹ️  Blank PDF pages (no text, image or drawing), left out. They need no OCR:",
+      "  docs/blank.pdf: every page",
     ]);
   });
 

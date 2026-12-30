@@ -210,9 +210,13 @@ rag-pipeline ingest ./docs --rebuild
   }
   ```
 
+  To record why, give the page as an object (new in 4.6.0): `{ "page": 2, "reason": "Section divider, checked" }`. Each chunk of a kept page has `kept: true` in its metadata, next to its `page`, and the reason as `keptReason`, so a later reviewer can tell it from a page that passed the length check. `query --json` shows both. A chunk indexed by 4.5.0 gets them when its file is ingested again.
+
   Files are named as `ingest` prints them, relative to the config file, and pages are the PDF's own page numbers, counted from 1. Other short pages stay flagged. The dry run shows a kept page as `indexed: kept by ingest.keepPages (under 50)`, and `ingest` ends with a line for each file with kept pages. A page with no text can't be kept: it needs OCR. When a file changes, check its page numbers again; `ingest` warns when `keepPages` lists a page the file doesn't have.
 
-- **Every PDF page is accounted for.** `ingest --dry-run`, and `ingest --verbose`, print one line per PDF page with its character count and what became of it, so that pages = pages indexed + pages flagged:
+- **A blank page is not a scan** (new in 4.6.0). A PDF page with no text, image or drawing, such as an empty separator page, is reported as `blank: no text, image or drawing`, without OCR advice. A page with no text but with something on it still needs OCR. When in doubt a page counts as a scan: a scan of an empty sheet has an image, so it is not called blank.
+
+- **Every PDF page is accounted for.** `ingest --dry-run`, and `ingest --verbose`, print one line per PDF page with its character count and what became of it, so that pages = pages indexed + pages blank + pages flagged:
 
   ```text
   🧪 Dry run: would ingest 1 file(s)

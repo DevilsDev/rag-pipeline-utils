@@ -279,10 +279,23 @@ const enhancedRagrcSchema = {
           type: "object",
           additionalProperties: {
             type: "array",
-            items: { type: "integer", minimum: 1 },
+            items: {
+              oneOf: [
+                { type: "integer", minimum: 1 },
+                {
+                  type: "object",
+                  properties: {
+                    page: { type: "integer", minimum: 1 },
+                    reason: { type: "string", pattern: "\\S" },
+                  },
+                  required: ["page"],
+                  additionalProperties: false,
+                },
+              ],
+            },
           },
           description:
-            "PDF pages to index although they are under minPageChars, by file (relative to the config file): reviewed pages that are short but complete",
+            "PDF pages to index although they are under minPageChars, by file (relative to the config file): reviewed pages that are short but complete, as page numbers or { page, reason }",
         },
       },
       additionalProperties: false,

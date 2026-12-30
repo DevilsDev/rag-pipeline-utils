@@ -78,8 +78,21 @@ function sourceKey(file) {
 }
 
 /**
- * The pages to keep whatever the floor says, checked: source to a Set of
- * page numbers.
+ * One entry of a keepPages list: a page number, or `{ page, reason }`.
+ * Undefined when it is neither.
+ */
+function keptPageOf(entry) {
+  const isObject = entry !== null && typeof entry === 'object';
+  const { page, reason } = isObject ? entry : { page: entry };
+  if (!Number.isInteger(page) || page < 1) return undefined;
+  if (reason === undefined) return { page };
+  if (typeof reason !== 'string' || !reason.trim()) return undefined;
+  return { page, reason: reason.trim() };
+}
+
+/**
+ * The pages to keep whatever the floor says, checked: source to a Map of
+ * page number to the reason given for it, or undefined.
  */
 function keepPagesOf(options) {
   const value = options.keepPages;
@@ -91,16 +104,18 @@ function keepPagesOf(options) {
     );
   }
   for (const [file, pages] of Object.entries(value)) {
-    if (
-      !Array.isArray(pages) ||
-      !pages.every((page) => Number.isInteger(page) && page >= 1)
-    ) {
+    const entries = Array.isArray(pages) ? pages.map(keptPageOf) : [undefined];
+    if (entries.includes(undefined)) {
       throw new TypeError(
-        `keepPages["${file}"] must be a list of page numbers, counted from 1 (got ${JSON.stringify(pages)})`,
+        `keepPages["${file}"] must be a list of page numbers, counted from 1, or of { "page": 2, "reason": "..." } (got ${JSON.stringify(pages)})`,
       );
     }
     const key = sourceKey(file);
-    keep.set(key, new Set([...(keep.get(key) || []), ...pages]));
+    const kept = keep.get(key) || new Map();
+    for (const { page, reason } of entries) {
+      kept.set(page, reason ?? kept.get(page));
+    }
+    keep.set(key, kept);
   }
   return keep;
 }
@@ -117,12 +132,12 @@ function pagesLabel(pages) {
 }
 
 /**
- * The status of one page: 'indexed', 'no-text' (nothing to read),
- * 'low-text' (fewer characters than the floor) or 'truncated' (past the
+ * The status of one page: 'indexed', 'blank' (no text, image or drawing),
+ * 'no-text' (nothing to read, but something is on it: a scan), 'low-text' (fewer characters than the floor) or 'truncated' (past the
  * file's character cap).
  */
 function pageStatus(metadata, floor) {
-  if (metadata.noText) return 'no-text';
+  if (metadata.noText) return metadata.blank ? 'blank' : 'no-text';
   if (metadata.truncated) return 'truncated';
   if (typeof metadata.chars === 'number' && metadata.chars < floor) {
     return 'low-text';
@@ -169,7 +184,8 @@ function fileError(source, error) {
  * (`RAG_PAGES_WITHOUT_TEXT`), too little text (`RAG_PAGES_LOW_TEXT`, with
  * each page's character count) and past the character cap
  * (`RAG_PAGES_TRUNCATED`). One more when `keepPages` lists pages the file
- * doesn't have (`RAG_KEEP_PAGES_MISSING`).
+ * doesn't have (`RAG_KEEP_PAGES_MISSING`). Blank pages get no warning,
+ * unless the file has nothing else.
  */
 function warnAboutPages(source, entry, total, floor) {
   const {
@@ -177,6 +193,12 @@ function warnAboutPages(source, entry, total, floor) {
     pagesLowText = [],
     pagesTruncated = [],
   } = entry;
+  if (total > 0 && entry.pagesBlank?.length === total) {
+    process.emitWarning(
+      `${source}: every page is blank (no text, image or drawing), so nothing was read from it.`,
+      { code: NO_TEXT_WARNING },
+    );
+  }
   if (pagesWithoutText.length > 0) {
     const all = pagesWithoutText.length === total;
     process.emitWarning(
@@ -226,21 +248,23 @@ function warnAboutPages(source, entry, total, floor) {
  * @param {number} [options.minPageChars=50] - Pages with fewer characters
  *   (whitespace collapsed) are low-text and left out; 0 leaves out only
  *   pages with no text
- * @param {Object<string, number[]>} [options.keepPages] - Pages to index
- *   although they are under `minPageChars`, by source: reviewed pages that
- *   are short but complete. A page with no text can't be kept
+ * @param {Object<string, Array<number | {page: number, reason?: string}>>} [options.keepPages] -
+ *   Pages to index although they are under `minPageChars`, by source:
+ *   reviewed pages that are short but complete, each with an optional
+ *   reason. A page with no text can't be kept
  * @param {boolean} [options.warnNoText=true] - Emit `RAG_PAGES_WITHOUT_TEXT`,
  *   `RAG_PAGES_LOW_TEXT`, `RAG_PAGES_TRUNCATED` and `RAG_KEEP_PAGES_MISSING` warnings; the CLI turns
  *   them off and prints its own lines
- * @returns {Promise<Array<{source: string, chunks: string[], pages?: number[], pageStats?: Array<{page: number, chars: number, status: 'indexed'|'no-text'|'low-text'|'truncated', cut?: number, kept?: true}>, pagesWithoutText?: number[], pagesLowText?: number[], pagesTruncated?: number[], truncated?: true, keepPagesMissing?: number[]}>>}
+ * @returns {Promise<Array<{source: string, chunks: string[], pages?: number[], pageStats?: Array<{page: number, chars: number, status: 'indexed'|'blank'|'no-text'|'low-text'|'truncated', cut?: number, kept?: true, keptReason?: string}>, pagesBlank?: number[], pagesWithoutText?: number[], pagesLowText?: number[], pagesTruncated?: number[], truncated?: true, keepPagesMissing?: number[]}>>}
  *   `pages` is set for files with pages (PDF): the page of each chunk, from 1.
  *   `pageStats` gives every page's character count and status, so that
- *   pages = pages indexed + pages flagged. `pagesWithoutText` lists the
+ *   pages = pages indexed + pages blank + pages flagged. `pagesBlank` lists
+ *   the pages with no text, image or drawing, `pagesWithoutText` the other
  *   pages that gave no text (scanned pages without a text layer),
  *   `pagesLowText` those under `minPageChars` and `pagesTruncated` those
  *   past the 1,000,000-character limit for one file; `truncated` is set when
  *   the limit cut the file. A page indexed only because `keepPages` lists it
- *   has `kept` in `pageStats`, and `keepPagesMissing` lists the `keepPages`
+ *   has `kept` in `pageStats`, with the reason given as `keptReason`, and `keepPagesMissing` lists the `keepPages`
  *   the file doesn't have. Each kind gets one warning per file. A file
  *   that can't be read fails with an error that names it, and its page when
  *   one page failed
@@ -302,12 +326,13 @@ async function readDocuments(inputPath, options = {}) {
     const chunks = [];
     const pages = [];
     const pageStats = [];
-    const keep = keepPages.get(source) || new Set();
+    const keep = keepPages.get(source) || new Map();
     for (const doc of loaded) {
       const metadata = doc.metadata || {};
       if (metadata.page !== undefined) {
         let status = pageStatus(metadata, floor);
         const kept = status === 'low-text' && keep.has(metadata.page);
+        const reason = kept ? keep.get(metadata.page) : undefined;
         if (kept) status = 'indexed';
         pageStats.push({
           page: metadata.page,
@@ -315,6 +340,7 @@ async function readDocuments(inputPath, options = {}) {
           status,
           ...(metadata.cut !== undefined && { cut: metadata.cut }),
           ...(kept && { kept: true }),
+          ...(reason && { keptReason: reason }),
         });
         if (status !== 'indexed') continue;
       }
@@ -330,10 +356,12 @@ async function readDocuments(inputPath, options = {}) {
       : { source, chunks };
     const withStatus = (status) =>
       pageStats.filter((p) => p.status === status).map((p) => p.page);
+    const pagesBlank = withStatus('blank');
     const pagesWithoutText = withStatus('no-text');
     const pagesLowText = withStatus('low-text');
     const pagesTruncated = withStatus('truncated');
     if (pageStats.length > 0) entry.pageStats = pageStats;
+    if (pagesBlank.length > 0) entry.pagesBlank = pagesBlank;
     if (pagesWithoutText.length > 0) {
       entry.pagesWithoutText = pagesWithoutText;
     }
@@ -344,7 +372,7 @@ async function readDocuments(inputPath, options = {}) {
     ) {
       entry.truncated = true;
     }
-    const missing = [...keep]
+    const missing = [...keep.keys()]
       .filter((page) => pageStats.length > 0 && page > pageStats.length)
       .sort((a, b) => a - b);
     if (missing.length > 0) entry.keepPagesMissing = missing;
@@ -363,15 +391,25 @@ async function readDocuments(inputPath, options = {}) {
 
 /**
  * The metadata of one stored chunk: its source file, its chunk number and,
- * for files with pages (PDF), its page.
- * @param {string} source
+ * for files with pages (PDF), its page. A chunk of a page that is in the
+ * index only because `keepPages` lists it also has `kept`, and the reason
+ * given for it as `keptReason`, so a reviewer can tell it from a page that
+ * passed the length check.
+ * @param {{source: string, pages?: Array<number|undefined>, pageStats?: Array<{kept?: true, keptReason?: string}>}} document - From readDocuments
  * @param {number} chunk
- * @param {Array<number|undefined>} [pages]
- * @returns {{source: string, chunk: number, page?: number}}
+ * @returns {{source: string, chunk: number, page?: number, kept?: true, keptReason?: string}}
  */
-function chunkMetadata(source, chunk, pages) {
+function chunkMetadata({ source, pages, pageStats }, chunk) {
   const page = pages?.[chunk];
-  return page === undefined ? { source, chunk } : { source, chunk, page };
+  if (page === undefined) return { source, chunk };
+  const { kept, keptReason } = pageStats?.[page - 1] || {};
+  return {
+    source,
+    chunk,
+    page,
+    ...(kept && { kept }),
+    ...(keptReason && { keptReason }),
+  };
 }
 
 /**
@@ -403,19 +441,21 @@ function chunkMetadata(source, chunk, pages) {
  *   characters are left out, with a `RAG_PAGES_LOW_TEXT` warning that gives
  *   each page's count: run OCR on the file, then load it again. 0 leaves
  *   out only pages with no text (`RAG_PAGES_WITHOUT_TEXT`)
- * @param {Object<string, number[]>} [options.keepPages] - PDF pages to load
- *   although they are under `minPageChars`, because they are short but
- *   complete: `{ "docs/handbook.pdf": [2] }`. Files are named as in
- *   `metadata.source`, pages counted from 1
- * @returns {Promise<Array<{id: string, content: string, metadata: {source: string, chunk: number, page?: number}}>>}
+ * @param {Object<string, Array<number | {page: number, reason?: string}>>} [options.keepPages] -
+ *   PDF pages to load although they are under `minPageChars`, because they
+ *   are short but complete: `{ "docs/handbook.pdf": [2] }`, or
+ *   `[{ page: 2, reason: "..." }]` to say why. Files are named as in
+ *   `metadata.source`, pages counted from 1. Their chunks have
+ *   `metadata.kept`, and the reason as `metadata.keptReason`
+ * @returns {Promise<Array<{id: string, content: string, metadata: {source: string, chunk: number, page?: number, kept?: true, keptReason?: string}}>>}
  */
 async function loadDocuments(inputPath, options = {}) {
   const files = await readDocuments(inputPath, options);
-  return files.flatMap(({ source, chunks, pages }) =>
-    chunks.map((content, i) => ({
-      id: `${source}#${i}`,
+  return files.flatMap((file) =>
+    file.chunks.map((content, i) => ({
+      id: `${file.source}#${i}`,
       content,
-      metadata: chunkMetadata(source, i, pages),
+      metadata: chunkMetadata(file, i),
     })),
   );
 }
