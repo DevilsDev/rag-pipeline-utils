@@ -16,6 +16,38 @@ page.
 
 ## [Unreleased]
 
+## [4.5.1] - 2026-12-30
+
+No code or config needs to change. `ingest` and `loadDocuments` index the
+same pages as 4.5.0; what changes is what they say about kept and blank
+pages.
+
+### Added
+
+- **A chunk from a page kept by `keepPages` says so.** Its metadata has
+  `kept: true` next to its original `page`, so a reviewer can tell it from a
+  page that passed the length check. Give a reason in place of the page
+  number, `"docs/handbook.pdf": [{ "page": 2, "reason": "Section divider" }]`,
+  and the chunk carries it as `keptReason`; `ingest` prints it too. Plain
+  page numbers work as before. Ingest a file again to mark chunks that are
+  already in the index.
+
+### Changed
+
+- **A blank PDF page no longer gets OCR advice.** A page with no text was
+  always reported as a likely scan. `ingest` now looks at what else is on it:
+  a page with no text, image or drawing is `blank` in the per-page lines and
+  the file's count, and is listed apart from the pages that need OCR.
+  `loadDocuments` leaves it out of the `RAG_PAGES_WITHOUT_TEXT` warning,
+  unless every page of the file is blank. A page that is white but not empty
+  (a scan of an empty sheet, a white background) still counts as a scan. Only
+  pages without text are checked, at about 2 ms each.
+
+### Fixed
+
+- The PDF loader closes PDF.js's document after each file again. unpdf 2.2.3
+  no longer has the call it used, so the document was left open.
+
 ## [4.5.0] - 2026-12-30
 
 A minor release with one new option and one behaviour change to know about:

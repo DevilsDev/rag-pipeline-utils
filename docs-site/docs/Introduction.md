@@ -188,7 +188,8 @@ Evaluate a test set from the command line with `rag-pipeline eval <dataset>`
 
 ## New in 4.5
 
-- **Keep a short PDF page that is complete**: list it under `ingest.keepPages` in `.ragrc.json`, or pass `keepPages` to `loadDocuments`, and it stays indexed on every ingest. See the [CLI Reference](./CLI.md).
+- **Keep a short PDF page that is complete**: list it under `ingest.keepPages` in `.ragrc.json`, or pass `keepPages` to `loadDocuments`, and it stays indexed on every ingest. Since 4.5.1 its chunks say it was kept, with your reason if you give one. See the [CLI Reference](./CLI.md).
+- **A blank PDF page is not called a scan** (4.5.1): `ingest` gives OCR advice only for pages with something on them.
 - **A number that belongs to something else in the sources is flagged**: a hotel rate given as the meal limit is unsupported. An answer that passed on 4.4 can now fail. See [Evaluation](./Evaluation.md).
 - **4.4** added the 50-character page floor (`--min-page-chars`) and a line per PDF page in `ingest --dry-run`.
 - **4.3** added `allowFraming`, `loadDocuments()` for PDF, Word and HTML files, and the `sourceIds` check in `rag-pipeline eval`.

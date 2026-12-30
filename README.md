@@ -24,9 +24,10 @@ Node.js 22+. CommonJS, ESM and TypeScript types out of the box. To ingest PDF or
 
 ## New in 4.5
 
-- **Keep a short PDF page that is complete.** Pages under 50 characters are left out of the index as likely scans. When you have checked one, list it in `.ragrc.json`: `"ingest": { "keepPages": { "docs/handbook.pdf": [2] } }`, or pass `keepPages` to `loadDocuments`. It stays indexed on every ingest.
+- **Keep a short PDF page that is complete.** Pages under 50 characters are left out of the index as likely scans. When you have checked one, list it in `.ragrc.json`: `"ingest": { "keepPages": { "docs/handbook.pdf": [2] } }`, or pass `keepPages` to `loadDocuments`. It stays indexed on every ingest. Since 4.5.1 its chunks have `kept: true`, and can carry a reason: `[{ "page": 2, "reason": "Section divider" }]`.
+- **A blank PDF page is not called a scan (4.5.1).** `ingest` lists pages with no text, image or drawing apart from the pages that need OCR.
 - **The right number on the wrong thing is flagged.** "Meals are reimbursed up to 250 euros per day" is unsupported when the sources give 60 euros for meals and 250 euros for a hotel. An answer that passed on 4.4 can now fail.
-- **4.4** added the 50-character page floor (`--min-page-chars`) and a line per PDF page in `ingest --dry-run`. **4.3** added `allowFraming`, `loadDocuments()` and `sourceIds` checks in `eval`: see the [changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#450---2026-12-30).
+- **4.4** added the 50-character page floor (`--min-page-chars`) and a line per PDF page in `ingest --dry-run`. **4.3** added `allowFraming`, `loadDocuments()` and `sourceIds` checks in `eval`: see the [changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#451---2026-12-30).
 
 Upgrading from 3.x? 4.0 removed only what 3.x deprecated: [Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
 
