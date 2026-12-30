@@ -91,9 +91,12 @@ test("the check worker reports its heap after each check", async () => {
 });
 
 describe("checks against distinct large sources", () => {
-  // A 40 MB heap holds about 30 of HEAVY's 1 MB; 45 checks are run. (In
-  // the server: a 512 MB heap, 200 KB sources and a 256 MB reuse limit.)
-  const limits = { maxOldGenerationSizeMb: 40 };
+  // A 64 MB heap holds about 50 of HEAVY's 1 MB; 70 checks are run. A check
+  // that starts just under the reuse limit needs room for its own garbage
+  // until V8 collects it, which takes longer on a busy machine: at 40 MB a
+  // worker ran out of memory now and then. (In the server: a 512 MB heap,
+  // 200 KB sources and a 256 MB reuse limit.)
+  const limits = { maxOldGenerationSizeMb: 64 };
   const REUSE_LIMIT_MB = 30;
 
   test("without a reuse limit the reused worker runs out of memory", async () => {
@@ -104,7 +107,7 @@ describe("checks against distinct large sources", () => {
       file: HEAVY,
     });
     try {
-      const { checks, error } = await runAll(runner, 45, largeCheck);
+      const { checks, error } = await runAll(runner, 70, largeCheck);
       expect(error).not.toBeNull();
       expect(error.message).toMatch(/stopped unexpectedly: .*memory limit/);
       expect(new Set(checks.map((c) => c.threadId)).size).toBe(1);
@@ -121,9 +124,9 @@ describe("checks against distinct large sources", () => {
       file: HEAVY,
     });
     try {
-      const { checks, error } = await runAll(runner, 45, largeCheck);
+      const { checks, error } = await runAll(runner, 70, largeCheck);
       expect(error).toBeNull();
-      expect(checks).toHaveLength(45);
+      expect(checks).toHaveLength(70);
       for (const c of checks) expect(c.grounded).toBe(true);
       expect(new Set(checks.map((c) => c.threadId)).size).toBeGreaterThan(1);
       // A worker is replaced exactly when its last check ended at or over
