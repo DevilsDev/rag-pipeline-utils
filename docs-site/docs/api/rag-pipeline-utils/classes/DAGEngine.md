@@ -138,7 +138,8 @@ saved in memory when the run ends, also when it fails: continue it with
 
 `Promise`\<`any`\>
 
-- Execution results
+- The final node's result; when several final
+  nodes succeed, an object of their results by node id
 
 ---
 
@@ -228,23 +229,34 @@ Load execution checkpoint
 ### resume()
 
 ```ts
-resume(checkpointData?): Promise<Map<any, any>>;
+resume(checkpointData?, options?): Promise<Map<any, any>>;
 ```
 
 Resume execution from a checkpoint: nodes with a saved result are not run
-again, and the others run with the saved results as their inputs.
+again, and the others run with the saved results as their inputs. A
+failure is treated as in `execute()`: when a node that isn't optional
+fails, the nodes after it don't run and this rejects. A checkpoint from
+`loadCheckpoint()` is updated when the resume ends, also when it fails,
+so it can be resumed again.
 
 #### Parameters
 
-| Parameter         | Type  | Description                                                                                                                                                                                                                          |
-| ----------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `checkpointData?` | `any` | What `loadCheckpoint()` returns, or an object with `results` (a Map or a plain object, by node id), and optionally `completed` (the ids of the nodes to skip; by default those with a result) and `seed` (the input of source nodes) |
+| Parameter         | Type  | Description                                                                                                                                                                                                                                                               |
+| ----------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `checkpointData?` | `any` | What `loadCheckpoint()` returns, or an object with `results` (a Map or a plain object, by node id), and optionally `completed` (the ids of the nodes to skip; by default those with a result), `seed` (the input of source nodes) and `options` (options for `execute()`) |
+| `options?`        | `any` | Options for `execute()`, such as `timeout`, that replace the ones the checkpoint was saved with                                                                                                                                                                           |
 
 #### Returns
 
 `Promise`\<`Map`\<`any`, `any`\>\>
 
-- Results Map from resumed execution
+- The result of every finished node by its id,
+  the saved ones included
+
+#### Throws
+
+When `checkpointData` is null: no checkpoint was saved
+under that id
 
 ---
 
@@ -258,10 +270,10 @@ Save execution checkpoint
 
 #### Parameters
 
-| Parameter      | Type     | Description                                                             |
-| -------------- | -------- | ----------------------------------------------------------------------- |
-| `checkpointId` | `string` | Unique checkpoint identifier                                            |
-| `state`        | `any`    | Execution state to save: the `results` and `errors` Maps and the `seed` |
+| Parameter      | Type     | Description                                                                                       |
+| -------------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `checkpointId` | `string` | Unique checkpoint identifier                                                                      |
+| `state`        | `any`    | Execution state to save: the `results` and `errors` Maps, the `seed` and the `options` of the run |
 
 #### Returns
 

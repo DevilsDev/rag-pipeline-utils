@@ -16,6 +16,27 @@ page.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`DAG.resume()` rejects when a node fails.** A failure during a resume was
+  only logged: the nodes after it ran with `undefined` as their input, and
+  `resume()` resolved as if the run had succeeded. It now treats a failure as
+  `execute()` does, so the nodes after it don't run and the call rejects.
+  Optional nodes can still fail without stopping the run.
+- **A resume updates its checkpoint,** also when it fails, so resuming again
+  doesn't repeat the steps that finished in the last resume.
+- **A resume uses the options of the original run,** such as `timeout`,
+  `concurrency` and `retryFailedNodes`, and each node's own `timeout`. Pass
+  `resume(checkpoint, options)` to replace some of them.
+- **Resuming a checkpoint that was never saved** rejects with "No checkpoint
+  to resume" and what to do, not a `TypeError` about `null`.
+
+### Documentation
+
+- The API Reference shows how to save and resume a DAG checkpoint, and what
+  `execute()` and `resume()` return. The `DAG` class page redirects to
+  `DAGEngine`, where it is documented.
+
 ## [4.6.0] - 2026-12-30
 
 A minor release with one behaviour change to know about: `DAG.resume()` skips

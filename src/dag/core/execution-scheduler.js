@@ -65,6 +65,8 @@ class ExecutionScheduler {
    * @param {string[]} [context.requiredNodes] - Array of required node IDs
    * @param {boolean} [context.retryFailedNodes] - Enable retry for failed nodes
    * @param {number} [context.maxRetries] - Maximum retry attempts
+   * @param {Iterable<string>} [context.finished] - IDs of nodes that finished
+   *   in an earlier run and are not in `order`; their results are in `results`
    * @returns {Promise<void>}
    *
    * @example
@@ -92,7 +94,7 @@ class ExecutionScheduler {
         ? Math.floor(concurrency)
         : 1;
     const pending = [...order];
-    const finished = new Set();
+    const finished = new Set(context.finished);
     const running = new Map();
     let failure = null;
 

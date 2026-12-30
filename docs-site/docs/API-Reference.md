@@ -709,6 +709,10 @@ Executes async functions as a directed acyclic graph. `DAGEngine` is an alias of
 addNode(id: string, fn: (input: any) => Promise<any>, options?: object): object // the node
 connect(fromId: string, toId: string): void
 execute(seed?: any, options?: object): Promise<any>
+resume(checkpoint: object, options?: object): Promise<Map<string, any>>
+loadCheckpoint(checkpointId: string): object | null
+listCheckpoints(): { id, timestamp, resultCount, errorCount }[]
+clearCheckpoint(checkpointId: string): void
 validate(): boolean // true, or throws
 ```
 
@@ -733,6 +737,31 @@ dag.connect("embed", "store");
 
 const result = await dag.execute("./docs");
 ```
+
+**Continue a failed run from a checkpoint:**
+
+Give `execute()` a `checkpointId` with `enableCheckpoints: true`. The results so far are saved when the run ends, also when it fails or times out. `resume()` then runs only the nodes that didn't finish:
+
+```javascript no-run
+try {
+  await dag.execute("./docs", {
+    enableCheckpoints: true,
+    checkpointId: "ingest",
+  });
+} catch (error) {
+  console.error(error.message); // Node store execution failed: ...
+  const results = await dag.resume(dag.loadCheckpoint("ingest"));
+  console.log(results.get("store"));
+}
+```
+
+- **Return value:** `execute()` returns the final node's result. `resume()` returns a `Map` of every finished node's result by node id, including the saved ones.
+- **A failure while resuming** is treated as in `execute()`: when a node that isn't optional fails, the nodes after it don't run and `resume()` rejects. The checkpoint keeps the progress, so you can resume it again. In a DAG with several final nodes, the failure of just one of them is logged and doesn't reject, in `execute()` or `resume()`. The `Map` from `resume()` then has no entry for it, and the checkpoint's `errors` has one.
+- **Options:** a resume uses the options of the original run. Pass a second argument to replace some of them, such as `dag.resume(checkpoint, { timeout: 60000 })`.
+- **Storage:** checkpoints are kept in memory on the `DAG` object, so they are lost when the process exits.
+- **No checkpoint:** `loadCheckpoint()` returns `null` for an id that was never saved, and `resume(null)` rejects with "No checkpoint to resume".
+
+Before 4.6.1, a failure while resuming was only logged, the nodes after it ran with `undefined`, and a resume didn't update the checkpoint.
 
 ---
 
