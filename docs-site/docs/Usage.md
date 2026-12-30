@@ -201,6 +201,8 @@ const docs = await loadDocuments("./docs", { minPageChars: 20 });
 // docs/scan.pdf: too little text on page 2 (1 of 5; under 20 characters: p.2 2), left out of the index. …
 ```
 
+A scanned page can pass that floor because it has a long header and footer. From the next release, a page with images over a third of it or more, and fewer than 50 characters between its header and footer, is loaded with one `RAG_PAGES_LIKELY_SCAN` warning per file: its text is there, but what the image says is not. Run OCR on the file, then load it again, or list the page in `keepPages` when nothing is missing.
+
 To load a page that is short but complete, and leave the other short pages out, list it in `keepPages` (new in 4.5.0), by the file's `metadata.source` and the page number counted from 1:
 
 ```js no-run

@@ -16,6 +16,26 @@ page.
 
 ## [Unreleased]
 
+### Added
+
+- **A scan hidden by its header is reported.** A scanned page with 50 or more
+  characters of text, such as a long header and footer that a scanner or an
+  archive stamped on it, was indexed as a normal page, and nothing said that
+  its content was missing. `ingest` now lists a page when images cover a third
+  of it or more and fewer than 50 characters are between its header and
+  footer (the top and bottom 15%). `loadDocuments` gives a
+  `RAG_PAGES_LIKELY_SCAN` warning. The page's text is still indexed, so no
+  index changes. A cover or a photo page can be listed too: if nothing is
+  missing from it, add it to `keepPages` and it is no longer reported.
+  Suggested by [KolmoPDF](https://bsky.app/profile/kolmopdf.bsky.social).
+
+### Changed
+
+- **A page with only a page number no longer gets OCR advice.** A page under
+  the character floor with nothing else on it (no image or drawing) is still
+  left out, but `ingest` and the `RAG_PAGES_LOW_TEXT` warning say that OCR
+  won't find more there.
+
 ## [4.6.1] - 2026-12-31
 
 Fixes the two serious problems found while testing 4.6.0: a wrong policy

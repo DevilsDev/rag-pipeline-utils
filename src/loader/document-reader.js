@@ -48,6 +48,7 @@ const SKIPPED_WITHOUT_PEER = new Set(['.pdf', '.docx']);
 const SKIPPED_PEER_WARNING = 'RAG_SKIPPED_MISSING_PEER';
 const NO_TEXT_WARNING = 'RAG_PAGES_WITHOUT_TEXT';
 const LOW_TEXT_WARNING = 'RAG_PAGES_LOW_TEXT';
+const LIKELY_SCAN_WARNING = 'RAG_PAGES_LIKELY_SCAN';
 const TRUNCATED_WARNING = 'RAG_PAGES_TRUNCATED';
 const KEEP_PAGES_WARNING = 'RAG_KEEP_PAGES_MISSING';
 const OCR_ADVICE =
@@ -183,7 +184,8 @@ function fileError(source, error) {
  * One warning per kind of page a file left out: no text
  * (`RAG_PAGES_WITHOUT_TEXT`), too little text (`RAG_PAGES_LOW_TEXT`, with
  * each page's character count) and past the character cap
- * (`RAG_PAGES_TRUNCATED`). One more when `keepPages` lists pages the file
+ * (`RAG_PAGES_TRUNCATED`). One for pages that are indexed but look like a
+ * scan under a header (`RAG_PAGES_LIKELY_SCAN`), and one more when `keepPages` lists pages the file
  * doesn't have (`RAG_KEEP_PAGES_MISSING`). Blank pages get no warning,
  * unless the file has nothing else.
  */
@@ -191,6 +193,7 @@ function warnAboutPages(source, entry, total, floor) {
   const {
     pagesWithoutText = [],
     pagesLowText = [],
+    pagesLikelyScan = [],
     pagesTruncated = [],
   } = entry;
   if (total > 0 && entry.pagesBlank?.length === total) {
@@ -208,15 +211,27 @@ function warnAboutPages(source, entry, total, floor) {
     );
   }
   if (pagesLowText.length > 0) {
-    const counts = entry.pageStats
-      .filter((p) => p.status === 'low-text')
-      .map((p) => `p.${p.page} ${p.chars}`)
-      .join(', ');
+    const lowText = entry.pageStats.filter((p) => p.status === 'low-text');
+    const counts = lowText.map((p) => `p.${p.page} ${p.chars}`).join(', ');
+    const textOnly = lowText.filter((p) => p.textOnly).map((p) => p.page);
+    const advice =
+      textOnly.length === 0
+        ? OCR_ADVICE
+        : (textOnly.length < lowText.length ? `${OCR_ADVICE} ` : '') +
+          `Nothing else is on ${pagesLabel(textOnly)}, so OCR won't find more there.`;
     process.emitWarning(
       `${source}: too little text on ${pagesLabel(pagesLowText)} (${pagesLowText.length} of ${total}; under ${floor} characters: ${counts}), left out of the index. ` +
-        OCR_ADVICE +
+        advice +
         ' If a page is short but complete, list it in keepPages to index it.',
       { code: LOW_TEXT_WARNING },
+    );
+  }
+  if (pagesLikelyScan.length > 0) {
+    process.emitWarning(
+      `${source}: ${pagesLabel(pagesLikelyScan)} (${pagesLikelyScan.length} of ${total}) may be scanned: an image covers much of the page, and the only text is in the header or footer. ` +
+        'That text is indexed, but not what the image says: run OCR on the file, for example with OCRmyPDF, then ingest it again. ' +
+        'If nothing is missing, list the page in keepPages to stop this warning.',
+      { code: LIKELY_SCAN_WARNING },
     );
   }
   if (entry.keepPagesMissing) {
@@ -253,15 +268,18 @@ function warnAboutPages(source, entry, total, floor) {
  *   reviewed pages that are short but complete, each with an optional
  *   reason. A page with no text can't be kept
  * @param {boolean} [options.warnNoText=true] - Emit `RAG_PAGES_WITHOUT_TEXT`,
- *   `RAG_PAGES_LOW_TEXT`, `RAG_PAGES_TRUNCATED` and `RAG_KEEP_PAGES_MISSING` warnings; the CLI turns
+ *   `RAG_PAGES_LOW_TEXT`, `RAG_PAGES_LIKELY_SCAN`, `RAG_PAGES_TRUNCATED` and `RAG_KEEP_PAGES_MISSING` warnings; the CLI turns
  *   them off and prints its own lines
- * @returns {Promise<Array<{source: string, chunks: string[], pages?: number[], pageStats?: Array<{page: number, chars: number, status: 'indexed'|'blank'|'no-text'|'low-text'|'truncated', cut?: number, kept?: true, keptReason?: string}>, pagesBlank?: number[], pagesWithoutText?: number[], pagesLowText?: number[], pagesTruncated?: number[], truncated?: true, keepPagesMissing?: number[]}>>}
+ * @returns {Promise<Array<{source: string, chunks: string[], pages?: number[], pageStats?: Array<{page: number, chars: number, status: 'indexed'|'blank'|'no-text'|'low-text'|'truncated', cut?: number, likelyScan?: true, textOnly?: true, kept?: true, keptReason?: string}>, pagesBlank?: number[], pagesWithoutText?: number[], pagesLowText?: number[], pagesLikelyScan?: number[], pagesTruncated?: number[], truncated?: true, keepPagesMissing?: number[]}>>}
  *   `pages` is set for files with pages (PDF): the page of each chunk, from 1.
  *   `pageStats` gives every page's character count and status, so that
  *   pages = pages indexed + pages blank + pages flagged. `pagesBlank` lists
  *   the pages with no text, image or drawing, `pagesWithoutText` the other
  *   pages that gave no text (scanned pages without a text layer),
- *   `pagesLowText` those under `minPageChars` and `pagesTruncated` those
+ *   `pagesLowText` those under `minPageChars` (`textOnly` in `pageStats`:
+ *   nothing else is on the page), `pagesLikelyScan` the indexed pages with an
+ *   image over much of them and text only in the header or footer, unless
+ *   `keepPages` lists them, and `pagesTruncated` those
  *   past the 1,000,000-character limit for one file; `truncated` is set when
  *   the limit cut the file. A page indexed only because `keepPages` lists it
  *   has `kept` in `pageStats`, with the reason given as `keptReason`, and `keepPagesMissing` lists the `keepPages`
@@ -331,7 +349,11 @@ async function readDocuments(inputPath, options = {}) {
       const metadata = doc.metadata || {};
       if (metadata.page !== undefined) {
         let status = pageStatus(metadata, floor);
-        const kept = status === 'low-text' && keep.has(metadata.page);
+        const reviewed = keep.has(metadata.page);
+        const kept = status === 'low-text' && reviewed;
+        const likelyScan =
+          status === 'indexed' && metadata.likelyScan && !reviewed;
+        const textOnly = status === 'low-text' && !kept && metadata.textOnly;
         const reason = kept ? keep.get(metadata.page) : undefined;
         if (kept) status = 'indexed';
         pageStats.push({
@@ -339,6 +361,8 @@ async function readDocuments(inputPath, options = {}) {
           chars: metadata.chars,
           status,
           ...(metadata.cut !== undefined && { cut: metadata.cut }),
+          ...(likelyScan && { likelyScan }),
+          ...(textOnly && { textOnly }),
           ...(kept && { kept: true }),
           ...(reason && { keptReason: reason }),
         });
@@ -359,6 +383,9 @@ async function readDocuments(inputPath, options = {}) {
     const pagesBlank = withStatus('blank');
     const pagesWithoutText = withStatus('no-text');
     const pagesLowText = withStatus('low-text');
+    const pagesLikelyScan = pageStats
+      .filter((p) => p.likelyScan)
+      .map((p) => p.page);
     const pagesTruncated = withStatus('truncated');
     if (pageStats.length > 0) entry.pageStats = pageStats;
     if (pagesBlank.length > 0) entry.pagesBlank = pagesBlank;
@@ -366,6 +393,7 @@ async function readDocuments(inputPath, options = {}) {
       entry.pagesWithoutText = pagesWithoutText;
     }
     if (pagesLowText.length > 0) entry.pagesLowText = pagesLowText;
+    if (pagesLikelyScan.length > 0) entry.pagesLikelyScan = pagesLikelyScan;
     if (pagesTruncated.length > 0) entry.pagesTruncated = pagesTruncated;
     if (
       pageStats.some((p) => p.status === 'truncated' || p.cut !== undefined)
@@ -446,7 +474,9 @@ function chunkMetadata({ source, pages, pageStats }, chunk) {
  *   are short but complete: `{ "docs/handbook.pdf": [2] }`, or
  *   `[{ page: 2, reason: "..." }]` to say why. Files are named as in
  *   `metadata.source`, pages counted from 1. Their chunks have
- *   `metadata.kept`, and the reason as `metadata.keptReason`
+ *   `metadata.kept`, and the reason as `metadata.keptReason`. Listing a
+ *   page also stops its `RAG_PAGES_LIKELY_SCAN` warning (an image covers much
+ *   of the page, and its only text is in the header or footer)
  * @returns {Promise<Array<{id: string, content: string, metadata: {source: string, chunk: number, page?: number, kept?: true, keptReason?: string}}>>}
  */
 async function loadDocuments(inputPath, options = {}) {

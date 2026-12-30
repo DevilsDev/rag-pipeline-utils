@@ -10,7 +10,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { PDFLoader } = require("../../../src/loader/pdf-loader");
-const { blankPages } = require("../../../src/loader/pdf-blank");
+const { inspectPages } = require("../../../src/loader/pdf-page-content");
 const { readDocuments } = require("../../../src/loader/document-reader");
 
 /** A PDF with the given content stream on each page. */
@@ -127,6 +127,11 @@ describe("blank PDF pages", () => {
     ]);
   });
 });
+
+/** The blank pages among pages without text */
+const blankPages = async (unpdf, data, pages) =>
+  (await inspectPages(unpdf, data, new Map(pages.map((page) => [page, 0]))))
+    .blank;
 
 describe("when the check can't be trusted, no page is called blank", () => {
   const data = makePdf(["", NOT_BLANK["an image"]]);
