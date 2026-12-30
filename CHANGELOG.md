@@ -16,6 +16,14 @@ page.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`DAG.resume()` no longer runs finished nodes again.** Resuming from
+  `loadCheckpoint()` ignored the saved results and ran every node. It now runs
+  only the nodes without a saved result, and gives source nodes the original
+  seed. A run with `enableCheckpoints` and a `checkpointId` also saves its
+  checkpoint when it fails or times out; before, most failed runs saved none.
+
 ## [4.5.0] - 2026-12-30
 
 A minor release with one new option and one behaviour change to know about:

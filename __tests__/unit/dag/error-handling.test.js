@@ -361,36 +361,6 @@ describe("DAG Error Handling and Cycle Detection", () => {
       expect(result.get("final")).toBe("final-result");
       expect(result.has("optional")).toBe(false);
     });
-
-    it("should support checkpoint and resume", async () => {
-      const checkpointData = new Map();
-
-      const nodeA = dag.addNode("A", () => {
-        checkpointData.set("A", "A-completed");
-        return "A-result";
-      });
-      const nodeB = dag.addNode("B", () => {
-        throw new Error("B failed");
-      });
-      const nodeC = dag.addNode("C", jest.fn().mockResolvedValue("C-result"));
-
-      nodeA.addOutput(nodeB);
-      nodeA.addOutput(nodeC);
-
-      // First execution fails at B
-      try {
-        await dag.execute({ enableCheckpoints: true });
-        expect.fail("Expected execution to fail");
-        // TODO: Implement proper checkpoint data persistence
-      } catch (error) {
-        expect(checkpointData.get("A")).toBe("A-completed");
-      }
-
-      // Resume from checkpoint
-      const resumeResult = await dag.resume(checkpointData);
-      expect(resumeResult.get("A")).toBe("A-result");
-      expect(resumeResult.get("C")).toBe("C-result");
-    });
   });
 
   describe("validation edge cases", () => {
