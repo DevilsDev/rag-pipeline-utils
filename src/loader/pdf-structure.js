@@ -17,6 +17,7 @@
 const { markdownTable } = require('./tables');
 const {
   linesOf,
+  sidesApart,
   isDrawn,
   runsOf,
   readTable,
@@ -92,6 +93,10 @@ function textLines(items) {
 
 const sizeOf = (line) => Math.round(line.size * 2) / 2;
 const fontOf = (line) => (line.fonts.size === 1 ? [...line.fonts][0] : null);
+const isPageNumber = (row) =>
+  row.cells.some(({ text }) =>
+    /^page\s+\d+(?:\s*(?:\/|of)\s*\d+)?$/i.test(text),
+  );
 const masked = (text) => text.toLowerCase().replace(/\d+/g, '#');
 
 /**
@@ -106,7 +111,7 @@ function apart(edge, rows, isRunning) {
     const { row } = found[found.length - 1];
     const next = rows[rows.indexOf(row) + step];
     const after = rows[rows.indexOf(row) + 2 * step];
-    if (!next) break;
+    if (!next || isPageNumber(row)) break;
     const gap = Math.abs(row.y - next.y) / Math.max(row.size, next.size);
     const inside = after
       ? Math.abs(next.y - after.y) / Math.max(next.size, after.size)
@@ -163,7 +168,10 @@ function findRunning(pages) {
   const running = edges.map((edge, page) => {
     const { rows } = pages[page];
     const isRunning = (line) =>
-      repeated(line) || alone.test(line.key) || isHeader(line);
+      repeated(line) ||
+      alone.test(line.key) ||
+      isPageNumber(line.row) ||
+      isHeader(line);
     const top = edge.filter((line) => line.top);
     const bottom = edge.filter((line) => !line.top).reverse();
     return [...apart(top, rows, isRunning), ...apart(bottom, rows, isRunning)];
@@ -404,7 +412,8 @@ function placeOf(page, rows) {
   let others = 0;
   for (let i = from; i < to; i++) {
     const { str } = page.items[i];
-    if (!at.has(i) && !running.has(i) && str.trim() && !isDrawn(str)) {
+    const isText = /[^:\s]/.test(str) && !isDrawn(str);
+    if (!at.has(i) && !running.has(i) && isText) {
       others += 1;
     }
   }
@@ -485,6 +494,12 @@ function findTables(pages) {
       const [{ run, ...first }, ...rest] = parts;
       parts = [{ ...first, run: run.slice(table.skipped) }, ...rest];
     }
+    // Lines with units stay text, under the table
+    if (table.under?.length > 0) {
+      const [{ run, ...first }, ...rest] = parts;
+      const rows = run.filter((row) => !table.under.includes(row));
+      parts = [{ ...first, run: rows }, ...rest];
+    }
     if (parts.some((p, i) => p.apart && !goesOn(table, i, p.text)))
       return false;
     const places = parts.map(({ page, run }) => placeOf(page, run));
@@ -544,6 +559,9 @@ function findTables(pages) {
         }
         break;
       }
+      // "Report | Page 2" alone is no row
+      const { cells } = next[0];
+      if (next.length === 1 && !cells.slice(1).some(hasValue)) break;
       const apart = parts.length === 1 && Boolean(noted || under || n > i + 1);
       parts.push({ page: pages[n], run: next, apart, text });
       const rows = pages[n].rows.filter((row) => !pages[n].running.has(row));
@@ -601,9 +619,33 @@ function titleLines(block, table, page) {
   }
   const title = lines.slice(from);
   const text = title.map((line) => line.text).join(' ');
-  if (title.length > 3) return [];
+  if (title.length > (words(text) <= 14 ? 8 : 3)) return [];
   if (CAPTION.test(text)) return title;
   return words(text) <= 14 && !/[.!?,;:]$/.test(text) ? title : [];
+}
+
+/**
+ * A title's lines as one text. A narrow cell can cut a word in two without
+ * a hyphen: "Fl" and "ue Cured", when the page has "Flue" elsewhere.
+ */
+function titleOf(title, lines) {
+  const known = new Set(
+    lines
+      .filter((line) => !title.includes(line))
+      .flatMap((line) => line.text.match(/\p{L}+/gu) || []),
+  );
+  return title
+    .reduce((text, { text: next }) => {
+      const [end] = text.match(/\p{L}+$/u) || [];
+      const [start] = next.match(/^\p{Ll}+/u) || [];
+      const isCut =
+        end &&
+        start &&
+        known.has(end + start) &&
+        !(known.has(end) && known.has(start));
+      return isCut ? text + next : `${text} ${next}`;
+    }, '')
+    .trim();
 }
 
 /** The blocks of a page, in the order of its text. */
@@ -630,7 +672,7 @@ function blocksOf(page) {
           title.lines.splice(-named.length);
           if (title.lines.length === 0) blocks.pop();
           // A name says nothing of its table, with or without a full stop
-          const text = named.map((line) => line.text).join(' ');
+          const text = titleOf(named, page.lines);
           table.title = text.replace(/\.$/, '');
         }
         blocks.push({ type: 'table', table });
@@ -719,7 +761,7 @@ function readPages(pageItems) {
   const pages = pageItems.map((items) => {
     const known =
       items.length <= MAX_ITEMS && items.every((item) => item.transform);
-    const rows = known ? linesOf(items) : [];
+    const rows = known ? sidesApart(linesOf(items)) : [];
     const byItem = new Map();
     for (const row of rows) {
       for (const { index } of row.pieces) byItem.set(index, row);

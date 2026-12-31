@@ -16,6 +16,9 @@ const SAME_LINE = 0.3;
 const CELL_GAP = 0.35; // a space is about 0.25, and mostly inside a piece
 const TIGHT = 1.4; // the distance between two lines of one paragraph
 const MAX_ROW_GAP = 4;
+const DATE = /^\d{1,4}([-/.])\d{1,2}\1\d{2,4}$/;
+const PREFIX =
+  /^(?:non|on|off|in|up|pre|post|co|re|self|semi|sub|mid|multi|long|short|high|low|full|part|half|one|two|three|first|second|year|to|by|well|all|cross|over|under)$/i;
 const WORD = /\p{L}{2}/u;
 
 const collapse = (text) => text.replace(/\s+/g, ' ').trim();
@@ -67,24 +70,57 @@ function drawnCells(str) {
 
 /** Whether a piece is in a typewriter font: all characters 0.6 wide. */
 const isTyped = ({ str, x, end, size }, line) =>
-  size === line.size &&
-  str.trim().length > 1 &&
-  Math.abs((end - x) / str.length / size - 0.6) < 0.01;
+  size === line.size && Math.abs((end - x) / str.length / size - 0.6) < 0.02;
+
+/**
+ * A typed page's texts with the colons that draw lines between columns as
+ * "|": those above each other on many lines, also right after a name.
+ */
+function drawnColons(items) {
+  const places = new Map(); // where a colon is, to the heights with one
+  const all = [];
+  items.forEach(({ str, transform, width }, index) => {
+    if (!str.includes(':')) return;
+    const [, , c, d, x, y] = transform;
+    const wide = width / str.length;
+    if (Math.abs(wide / Math.hypot(c, d) - 0.6) > 0.02) return;
+    // Not in a time: "23:40"
+    for (const { index: at } of str.matchAll(/(?<!\d):|:(?!\d)/g)) {
+      const place = Math.round(x + at * wide);
+      all.push({ index, at, place });
+      places.set(place, (places.get(place) || new Set()).add(Math.round(y)));
+    }
+  });
+  const heightsAt = (place) =>
+    new Set(
+      [place - 1, place, place + 1].flatMap((p) => [...(places.get(p) || [])]),
+    ).size;
+  const texts = items.map(({ str }) => str);
+  if (!all.some(({ place }) => heightsAt(place) >= 8)) return texts;
+  for (const { index, at, place } of all) {
+    if (heightsAt(place) < 2) continue; // the column names have some too
+    texts[index] = `${texts[index].slice(0, at)}|${texts[index].slice(at + 1)}`;
+  }
+  return texts;
+}
 
 /** The page's lines, top to bottom, each with its cells, left to right. */
 function linesOf(items) {
   const pieces = [];
-  items.forEach(({ str, transform, width }, index) => {
+  const texts = drawnColons(items);
+  items.forEach(({ transform, width }, index) => {
+    const str = texts[index];
     if (!str.trim()) return;
     const [a, b, c, d, x, y] = transform;
     const size = Math.hypot(c, d);
     const level = a > 0 && Math.abs(b) < 0.01 * a && size > 0;
     // A table can be drawn with characters: "-----", "Theft ..... 500"
     const wide = width / str.length;
-    for (const { from, text } of drawnCells(str)) {
+    for (const [i, { from, text }] of drawnCells(str).entries()) {
       const at = x + from * wide;
       const end = text === str ? x + width : at + text.length * wide;
-      pieces.push({ str: text, index, x: at, y, end, size, level });
+      const after = i > 0 && str !== items[index].str; // a colon as a line
+      pieces.push({ str: text, index, x: at, y, end, size, level, after });
     }
   });
   pieces.sort((p, q) => q.y - p.y);
@@ -113,7 +149,8 @@ function linesOf(items) {
       const sign = cell && /^[$€£¥]$/.test(cell.text.trim()); // "$    79"
       // All characters 0.6 wide: so is a space
       const typed = cell && isTyped(piece, line) && isTyped(cell.last, line);
-      if (gap > (typed ? 0.75 : CELL_GAP) * line.size && !sign) {
+      const apart = piece.after || gap > (typed ? 0.75 : CELL_GAP) * line.size;
+      if (apart && !sign) {
         line.cells.push({ x: piece.x, end: piece.end, text: piece.str });
         line.cells.at(-1).last = piece;
       } else {
@@ -129,6 +166,58 @@ function linesOf(items) {
     }));
   }
   return lines;
+}
+
+/** The part of a line on one side of a place, or null without any. */
+function partOf(line, isIn) {
+  const pieces = line.pieces.filter(isIn);
+  if (pieces.length === 0) return null;
+  return { ...line, pieces, cells: line.cells.filter(isIn) };
+}
+
+/**
+ * The lines with two tables side by side apart, the left one first, when
+ * their rows are on different heights: each line is then a row of one.
+ */
+function sidesApart(lines) {
+  const from = ({ cells }) => cells[0].x;
+  const to = ({ cells }) => cells[cells.length - 1].end;
+  const close = lines.flatMap((line, i) => {
+    const next = lines[i + 1];
+    if (!next || (line.y - next.y) / line.size > 0.9) return [];
+    if (line.cells.length < 2 || next.cells.length < 2) return [];
+    if (to(line) < from(next)) return [{ i, left: line, right: next }];
+    return to(next) < from(line) ? [{ i, left: next, right: line }] : [];
+  });
+  if (close.length < 3) return lines;
+  const edge = Math.max(...close.map(({ left }) => to(left)));
+  const start = Math.min(...close.map(({ right }) => from(right)));
+  if (edge >= start) return lines;
+  const between = (edge + start) / 2;
+  const clear = (i) =>
+    lines[i]?.level &&
+    lines[i].cells.every(({ x, end }) => end < between || x > between);
+  let first = close[0].i;
+  let last = close[close.length - 1].i + 1;
+  for (let i = first; i <= last; i++) if (!clear(i)) return lines;
+  // Names over both have more space under them than rows have
+  const near = (i) => {
+    if (!clear(i) || !clear(i - 1)) return false;
+    const { y, cells } = lines[i - 1];
+    const names = cells[0].x < between && cells.at(-1).end > between;
+    return (y - lines[i].y) / lines[i].size <= (names ? MAX_ROW_GAP : 2);
+  };
+  while (near(first)) first--;
+  while (near(last + 1)) last++;
+  const both = lines.slice(first, last + 1);
+  const left = both.map((line) => partOf(line, ({ x }) => x < between));
+  const right = both.map((line) => partOf(line, ({ x }) => x > between));
+  return [
+    ...lines.slice(0, first),
+    ...left.filter(Boolean),
+    ...right.filter(Boolean),
+    ...lines.slice(last + 1),
+  ];
 }
 
 /** Whether a line is one cell that starts at the left of a table. */
@@ -357,10 +446,21 @@ function readWider([first, ...rest], columns) {
 
 /** Whether a line is a row: a name, then mostly amounts. */
 const isRow = ({ cells }) =>
-  cells.length > 2 &&
-  /\p{L}/u.test(cells[0].text) &&
-  cells.slice(1).filter((cell) => isAmount(cell.text)).length >
-    (cells.length - 1) / 2;
+  cells.length > 2 && isNamed(cells[0]) && amountsIn(cells) > 0.5;
+
+/** The same for a row with as many texts, or with dashes for no amount. */
+const isLooseRow = ({ cells }) => {
+  if (cells.length < 3 || !isNamed(cells[0])) return false;
+  const others = cells.filter(({ text }) => !/^[-–—]$/.test(text));
+  const amounts = others.length === 1 ? 0 : amountsIn(others);
+  return amountsIn(cells) >= 0.5 || amounts === 1;
+};
+
+const isNamed = ({ text }) => /\p{L}/u.test(text) || DATE.test(text);
+
+/** The part of a line's cells after the first that are amounts. */
+const amountsIn = ([, ...values]) =>
+  values.filter(({ text }) => isAmount(text)).length / values.length;
 
 /**
  * Reads a table in which some cells don't stay in their column: a long name
@@ -433,9 +533,9 @@ function readLoose([first, ...rest]) {
     }),
   );
   if (fitted.flat().includes(null)) return null;
-  const { names, skipped } = namesAbove(first.slice(0, start), columns);
+  const { names, skipped, under } = namesAbove(first.slice(0, start), columns);
   const table = readRows(fitted, columns, null, names);
-  return table && { ...table, skipped };
+  return table && { ...table, skipped, under };
 }
 
 /** How wide one list is when a header has the same names again: 2 of 4. */
@@ -535,6 +635,19 @@ function titleAbove(lines) {
   return isWide && Math.abs(cell.x - left) < 2 ? 1 : 0;
 }
 
+/** A table with rows named by "Date | Time": both together name a row. */
+function dated(table) {
+  const { header, pages } = table;
+  if (header.length < 3) return table;
+  if (!/^date\b/i.test(header[0]) || !/^time\b/i.test(header[1])) return table;
+  const join = ([date, time, ...rest]) => [`${date} ${time}`.trim(), ...rest];
+  return {
+    ...table,
+    header: join(header),
+    pages: pages.map((rows) => rows.map(join)),
+  };
+}
+
 /** Whether only the column names have a column: "2004" above two columns. */
 const hasPhantom = ({ header, pages }, [first]) =>
   first[0].cells.length < header.length &&
@@ -549,8 +662,15 @@ function readParts(parts) {
   const table =
     strict && !hasPhantom(strict, parts)
       ? strict
-      : readTall(parts) || readLoose(parts) || strict;
-  return table && stacked(table);
+      : readTall(parts) || readLoose(parts) || readShort(parts) || strict;
+  if (!table) return null;
+  // The mark of a footnote is no part of a name: "Commitment 2/"
+  const plain = table.header.map((name) =>
+    name.replace(/(?<=\p{L}\S*) ?\b\d{1,2}\/(?=\s|$)/gu, ''),
+  );
+  const isSame = new Set(plain).size === new Set(table.header).size;
+  const header = isSame ? plain : table.header;
+  return dated(stacked({ ...table, header }));
 }
 
 // A table set again on the next page can have its columns elsewhere
@@ -561,19 +681,81 @@ function readMoved(parts) {
   return moved && sameKinds(moved.pages) ? moved : null;
 }
 
+/** The same when the first row has as many texts as amounts: "Iowa | IA | 4". */
+function readShort(parts) {
+  const [first] = parts;
+  const start = first.findIndex(isLooseRow);
+  if (start < 1 || start === first.findIndex(isRow)) return null;
+  // A row that isn't seen as one would be read as column names. Not a year or
+  // a scale.
+  const isMissed = ({ cells }) =>
+    cells.length > 2 &&
+    cells.some(
+      ({ text }) => isAmount(text) && !/^(?:(?:19|20)\d\d|1,?000)$/.test(text),
+    );
+  if (first.slice(0, start).some(isMissed)) return null;
+  return readTall(parts, isLooseRow);
+}
+
 /**
  * The names of the columns in the lines above their rows, or empty names
  * when they can't be told apart. `skipped` lines are no names: a title, or
  * the page's header.
  */
 function namesAbove(lines, columns) {
-  let names = null;
-  let skipped = 0;
-  while (!names && skipped < lines.length) {
-    names = columnNames(lines.slice(skipped), columns);
-    if (!names) skipped += 1;
+  for (let from = 0; from < lines.length - 1; from++) {
+    const names = namesOverPairs(lines.slice(from), columns);
+    if (names) return { names, skipped: from };
   }
-  return { names: names || columns.map(() => ''), skipped };
+  // Under the names, lines with units can be over any columns
+  for (let units = 0; units <= 2; units++) {
+    const under = lines.slice(lines.length - units);
+    const all = lines.slice(0, lines.length - units);
+    if (units > 0 && !under.every((line) => isUnits(line))) break;
+    for (let skipped = 0; skipped < all.length; skipped++) {
+      const names = columnNames(all.slice(skipped), columns, under);
+      if (names) return { names, skipped, under };
+    }
+  }
+  return { names: columns.map(() => ''), skipped: lines.length };
+}
+
+/**
+ * Rows in blocks that each have the same labels, "05/11", "05/18" and "Year
+ * ago", with the block's name once, on one or more of its lines: each row
+ * gets the name and its label as its first cell.
+ */
+function withNames(lines) {
+  const gaps = lines.slice(1).map((line, i) => lines[i].y - line.y);
+  const usual = median(gaps);
+  const blocks = [];
+  for (const [i, line] of lines.entries()) {
+    if (i === 0 || gaps[i - 1] > 1.5 * usual) blocks.push([]);
+    blocks[blocks.length - 1].push(line);
+  }
+  if (blocks.length < 3 || blocks[0].length < 2) return lines;
+  const [{ x, end }, label] = lines[0].cells;
+  if (!label || end > label.x) return lines;
+  // Where the label is in each line: after the name, or first
+  const at = (line) =>
+    line.cells.findIndex((c, i) => i < 2 && c.x < label.end && c.end > label.x);
+  const places = lines.map(at);
+  if (places.includes(-1) || !places.includes(0)) return lines;
+  const labels = (block) =>
+    block.map((line) => line.cells[at(line)].text).join('|');
+  if (blocks.some((block) => labels(block) !== labels(blocks[0]))) return lines;
+  if (blocks.some(([first]) => at(first) === 0)) return lines;
+  return blocks.flatMap((block) => {
+    const name = block
+      .flatMap((line) => line.cells.slice(0, at(line)))
+      .map(({ text }) => text)
+      .join(' ');
+    return block.map((line) => {
+      const { text, end: to } = line.cells[at(line)];
+      const cell = { x, end: to, text: `${name} ${text}` };
+      return { ...line, cells: [cell, ...line.cells.slice(at(line) + 1)] };
+    });
+  });
 }
 
 /**
@@ -582,19 +764,100 @@ function namesAbove(lines, columns) {
  * over, the rows are read without column names, and `skipped` is how many
  * lines above them stay text.
  */
-function readTall(parts) {
+function readTall(parts, isStart = isRow) {
   const [first, ...rest] = parts;
-  const start = first.findIndex(isRow);
+  let start = first.findIndex(isStart);
   if (start < 1) return null;
-  const body = first.slice(start);
+  // Between the column names and the first row, a name for the rows under it
+  // when more of the rows have such a name
+  const isName = (line, i) => isTitle(line) && isAcross(line, i, first);
+  if (
+    first.slice(0, start - 1).some(({ cells }) => cells.length > 1) &&
+    isName(first[start - 1], start - 1) &&
+    first.some((line, i) => i > start && isName(line, i))
+  ) {
+    start -= 1;
+  }
+  const body = withNames(first.slice(start));
   const columns = columnsOf([...body, ...rest.flat()]);
   if (!columns || columns.length < 3) return null;
-  const { names, skipped } = namesAbove(first.slice(0, start), columns);
+  const { names, skipped, under } = namesAbove(first.slice(0, start), columns);
   const table = readRows([body, ...rest], columns, null, names);
-  return table && { ...table, skipped };
+  return table && { ...table, skipped, under };
 }
 
 const centre = ({ x, end }) => (x + end) / 2;
+
+/**
+ * The texts above a column as one name. A year above "Old" comes last, as
+ * "1999 Old" can be read as an amount.
+ */
+function joinNames(texts) {
+  const [first, ...rest] = texts;
+  const isYear = /(?:^|\s)(?:19|20)\d\d$/.test(first);
+  const later = isYear && rest.length > 0 && !rest.some((t) => /\d/.test(t));
+  const text = (later ? [...rest, first] : texts).join(' ');
+  // "Alka-" above "linity", but "Non-" above "regional" keeps its hyphen
+  const isCut = /(\p{L}+)- (?=\p{Ll})|(\p{Lu}{2,})- (?=\p{Lu}{2})/gu;
+  const join = (_, a, b) => (a || b) + (PREFIX.test(a || b) ? '-' : '');
+  return collapse(text.replace(isCut, join));
+}
+
+/**
+ * The names of columns that come in pairs: "Old | New | Old | New" under
+ * "Revised | 1999 | Forecast | 2000". All that is above a pair names both of
+ * its columns, wherever it stands. Null when the columns aren't like that.
+ */
+function namesOverPairs(lines, columns) {
+  const last = lines[lines.length - 1];
+  const count = columns.length - 1;
+  const cells = last.cells.slice(-count);
+  if (cells.length < count) return null;
+  // A name can be beside the amounts under it
+  const away = (cell, c) => Math.abs(centre(cell) - centre(columns[c]));
+  const over = (cell, c) =>
+    away(cell, c + 1) < away(cell, c) &&
+    (c + 1 === count || away(cell, c + 1) < away(cell, c + 2));
+  if (!cells.every(over)) return null;
+  const own = cells.map(({ text }) => text);
+  const width = new Set(own).size;
+  if (width < 2 || width === count || count % width > 0) return null;
+  if (own.some((name, c) => name !== own[c % width])) return null;
+  const pairs = [];
+  for (let c = 0; c < count; c += width) {
+    const next = cells[c + width];
+    const end = next ? (cells[c + width - 1].end + next.x) / 2 : Infinity;
+    pairs.push({ end, texts: [] });
+  }
+  const first = last.cells.length > count ? [last.cells[0].text] : [];
+  const above = lines.slice(0, -1).map((line) => {
+    // One piece can have words over two pairs: "1999 Preliminary"
+    const parts = pairs.map(() => []);
+    for (const { x, end, text } of line.cells) {
+      if (end < columns[1].x && x < columns[0].end) {
+        first.splice(-1, 0, text);
+        continue;
+      }
+      const wide = (end - x) / text.length;
+      for (const { index, 0: word } of text.matchAll(/\S+/g)) {
+        const middle = x + (index + word.length / 2) * wide;
+        parts[pairs.findIndex((pair) => middle < pair.end)].push(word);
+      }
+    }
+    return parts;
+  });
+  if (above.some((parts) => parts.some((part) => part.length === 0))) {
+    return null;
+  }
+  const names = pairs.map((_, p) =>
+    above.flatMap((parts) => parts[p]).join(' '),
+  );
+  if (new Set(names).size < names.length) return null;
+  return [
+    first.join(' '),
+    ...own.map((name, c) => joinNames([names[Math.floor(c / width)], name])),
+  ];
+}
 
 /**
  * The columns that each name of a line is over, or null when they are not
@@ -630,17 +893,25 @@ function spansOf(cells, group, way, { columns, wider, pitch }) {
     : null;
 }
 
+/** Whether a line says only how the amounts under it are counted. */
+const isUnits = ({ cells }) =>
+  cells.every(({ text }) =>
+    /^[-\s]*(?:1,?000|thousands?|millions?|billions?|dollars|euros|metric tons|tons|bushels|percent|number|[$€£%])[-\s]*$/i.test(
+      text,
+    ),
+  );
+
 /** The names over each column, or null when that isn't clear. */
-function columnNames(lines, columns) {
+function columnNames(lines, columns, under = []) {
   // Staggered names, each over its own column, or names over several
   for (const way of [null, 'middle', 'left', 'right']) {
-    const names = namesOver(lines, columns, way);
+    const names = namesOver(lines, columns, way, under);
     if (names) return names;
   }
   return null;
 }
 
-function namesOver(lines, columns, way) {
+function namesOver(lines, columns, way, under) {
   const names = columns.map(() => []);
   // A name is often wider than the amounts under it
   const full = lines.find((line) => line.cells.length === columns.length);
@@ -661,7 +932,11 @@ function namesOver(lines, columns, way) {
     // The number of a footnote
     const isMark = ({ text }) => /^(?:\d|[a-z*†‡§])$/.test(text);
     if (line.size < 0.8 * size && cells.every(isMark)) continue;
-    if (cells[0].end < columns[1].x && cells[0].x < columns[0].end) {
+    while (
+      cells.length > 0 &&
+      cells[0].end < columns[1].x &&
+      cells[0].x < columns[0].end
+    ) {
       names[0].push(cells[0].text);
       cells = cells.slice(1);
     }
@@ -703,7 +978,23 @@ function namesOver(lines, columns, way) {
     }
     groups = next;
   }
-  const header = names.map((texts) => collapse(texts.join(' ')));
+  // "Exports" over two columns, with "1000 tons" and "million bushels" under it
+  const plain = names.map(joinNames);
+  for (const { cells } of plain.length > new Set(plain).size ? under : []) {
+    for (const cell of cells) {
+      const over = columns.flatMap((c, n) =>
+        cell.x < c.end && cell.end > c.x ? [n] : [],
+      );
+      const [at] = over;
+      const isTwice = plain.filter((name) => name === plain[at]).length > 1;
+      // The scale stays in the text only: it isn't a name
+      const isScale = /^(?:1,?000|(?:thousand|million|billion)s?)$/i;
+      if (over.length === 1 && isTwice && !isScale.test(cell.text)) {
+        names[at].push(cell.text);
+      }
+    }
+  }
+  const header = names.map(joinNames);
   const own = header.slice(1);
   // Each column has a name of its own
   const distinct = new Set(own).size === own.length;
@@ -744,7 +1035,10 @@ function readLines(parts, columns, own, known, spaced) {
 
   let header = known || pages[0][0];
   if (known) {
-    if (!pages[0][0].slice(1).some(Boolean)) return null;
+    // The first row, or the second under a name for the rows
+    const [first, second] = pages[0];
+    if (isGroup(first) && isGroup(second || first)) return null;
+    if (first[0] === '' && !first.some(Boolean)) return null;
   } else if (!header.slice(1).some(isAmount)) {
     if (header.slice(1).some((cell) => !cell)) return null;
     // "Percent 67.6": the first row is close under the names
@@ -880,7 +1174,8 @@ function runsOf(lines) {
   let run = null;
   for (const [i, line] of lines.entries()) {
     const above = lines[i - 1];
-    const gap = above ? (above.y - line.y) / line.size : Infinity;
+    const down = above ? (above.y - line.y) / line.size : -1;
+    const gap = down < 0 ? Infinity : down; // up: another table beside it
     const several = line.level && line.cells.length > 1;
     if (BETWEEN.test(line.cells[0].text)) run = null;
     else if (run && several && gap <= MAX_ROW_GAP) run.push(line);
@@ -906,6 +1201,7 @@ function runsOf(lines) {
 
 module.exports = {
   linesOf,
+  sidesApart,
   isDrawn,
   runsOf,
   readTable,

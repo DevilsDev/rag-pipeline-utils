@@ -43,16 +43,20 @@ page.
   that names the group, or the line that introduces the list. A caption
   ("Table 2. Limits of the Premium policy.") is not split from its table.
 - **More layouts of PDF tables are read as tables**: column names over several
-  lines or over several columns ("Premium" above "Limit" and "Excess"), a
-  policy name given once in the first column or in the middle of a row of its
-  own, a currency sign apart from its amount, a table that goes on with its
-  columns at other positions or with a column more, a table drawn with dots,
-  dashes or bars, names that reach under the next column, column names on
-  different heights, a year over two columns, a title right above the column
-  names, lists side by side with or without column names, and two tables right
-  under each other. Columns whose names can't be told apart get empty names,
-  with the header as text above the table.
+  lines or over several columns ("Premium" above "Limit" and "Excess"), a policy
+  name given once in the first column or in the middle of a row of its own, a
+  currency sign apart from its amount, a table that goes on with its columns at
+  other positions or with a column more, a table drawn with dots, dashes or
+  bars, names that reach under the next column, column names on different
+  heights, a year over two columns, a title right above the column names, lists
+  side by side with or without column names, also with their rows at different
+  heights, two tables right under each other, "Old" and "New" under each year,
+  rows named by a date and a time, and a table drawn with colons whose first
+  column names a block of rows. Columns whose names can't be told apart get
+  empty names, with the header as text above the table.
 - The items of a bulleted list in a PDF are no longer read as a table.
+- A line with the page number ("Report 12 … Page 5 of 9") is no longer read as a
+  row of the table next to it.
 - A short last page of a table (under 50 characters) is indexed. It was left
   out as a page with too little text.
 
@@ -66,7 +70,7 @@ page.
 ### Known gaps
 
 - Many tables in real reports still stay plain text, so their right amounts can
-  be flagged: of 1,030 tables with amounts in 1,082 public reports, 572 are
+  be flagged: of 1,028 tables with amounts in 1,082 public reports, 574 are
   read. The others have merged cells between their rows, text beside the table, text
   printed over other text, or no column names.
 - `checkAnswer` doesn't read a caption of more than 14 words as the name of its

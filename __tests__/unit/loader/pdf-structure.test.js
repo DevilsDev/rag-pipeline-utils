@@ -420,7 +420,7 @@ describe("column names in PDF tables", () => {
       ...rows,
     ]);
     expect(text).toContain(
-      "| State | 2004 Cases | 2004 Rate | 2005 Cases | 2005 Rate |",
+      "| State | Cases 2004 | Rate 2004 | Cases 2005 | Rate 2005 |",
     );
   });
 
@@ -515,6 +515,183 @@ describe("column names in PDF tables", () => {
     );
     expect(text).not.toContain("|");
     expect(text).toContain("Broken glass");
+  });
+
+  test("all that is above a pair of columns names both", () => {
+    // "1999 Preliminary" is one piece over two pairs
+    const text = tableOf(
+      [
+        {
+          cells: [
+            ["Revised", 155, 195],
+            ["1999 Preliminary", 245, 365],
+            ["2000", 405, 435],
+          ],
+        },
+        { ...row("", "Old", "New", "Old", "New"), gap: 12 },
+        ...rows,
+      ].map((line) => ({ ...line, cells: line.cells.filter(([t]) => t) })),
+    );
+    expect(text).toContain(
+      "| Old Revised 1999 | New Revised 1999 | Old Preliminary 2000 | New Preliminary 2000 |",
+    );
+    expect(text).toContain("| Theft | 500 | 50 | 900 | 20 |");
+  });
+
+  test("a first row is not taken for column names", () => {
+    const text = pagesAsMarkdown([
+      placed([
+        row("Helmet", "Head", "Weight"),
+        row("6 3/4", "Small", "3.5 kg"),
+        row("Up to 7", "Medium", "5.0 kg"),
+        row("Over 7", "Large", "6.1 kg"),
+      ]),
+      placed([{ cells: [["Notes", 50, 90]] }]),
+    ])[0]?.markdown;
+    expect(text || "").not.toMatch(/Small 3\.5|Head Small|Weight 3\.5/);
+  });
+
+  test("two lists side by side on different heights are two tables", () => {
+    const left = [
+      ["Alabama", "AL", "1"],
+      ["Alaska", "AK", "2"],
+      ["Arizona", "AZ", "4"],
+      ["Arkansas", "AR", "5"],
+    ];
+    const right = [
+      ["Russia", "RU", "63"],
+      ["Qatar", "QA", "70"],
+      ["Canada", "CN", "76"],
+      ["Japan", "JA", "77"],
+    ];
+    const at = (from, [name, code, number]) => [
+      [name, from, from + 45],
+      [code, from + 100, from + 112],
+      [number, from + 160, from + 170],
+    ];
+    const lines = [
+      {
+        cells: [
+          ...at(50, ["State", "Code", "Number"]),
+          ...at(320, ["Country", "Code", "Number"]),
+        ],
+      },
+    ];
+    left.forEach((cells, i) => {
+      lines.push({ cells: at(50, cells), gap: i === 0 ? 14 : 6 });
+      lines.push({ cells: at(320, right[i]), gap: 6 });
+    });
+    // The file has the whole left list first
+    const items = placed(lines).sort(
+      (a, b) => (a.transform[4] > 300) - (b.transform[4] > 300),
+    );
+    const text = pagesAsMarkdown([items])[0].markdown;
+    expect(text).toContain("| State | Code | Number |");
+    expect(text).toContain("| Alaska | AK | 2 |");
+    expect(text).toContain("| Country | Code | Number |");
+    expect(text).toContain("| Qatar | QA | 70 |");
+  });
+
+  test("rows named by date and time stay under their place", () => {
+    const place = (name) => ({ cells: [[name, 130, 280]], gap: 16 });
+    const sample = (...cells) => ({ ...row(...cells), gap: 12 });
+    const text = tableOf([
+      row("Date", "Time", "Calcium", "Chlo-"),
+      { cells: [["ride", 320, 360]], gap: 12 },
+      place("Upper Lake"),
+      sample("6/9/2004", "1430", "6.6", "0.48"),
+      sample("7/14/2004", "1200", "7.1", "0.41"),
+      place("Lower Lake"),
+      sample("6/9/2004", "1530", "9.0", "0.61"),
+      sample("7/14/2004", "1630", "8.7", "0.63"),
+    ]);
+    expect(text).toContain("| Date Time | Calcium | Chloride |");
+    expect(text).toMatch(
+      /\| Upper Lake \|.*\n\| 6\/9\/2004 1430 \| 6.6 \| 0.48 \|/,
+    );
+    expect(text).toMatch(
+      /\| Lower Lake \|.*\n\| 6\/9\/2004 1530 \| 9.0 \| 0.61 \|/,
+    );
+  });
+
+  describe("a table drawn with characters", () => {
+    // All characters are 6 wide, in a font of size 10
+    const typed = (texts) =>
+      texts.flatMap((text, i) =>
+        [...text.matchAll(/\S+/g)].map(({ 0: str, index }) => ({
+          str,
+          fontName: "typed",
+          transform: [10, 0, 0, 10, 40 + index * 6, 700 - i * 12],
+          width: str.length * 6,
+          hasEOL: true,
+        })),
+      );
+    const block = (name, more, values) => [
+      `${name.padEnd(12)}: 05/11   ${values[0]}`,
+      `${more.padEnd(12)}: 05/18   ${values[1]}`,
+      `            :YR AGO   ${values[2]}`,
+      "            :",
+    ];
+    const lines = [
+      "COMMODITY   : END-  :STANDING :EXPORTS:",
+      "            : ING   : SALES   :       :",
+      "---------------------------------------",
+      ...block("HARD WINTER", "  WHEAT", [
+        " 755.4    104.6",
+        " 702.5    155.3",
+        " 711.2    263.6",
+      ]),
+      ...block("BARLEY", "", [
+        "   5.8      9.3",
+        "   5.8     33.1",
+        "  36.1      2.5",
+      ]),
+      ...block("CORN", "", [
+        "6940.7    649.5",
+        "6979.2    888.5",
+        "7533.5   1265.4",
+      ]),
+    ];
+
+    test("colons above each other are lines, and a block names its rows", () => {
+      const text = pagesAsMarkdown([typed(lines)])[0].markdown;
+      expect(text).toContain("| COMMODITY ENDING | STANDING SALES | EXPORTS |");
+      expect(text).toContain("| HARD WINTER WHEAT 05/11 | 755.4 | 104.6 |");
+      expect(text).toContain("| HARD WINTER WHEAT 05/18 | 702.5 | 155.3 |");
+      expect(text).toContain("| BARLEY YR AGO | 36.1 | 2.5 |");
+    });
+
+    test("the colons of times are not lines", () => {
+      const times = Array.from(
+        { length: 10 },
+        (_, i) => `RUN ${i}   23:4${i}:00   ${10 + i}.5   7${i}`,
+      );
+      const [page] = pagesAsMarkdown([
+        typed(["NAME    START      LOAD   TEMP", ...times]),
+      ]);
+      expect(page.markdown).toContain("23:41:00");
+      expect(page.markdown).not.toMatch(/23 \| 4/);
+    });
+  });
+
+  test("a line with a page number is no row of the table on the page", () => {
+    const table = (first, page) =>
+      placed([
+        {
+          cells: [
+            ["Report 12", 50, 100],
+            [`Page ${page} of 9`, 400, 440],
+          ],
+        },
+        row("Cover", "Limit", "Excess", "Fee", "Tax"),
+        row(first, "500", "50", "900", "20"),
+        row("Glass", "150", "80", "400", "30"),
+        row("Storm", "700", "90", "800", "40"),
+      ]);
+    const pages = pagesAsMarkdown([table("Theft", 3), table("Flood", 4)]);
+    for (const { markdown } of pages) {
+      expect(markdown).not.toMatch(/\| Report 12/);
+    }
   });
 
   test("columns that can't be told apart get no name", () => {
