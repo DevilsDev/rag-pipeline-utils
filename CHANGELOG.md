@@ -29,8 +29,13 @@ of `checkAnswer` differ from 4.7.1.
 - **Add the page's text to your `keepPages` entries.** Without it, an entry
   still approves whatever page has that number.
 - **4.7.1 was worse than 4.7.0 on ordinary paragraphs** with
-  `allowAbstention`: in our hidden test, 121 of 240 wrong answers passed, and
-  89 on 4.7.0.
+  `allowAbstention`, and 4.7.2 only partly makes up for it: in our hidden test,
+  wrong answers that pass went from 89 of 240 on 4.7.0 to 121, and are now 114. Right answers flagged there went from 206 of 304 to 12, and stay at 12.
+- **How often `checkAnswer` is still wrong** in the whole hidden test, 4.7.1 →
+  4.7.2, with `allowAbstention`: wrong answers that pass 16.6% → 14.9% (798 of
+  5,344), right answers flagged 11.4% → 10.4% (518 of 4,959). Without it: 7.4%
+  → 6.5% and 15.4% → 14.0%. The set is written to be hard, so your rates will
+  differ.
 
 ### Added
 
@@ -95,6 +100,11 @@ of `checkAnswer` differ from 4.7.1.
 
 ### Known gaps
 
+- **A wrong "the documents don't say" about an ordinary paragraph is the
+  weakest spot** with `allowAbstention`: 70 of 160 in the hidden test still
+  pass (71 on 4.7.1). Six that 4.7.1 caught now pass, and seven others are
+  newly caught.
+- **`checkAnswer` is slower again:** about 20% on average, more for long prose.
 - **Some PDF tables are still read as plain text**, and swapped amounts from
   them can pass as before: tables with merged header cells, with cells centred
   in height next to cells of several lines, with rotated text, or with fewer
