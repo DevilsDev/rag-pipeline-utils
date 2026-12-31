@@ -1047,3 +1047,15 @@ describe("columns named by plain numbers or times", () => {
     expect(await grounded(source, "Bolts have 5, 3 and 8.")).toBe(true);
   });
 });
+
+test("a table's own title counts more than the page heading", async () => {
+  const table = (title, one, two) =>
+    `# Sheep\n## Supply Tables\n\n**Supply Table Country Ruritania Commodity ${title}**\n\n| | 2009 | 2010 |\n| --- | --- | --- |\n| Total Imports | ${one} | ${two} |\n| Other Exports | 41 | 57 |`;
+  const source = `${table("Animal Numbers, Sheep (1000 HEAD)", 418, 430)}\n\n${table("Meat, Lamb and Mutton (1000 MT CWE)", 337, 351)}`;
+  const say = (what, n) =>
+    `For ${what} in Ruritania, imports in 2009 were ${n}.`;
+  expect(await grounded(source, say("sheep", 418))).toBe(true);
+  expect(await grounded(source, say("sheep", 337))).toBe(false);
+  expect(await grounded(source, say("lamb and mutton", 337))).toBe(true);
+  expect(await grounded(source, say("lamb and mutton", 418))).toBe(false);
+});

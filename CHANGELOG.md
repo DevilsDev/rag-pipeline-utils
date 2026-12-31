@@ -101,7 +101,8 @@ page.
   "Depth (metres)", another row's or column's number passed.
 - **Tables that only their titles tell apart**: an amount from "Total tobacco"
   given for "Flue-cured tobacco", or a morning reading for the afternoon, is
-  unsupported.
+  unsupported. A heading
+  above both tables no longer counts as the title of one.
 - **A date in a title with years as columns**: "On March 31, 2003, total assets
   were $512 million" is no longer flagged when the title says "March 31" and
   the column "2003".

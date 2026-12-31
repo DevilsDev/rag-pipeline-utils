@@ -18,11 +18,17 @@ const wordsIn = (text) =>
  * @param {string[]} titles
  */
 function placeOf(titles) {
-  const parts = titles
-    .flatMap((title) => [title, ...title.split(SPLIT)])
-    .map(flat)
-    .filter((part) => /\p{L}{3}/u.test(part));
-  return { parts: new Set(parts), words: wordsIn(parts.join(' ')) };
+  // Each line with its parts
+  const lines = new Map(
+    titles.map((title) => [
+      flat(title),
+      [title, ...title.split(SPLIT)]
+        .map(flat)
+        .filter((part) => /\p{L}{3}/u.test(part)),
+    ]),
+  );
+  const parts = [...lines.values()].flat();
+  return { lines, parts: new Set(parts), words: wordsIn(parts.join(' ')) };
 }
 
 const known = new WeakMap();
@@ -89,26 +95,34 @@ function siblingCell(claim, words, from, all, differs) {
   const twins = giving.flatMap(twinsOf);
   if (twins.length === 0) return undefined;
 
+  // Under the page heading "Sheep", only their own titles tell "Animal
+  // Numbers, Sheep" from "Meat, Lamb and Mutton"
+  const places = [...giving, ...twins].map((s) => s.statement.place);
+  const isShared = (line) => places.every((p) => p.lines.has(line));
+  const has = ({ statement: { place } }, part) =>
+    [...place.lines].some(
+      ([line, parts]) => parts.includes(part) && !isShared(line),
+    );
   const text = flat(claim);
-  const said = [...byPart.keys()].filter((part) => text.includes(part));
+  const said = [...byPart.keys()].filter(
+    (part) => text.includes(part) && byPart.get(part).some((s) => has(s, part)),
+  );
   // "Kijik Lake" isn't named by "below Kijik Lake"
   const named = said.filter(
     (part) =>
       !said.some((other) => other !== part && other.includes(part)) &&
-      giving.every((g) => !g.statement.place.parts.has(part)),
+      giving.every((g) => !has(g, part)),
   );
-  const own = said.filter((part) =>
-    giving.some((g) => g.statement.place.parts.has(part)),
-  );
+  const own = said.filter((part) => giving.some((g) => has(g, part)));
   // Of parts that both have, none tells them apart
   const apart = own.filter((part) =>
-    named.every((n) =>
-      byPart.get(n).some((s) => !s.statement.place.parts.has(part)),
-    ),
+    named.every((n) => byPart.get(n).some((s) => has(s, n) && !has(s, part))),
   );
   if (named.length === 1) {
     const inside = apart.every((part) => named[0].includes(part));
-    return inside ? closest(byPart.get(named[0])) : undefined;
+    return inside
+      ? closest(byPart.get(named[0]).filter((s) => has(s, named[0])))
+      : undefined;
   }
   if (named.length > 1) return undefined;
 
