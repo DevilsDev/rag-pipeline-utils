@@ -34,7 +34,7 @@ const {
   NEGATION,
   DENIAL,
 } = require('./statements');
-const { whenOf, isOtherTime, isThen } = require('./when');
+const { whenOf, isOtherTime, isThen, withDayColumns } = require('./when');
 const {
   siblingCell,
   withoutTitleDay,
@@ -644,6 +644,34 @@ function atOtherTime(when, then, words, giving) {
     : undefined;
 }
 
+/**
+ * The sentence that gives an amount of a claim, with all its words, for
+ * another day than the claim: "On June 30, it insured 1,240 banks", when it
+ * did on March 31. Only when no other statement gives that amount.
+ */
+function onOtherDay(text, amounts, { byValue, vocabulary }) {
+  const day = amounts.filter(({ amount }) => amount.unit === 'dated');
+  const rest = amounts.filter(({ amount }) => amount.unit !== 'dated');
+  if (day.length !== 1 || rest.length !== 1) return undefined;
+  const when = whenOf(text);
+  if (!when || when.dates.length !== 1) return undefined;
+  const [{ amount, sure }] = rest;
+  const giving = byValue.get(amount.value) || [];
+  const words = specific(sure).filter((word) => vocabulary.has(word));
+  if (giving.length === 0 || words.length < 2) return undefined;
+  const isOther = ({ statement: s }) => {
+    if (s.cell || !same(s.amount, amount)) return false;
+    const there = whenOf(s.text);
+    return (
+      there !== null &&
+      there.dates.length === 1 &&
+      isOtherTime({ dates: when.dates, times: [] }, there) &&
+      words.every((w) => s.sure.includes(w))
+    );
+  };
+  return giving.every(isOther) ? giving[0] : undefined;
+}
+
 /** compareStatements for a claim as it is written. */
 function compareClaim(
   claim,
@@ -653,7 +681,7 @@ function compareClaim(
   const none = NOTHING_SAID;
   const index = indexOf(sources);
   let text = saidPlainly(withoutMarkers(String(claim || '')));
-  text = withoutTitleDay(text, index.all);
+  text = withDayColumns(withoutTitleDay(text, index.all), index.all);
   // The rows of "August 14 at 0830": its numbers are no amounts there
   const when = index.dated.length > 0 ? whenOf(text) : null;
   const then = when
@@ -684,6 +712,18 @@ function compareClaim(
       ...(denies
         ? compareDenial(text, read, index)
         : compareGrant(text, read, index)),
+    };
+  }
+  const otherDay = denies ? undefined : onOtherDay(text, amounts, index);
+  if (otherDay) {
+    const { amount } = amounts.find((a) => a.amount.unit !== 'dated');
+    return {
+      ...none,
+      misplaced: {
+        value: amount.value,
+        unit: amount.unit,
+        sourceSentence: otherDay.statement.text,
+      },
     };
   }
   // A long list of amounts isn't told apart
@@ -826,6 +866,23 @@ function compareClaim(
     ) {
       continue;
     }
+    // "On March 31, it insured 1,240 banks", for "It insured 1,240 banks on
+    // 31 March"
+    if (
+      amount.unit === 'dated' &&
+      giving.some(({ statement: { cell, text: said } }) => {
+        if (cell) return false;
+        const there = wordsOf(plain(said));
+        return (
+          words.every((w) => there.includes(w)) &&
+          amounts.every(({ amount: a }) =>
+            (byValue.get(a.value) || []).some((s) => s.statement.text === said),
+          )
+        );
+      })
+    ) {
+      continue;
+    }
     const most = Math.ceil(words.length * MOSTLY);
     const about = aboutMost(words, most, byWord);
     const held = giving.map((s) =>
@@ -842,8 +899,23 @@ function compareClaim(
     const alone = amounts.every(
       (a) => a.amount === stated || !alike(a.amount, stated),
     );
+    // "3,337" in the column of the claim's "1,174 metric tons"
+    const inColumn = ({ statement: s, index: at }) =>
+      s.cell &&
+      s.amount.unit === null &&
+      !s.amount.of &&
+      s.amount.value !== amount.value &&
+      giving.length > 0 &&
+      giving.every(
+        ({ statement: g, index: i }) =>
+          i === at &&
+          g.cell &&
+          g.place === s.place &&
+          g.header === s.header &&
+          g.amount.unit === null,
+      );
     const other =
-      about.find(({ statement }) => {
+      about.find(({ statement, index: at }) => {
         const given = statement.amount;
         // "Guest visits: 8", and "1 guest visit"
         const counts =
@@ -854,7 +926,16 @@ function compareClaim(
           words.includes(root(given.unit)) &&
           statement.sure.includes(root(amount.of)) &&
           given.value !== amount.value;
-        if (!given || !(counts || differs(given, amount))) return false;
+        if (
+          !given ||
+          !(
+            counts ||
+            differs(given, amount) ||
+            inColumn({ statement, index: at })
+          )
+        ) {
+          return false;
+        }
         if (another({ statement })) return false;
         const common = words.filter((w) => statement.sure.includes(w));
         return (

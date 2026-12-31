@@ -162,4 +162,74 @@ const isThen = (claim, row) =>
     claim[part].every((a) => row[part].some((b) => same(a, b))),
   );
 
-module.exports = { whenOf, monthsIn, isOtherTime, isThen };
+const wordFor = (days, year) =>
+  `datedno${year}${days[0]
+    .split('-')
+    .map((n) => n.padStart(2, '0'))
+    .join('')}`;
+/**
+ * The day that names a column of a table: "March 31, 2003 (unaudited)".
+ *
+ * @returns {{days: string[], year: number, word: string, name: string}|null}
+ *   `word` stands for the day, and `name` is the column's name with it
+ */
+function dayColumn(header) {
+  const when = whenOf(header, { row: true });
+  if (!when || when.dates.length !== 1 || when.times.length > 0) return null;
+  const [{ days, year }] = when.dates;
+  if (year === null || /\d/.test(when.rest)) return null;
+  const word = wordFor(days, year);
+  return {
+    days,
+    year,
+    word,
+    name: `${when.rest.trim()} ${year} ${word}`.trim(),
+  };
+}
+
+/**
+ * A claim with the word of a column for the day it names, when such columns
+ * give one of its amounts, and no sentence or row gives it for that day.
+ */
+function withDayColumns(claim, all) {
+  const columns = new Map();
+  for (const { statement: s } of all) if (s.day) columns.set(s.day.word, s.day);
+  if (columns.size === 0 || !/\d/.test(claim)) return claim;
+  const when = whenOf(claim);
+  if (!when || when.dates.length === 0) return claim;
+  const numbers = when.rest.match(/\d[\d,.]*\d|\d/g) || [];
+  // "$33.572 billion" is "33,572" in millions
+  const digits = (text) => text.replace(/(?<=\d)[.,](?=\d)/g, '');
+  const gives = (s) => numbers.some((n) => digits(s.text).includes(digits(n)));
+  if (!all.some(({ statement: s }) => s.day && gives(s))) return claim;
+  const saidThere = all.some(({ statement: s }) => {
+    if (s.day || !gives(s)) return false;
+    const there = s.when || whenOf(s.text);
+    return (
+      there !== null &&
+      there.dates.some((d) => when.dates.some((e) => sameDate(d, e)))
+    );
+  });
+  if (saidThere) return claim;
+  let text = claim;
+  for (const [pattern, read] of DATES) {
+    text = text.replace(pattern, (...m) => {
+      const [days, year] = read(m);
+      const said = { days: days.map((d) => d.join('-')), year: yearOf(year) };
+      const named = [...columns.values()].filter((c) => sameDate(said, c));
+      if (named.length === 0) return m[0];
+      // "On March 31", with a column for that day of two years
+      return named.length === 1 ? ` ${named[0].word}` : ' ';
+    });
+  }
+  return text;
+}
+
+module.exports = {
+  whenOf,
+  monthsIn,
+  isOtherTime,
+  isThen,
+  dayColumn,
+  withDayColumns,
+};

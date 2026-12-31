@@ -914,3 +914,60 @@ describe("a company's name with two abbreviations", () => {
     },
   );
 });
+
+describe("columns named by a full date", () => {
+  const table = (one, two, over = "Dollars in Millions") =>
+    `# Reef Fund Balance Sheet\n\n| ${over} | ${one} | ${two} |\n| --- | --- | --- |\n| Cash | $4,029 | $806 |\n| Total Assets | 33,572 | 32,107 |`;
+
+  test.each([
+    ["March 31, 2003", "March 31, 2002"],
+    ["(Unaudited) March 31 2003", "(Unaudited) March 31 2002"],
+    ["31 March 2003", "31 March 2002"],
+    ["3/31/2003", "3/31/2002"],
+    ["March 31, 2003", "December 31, 2002"],
+  ])("%s and %s", async (one, two) => {
+    const source = table(one, two);
+    const say = (what, n) =>
+      `On March 31, 2003, the Reef Fund had ${what} of $${n} million.`;
+    expect(await grounded(source, say("cash", "4,029"))).toBe(true);
+    expect(await grounded(source, say("total assets", "33,572"))).toBe(true);
+    expect(await grounded(source, say("cash", "806"))).toBe(false);
+    expect(await grounded(source, say("total assets", "32,107"))).toBe(false);
+    expect(await grounded(source, say("cash", "33,572"))).toBe(false);
+  });
+
+  test("without a scale, by the day alone, and beside a sentence", async () => {
+    const source = `${table("March 31, 2003", "June 30, 2003", "Item")}\n\nOn March 31, 2003, the Reef Fund insured 1,240 banks.`;
+    for (const [answer, right] of [
+      ["Total assets were $32,107 on June 30.", true],
+      ["Total assets were $33,572 on June 30.", false],
+      ["Total assets were $33,572 on March 31, 2003.", true],
+      ["Total assets were $33,572 on April 30, 2003.", false],
+      ["On March 31, 2003, the Reef Fund insured 1,240 banks.", true],
+      ["On June 30, 2003, the Reef Fund insured 1,240 banks.", false],
+    ]) {
+      expect([answer, await grounded(source, answer)]).toEqual([answer, right]);
+    }
+  });
+});
+
+test("another row's amount, with a word that only a paragraph has", async () => {
+  const source =
+    "Table 4. Export Data, Metric Tons\n\n| | Description | 2002 | 2003 |\n| --- | --- | --- | --- |\n| 1507 | SOYBEAN OIL | 3,337 | 791 |\n| 1108 | CORN STARCH | 1,174 | 3,743 |\n\n# Outlook\n\nPeru exported soybean oil and sunflower oil in 2002.";
+  const say = (n) => `Peru exported ${n} metric tons of soybean oil in 2002.`;
+  expect(await grounded(source, say("3,337"))).toBe(true);
+  expect(await grounded(source, say("1,174"))).toBe(false);
+});
+
+describe("the day of an amount in a sentence", () => {
+  const SOURCE =
+    "On March 31, 2003, the Reef Fund insured 1,240 banks. The Reef Fund met on June 30, 2003.";
+  test.each([
+    ["On March 31, 2003, the Reef Fund insured 1,240 banks.", true],
+    ["The Reef Fund insured 1,240 banks on 31 March 2003.", true],
+    ["On June 30, 2003, the Reef Fund insured 1,240 banks.", false],
+    ["The Reef Fund insured 1,240 banks on 30 June 2003.", false],
+  ])("%s %s", async (answer, right) => {
+    expect(await grounded(SOURCE, answer)).toBe(right);
+  });
+});

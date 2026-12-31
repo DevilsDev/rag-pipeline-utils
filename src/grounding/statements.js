@@ -19,7 +19,7 @@ const {
 const { normalizeText } = require('../evaluate/normalize-text');
 const { readable } = require('./layouts');
 const { UNIT_WORDS, numberOf, root, stem } = require('./claim-words');
-const { whenOf, monthsIn } = require('./when');
+const { whenOf, monthsIn, dayColumn } = require('./when');
 const { placeOf } = require('./sibling-tables');
 const { codeOf, flat, isNegative } = require('./exact-rows');
 
@@ -1751,6 +1751,18 @@ function tableStatements(rows, headings, lead = '') {
   let body = rows.slice(1);
   const holds = (cell) =>
     amountsIn(cellText(cell)).length > 0 && !/^\s*(?:19|20)\d\d\s*$/.test(cell);
+  // "March 31, 2003 | March 31, 2002", above amounts
+  const dayOf = new Map();
+  const daily = header.map((h, c) =>
+    c > 0 && !body.some((r) => dayColumn(r[c] || '')) ? dayColumn(h) : null,
+  );
+  if (new Set(daily.filter(Boolean).map((d) => d.word)).size > 1) {
+    header = header.map((h, c) => {
+      if (!daily[c]) return h;
+      dayOf.set(daily[c].name, { ...daily[c], text: h });
+      return daily[c].name;
+    });
+  }
   // "1999 Old | 1999 New | Change". With another column between them, the
   // header of a PDF was read wrongly
   const years = header.flatMap((h, c) =>
@@ -1935,7 +1947,12 @@ function tableStatements(rows, headings, lead = '') {
         unitOf(header[c] || '') ||
         unitOf(row[0] || '') ||
         tableUnit;
-      const text = [...row.filter((_, i) => names[i]), header[c], row[c]]
+      const day = dayOf.get(header[c]);
+      const text = [
+        ...row.filter((_, i) => names[i]),
+        day ? day.text : header[c],
+        row[c],
+      ]
         .filter(Boolean)
         .join(' | ');
       const amounts = amountsIn(cell, { bareUnit: unit });
@@ -1972,6 +1989,7 @@ function tableStatements(rows, headings, lead = '') {
         ...(code && { code }),
         ...(groupName && { group: groupName }),
         ...(when && { when }),
+        ...(day && { day }),
         place,
         ...(isNegative(row[c]) && { minus: true }),
         across,

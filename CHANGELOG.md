@@ -75,6 +75,13 @@ page.
   when 50 GB was the Pro plan's, in tables, lists, headings and sentences,
   because "free" was skipped as an ordinary word. The same for a heading "PLUS"
   or "MAX" in capitals.
+- **Columns named by a full date**, such as "March 31, 2003" in a balance
+  sheet: right answers were flagged, and an amount of the other date could pass.
+- **Another row's number in a table without units** no longer passes when a
+  paragraph beside the table has a word of the answer that the table lacks.
+- **The day of an amount in a sentence**: "On June 30, the fund insured 1,240
+  banks" passed when that was on March 31 and June 30 was the day of something
+  else. The right day after the amount ("on 31 March") could be flagged.
 - **Rows named by a day and a time**: under a title with "June 2011", the row
   "14 / 1200" is 14 June at 12:00, so another row's number no longer passes.
   "6/9/2004 1430" in a table is at 14:30.
