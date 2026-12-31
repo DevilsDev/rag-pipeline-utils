@@ -249,6 +249,24 @@ describe("textWithTables (PDF)", () => {
   });
 });
 
+test("a PDF file with a table gives a Markdown table, in the library and the MCP server", async () => {
+  const { PDFLoader } = require("../../../src/loader/pdf-loader");
+  const {
+    readPassages,
+  } = require("../../../packages/rag-mcp-server/lib/documents");
+  const file = path.join(__dirname, "../../fixtures/pdf-problems/table.pdf");
+  const [page] = await new PDFLoader().load(file);
+  const chunks = page.chunk();
+  expect(chunks.join("\n")).toContain(
+    "| Ticket | Weekday price | Weekend price | Booking fee |\n| --- | --- | --- | --- |\n| Adult | 24 euros | 31 euros | 3 euros |",
+  );
+  await expectColumnsKept(chunks);
+  // The page's length is that of its plain text
+  expect(page.metadata.chars).toBeGreaterThan(300);
+  const passages = await readPassages(file);
+  expect(passages.map((p) => p.text)).toEqual(chunks);
+});
+
 test("the MCP server's copies are the same files", () => {
   const read = (...parts) =>
     fs.readFileSync(path.join(__dirname, "../../..", ...parts), "utf8");
