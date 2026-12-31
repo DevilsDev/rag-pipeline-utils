@@ -23,11 +23,12 @@ A patch release. No API is removed and no config needs to change.
 - **`checkAnswer` can give another verdict than 4.7.0, in both directions.** If
   a build or an alert depends on it, on faithfulness or on citation scores,
   compare them first.
-- **Error rates on a test set that wasn't available while the check was
-  changed**, 4.7.0 → 4.7.1, with `allowAbstention`: wrong answers that pass
-  46.0% → 8.3% (235 of 2,826), right answers flagged 26.7% → 6.3% (134 of
-  2,139). Without it: 34.5% → 2.9% and 23.1% → 6.3%. The set is written to be
-  hard, so your rates will differ.
+- **How often it is still wrong**, 4.7.0 → 4.7.1, with `allowAbstention`, on
+  2,720 new answers that no earlier build was scored on: wrong answers that
+  pass 44.8% → 22.8% (333 of 1,462), right answers flagged 38.2% → 6.8% (86 of
+  1,258). On the full held-out set: 45.6% → 13.2% (568 of 4,288) and 30.9% →
+  6.4% (219 of 3,397); without `allowAbstention`, 34.8% → 6.4% and 24.9% →
+  6.6%. The set is written to be hard, so your rates will differ.
 
 ### Added
 
@@ -98,16 +99,8 @@ A patch release. No API is removed and no config needs to change.
 ### Known gaps
 
 - **A false "the documents don't say" is the most common miss** with
-  `allowAbstention`: 152 of 550 in the held-out set still pass. Of the correct
-  "not covered" answers there, 23 of 68 are flagged.
-- **A few narrow cases are worse than in 4.7.0.** A wrong amount beside "the
-  documents don't say", under a heading that names the policy, passed once in
-  24 held-out answers (0 before). A right answer drawn from "the Plan Start
-  Plus and the Plan Start Plus Team have a warranty of 36 months, the Plan
-  Start 24 months" is flagged. After "The handbook doesn't mention pets.", "It
-  only covers remote work (working from home for up to two days per week)" now
-  passes in our handbook test, though the source adds "with their manager's
-  approval".
+  `allowAbstention`: 293 of 822 in the held-out set still pass. A wrong "not
+  covered" passes in 71 of 410, and 29 of 102 correct ones are flagged.
 - **`checkAnswer` is slower:** about 20 ms per answer instead of 6 ms in our
   benchmark, and about 2 seconds for a source of 20,000 lines.
 - **Swapped amounts from tables in CSV, Word, PDF and HTML files can still
