@@ -16,6 +16,17 @@ page.
 
 ## [Unreleased]
 
+### Added
+
+- **Error rates for `checkAnswer`, published with each release.** The
+  [Benchmarks page](https://devilsdev.github.io/rag-pipeline-utils/docs/Benchmarks)
+  shows how often it passes a wrong amount or a wrong "not covered" answer, and
+  how often it flags a right one, for sentences, lists, headings and tables.
+  Part of the test set is held out from whoever changes the check. A release
+  is blocked when any of these counts goes up. The idea of two policies with
+  the same amounts in reverse order is
+  [KolmoPDF](https://bsky.app/profile/kolmopdf.bsky.social)'s.
+
 ### Fixed
 
 - **An amount is tied to its policy and coverage.** `checkAnswer` now reads
