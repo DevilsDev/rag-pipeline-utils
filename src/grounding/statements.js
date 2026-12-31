@@ -19,6 +19,7 @@ const {
 const { normalizeText } = require('../evaluate/normalize-text');
 const { readable } = require('./layouts');
 const { UNIT_WORDS, numberOf, root, stem } = require('./claim-words');
+const { codeOf, flat, isNegative } = require('./exact-rows');
 
 const NUMBER_WORD =
   '(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)';
@@ -1565,6 +1566,7 @@ function tableStatements(rows, headings, lead = '') {
   );
   const columnCells = Array.from({ length: columns }, () => []);
   let group = [];
+  let groupName;
   let above = [];
   for (const row of body) {
     const filled = row.filter((c) => c !== '');
@@ -1573,6 +1575,7 @@ function tableStatements(rows, headings, lead = '') {
       columnCells.forEach((_, c) => (columnCells[c] = []));
       // As the claims are read: "Plus policy" is a name, not "plus"
       group = wordsOf(plain(row[0]));
+      groupName = flat(plain(row[0]));
       continue;
     }
     const labels = [];
@@ -1593,6 +1596,9 @@ function tableStatements(rows, headings, lead = '') {
       extra.push(...wordsOf(plain(header[c] || '')));
     }
     const across = [];
+    const code = names[0]
+      ? codeOf(plain(row[0] || ''), plain(header[0] || ''))
+      : null;
     const label = row
       .filter((_, c) => names[c])
       .map(plain)
@@ -1643,6 +1649,9 @@ function tableStatements(rows, headings, lead = '') {
         title: wordsOf(title),
         header: title,
         label,
+        ...(code && { code }),
+        ...(groupName && { group: groupName }),
+        ...(isNegative(row[c]) && { minus: true }),
         across,
         down: columnCells[c],
         ...(bounds.length > 0 && { rows: bounds }),

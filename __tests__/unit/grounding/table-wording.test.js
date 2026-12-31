@@ -241,3 +241,52 @@ describe("an amount from the column that a claim isn't about", () => {
     expect(await grounded(source, answer)).toBe(true);
   });
 });
+
+describe("rows that a code, a group or a sign tells apart", () => {
+  const AIR =
+    "| Area | CO2 (ppm) | Humidity (%) |\n| --- | --- | --- |\n| Morning | | |\n| AHU#1 | 530 | 42 |\n| AHU #7 | 459 | 38 |\n| Outside | 353 | 45 |\n| Afternoon | | |\n| AHU#1 | 863 | 40 |\n| AHU #7 | 798 | 37 |\n| Outside | 344 | 43 |";
+  const STATIONS =
+    "| Station # | Depth (fm) |\n| --- | --- |\n| 4 | 16 |\n| 5 | 15 |\n| 14 | 27 |";
+  const TRADE =
+    "| | 2008 | 2009 |\n| --- | --- | --- |\n| Total imports | 55 | 65 |\n| Trade balance | -55 | -65 |";
+
+  test.each([
+    [AIR, "In the morning, CO2 at AHU#1 was 530 ppm.", true],
+    [AIR, "In the morning, CO2 at AHU#7 was 459 ppm.", true],
+    [AIR, "In the afternoon, CO2 at AHU#7 was 798 ppm.", true],
+    [AIR, "In the morning, CO2 at AHU#1 was 459 ppm.", false],
+    [AIR, "In the afternoon, CO2 at AHU#1 was 530 ppm.", false],
+    [AIR, "In the afternoon, CO2 outside was 353 ppm.", false],
+    [STATIONS, "The depth at station 4 was 16 fathoms.", true],
+    [STATIONS, "The depth at station 4 was 15 fathoms.", false],
+    [STATIONS, "Station 14 was 15 fathoms deep.", false],
+    [TRADE, "The trade balance for 2009 is -65.", true],
+    [TRADE, "The trade balance for 2009 was a deficit of 65.", true],
+    [TRADE, "The trade balance for 2009 is 65.", false],
+    [TRADE, "Total imports for 2009 are 65.", true],
+    [TRADE, "Total imports for 2009 are -65.", false],
+  ])("%#: %s %s", async (source, answer, right) => {
+    expect(await grounded(source, answer)).toBe(right);
+  });
+
+  test("a longer code is another one", async () => {
+    const phones =
+      "| Phone | Price |\n| --- | --- |\n| Nova 8 | 300 euros |\n| Nova 8 Max | 450 euros |";
+    expect(await grounded(phones, "The Nova 8 Max costs 450 euros.")).toBe(
+      true,
+    );
+    expect(await grounded(phones, "The Nova 8 costs 300 euros.")).toBe(true);
+    expect(await grounded(phones, "The Nova 8 Max costs 300 euros.")).toBe(
+      false,
+    );
+  });
+
+  test("an answer that counts as the table does", async () => {
+    const source =
+      "## Exports (US$ 000s)\n\n| Country | US | EU |\n| --- | --- | --- |\n| Aruba | 167 | 229 |\n| Haiti | 323 | 410 |";
+    const say = (n) =>
+      `In thousands of US dollars, exports from the EU to Aruba were ${n}.`;
+    expect(await grounded(source, say(229))).toBe(true);
+    expect(await grounded(source, say(410))).toBe(false);
+  });
+});

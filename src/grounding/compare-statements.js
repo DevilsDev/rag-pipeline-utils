@@ -33,6 +33,7 @@ const {
   NEGATION,
   DENIAL,
 } = require('./statements');
+const { exactCell } = require('./exact-rows');
 const { cellSaid, saysHeader } = require('./cell-kinds');
 
 // Metadata that says what a whole chunk is about
@@ -543,8 +544,22 @@ const REWORDED = [
 // "$30 billion in constant 2004 dollars": the 2004 is no amount
 const MONEY_OF_YEAR =
   /\b(in\s+|(?:constant|current|real|nominal)\s+)(?:19|20)\d\d\s+((?:US\s+)?(?:dollars?|euros?|pounds?))\b/gi;
+// "In thousands of US dollars, exports were 396": 396 dollars, as the table
+// counts them
+const IN_THOUSANDS =
+  /\s*\(in\s+(?:thousand|million|billion)s?\s+of\s+(?:US\s+)?(dollars|euros|pounds)\)|^in\s+(?:thousand|million|billion)s?\s+of\s+(?:US\s+)?(dollars|euros|pounds),\s*/i;
+const SIGNS = { dollars: '$', euros: '€', pounds: '£' };
+function withMoney(claim) {
+  const match = IN_THOUSANDS.exec(claim);
+  const rest = match && claim.replace(match[0], '');
+  if (!match || (rest.match(/\d[\d,.]*/g) || []).length !== 1) return claim;
+  const sign = SIGNS[(match[1] || match[2]).toLowerCase()];
+  return rest.replace(/(?<![$€£])\d/, (digit) => `${sign}${digit}`);
+}
 function saidPlainly(claim) {
-  if (/\d/.test(claim)) return claim.replace(MONEY_OF_YEAR, '$1$2');
+  if (/\d/.test(claim)) {
+    return withMoney(claim.replace(MONEY_OF_YEAR, '$1$2'));
+  }
   const plainly = REWORDED.reduce(
     (text, [pattern, words]) => text.replace(pattern, words),
     claim,
@@ -695,10 +710,11 @@ function compareClaim(
     }
     // A number without a unit ("open from 9 to 5") says little: only when
     // enough else is named
-    if (words.length === 0) continue;
     const swapped =
-      otherCode(words, amount, giving, byWord) ||
-      unknownTier(text, giving, sources);
+      exactCell(text, words, amount, giving, index.all, differs) ||
+      (words.length > 0 &&
+        (otherCode(words, amount, giving, byWord) ||
+          unknownTier(text, giving, sources)));
     if (swapped) {
       return {
         ...none,
@@ -709,6 +725,7 @@ function compareClaim(
         },
       };
     }
+    if (words.length === 0) continue;
     if (amount.unit === null && (words.length < 2 || !amount.stated)) continue;
     const most = Math.ceil(words.length * MOSTLY);
     const about = aboutMost(words, most, byWord);

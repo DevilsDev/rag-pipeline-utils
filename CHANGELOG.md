@@ -35,6 +35,9 @@ page.
   excess and the limit is 500, and so is "The Condor weighs 3.2 kg", its
   maximum load. This covers common kinds of columns, such as limits, prices,
   deposits, weights, times, budgets and results.
+- **Rows that only a code, a group or a sign tells apart**: an amount of
+  "AHU#2" for "AHU#1", of station 5 for station 4, of the "Morning" rows for
+  the afternoon, or 65 where the table says -65, is unsupported.
 - **Tables "in thousands" or "in millions"**: "$210,000" is no longer flagged
   when the table says 210 and its title "dollars in thousands".
 
