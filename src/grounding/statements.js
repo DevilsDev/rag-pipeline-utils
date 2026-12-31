@@ -59,6 +59,20 @@ const asRate = (match) => {
     .findIndex((m) => m !== undefined);
   return `${RATE_WORDS[at][1]}per${PER_WORDS[by][1]}`;
 };
+const NUMBER_OF =
+  /(?<![\p{L}\p{N}])(\p{L}{3,})\s+(?:[Nn]o\.|N[Oo]\.|[Nn]r\.?)\s?(?=[\p{L}\d/-]*\d)([\p{L}\d][\p{L}\d/-]*)/gu;
+// "77-A", "4471-B"
+const CODE_FIRST =
+  /(?<![\p{L}\p{N}.,/-])(\d{1,6})-(\p{Lu}{1,2})(?![\p{L}\p{N}/-])/gu;
+// "RC/12"
+const SLASHED =
+  /(?<![\p{L}\p{N}/-]|\d\s)(\p{Lu}{2,6})\/(\d{1,6})(?![\p{L}\p{N}/-])/gu;
+// "42-KD-9", "GS-07F-1001", "MW-3B", not "9.9L" or "3.5-4M"
+const LONG_CODE =
+  /(?<![\p{L}\p{N}.,/$€£-])(?!\d+\.\d|\p{Lu}{1,8}-?\d{1,6}(?:-?\p{Lu}{0,3})(?![\p{L}\p{N}/.-]))(?=[\p{Lu}\d/.-]{0,30}\d)(?=[\d/.-]{0,30}\p{Lu})[\p{Lu}\d]{1,12}(?:[-/.][\p{Lu}\d]{1,12}){1,4}(?![\p{L}\p{N}/-]|\.\d)/gu;
+// Names of two capitals that are also small words, unless all is in capitals
+const CAPITALS =
+  /(?<!\p{Lu}{2}[\s,]{1,2})(?<![\p{L}\p{N}.'’-]|\d\s)(IT|US|AM|AS|AN|BE|DO|HE|WE|SO|AT|IF|UP)(?![\p{L}\p{N}'’]|-\p{L}|[\s,]{1,2}\p{Lu}{2})/gu;
 const ONE_OF =
   /(?<![\p{L}\p{N}.,-])(?:one|1)-(?!(?:third|half|quarter|fifth|tenth|on|to|by|off|time|way)\b|\p{L}+no\b)(\p{L}{3,})(?=\s+\p{L})/giu;
 const IS_UNIT = new RegExp(`^${UNIT}$`, 'iu');
@@ -378,6 +392,13 @@ function plain(text) {
           ? whole
           : `yearno${year}${after}`;
       })
+      // "Policy no. 1234", "policy no. 77-A"
+      .replace(NUMBER_OF, (_, name, n) =>
+        /^\d+$/.test(n) ? `${name}no${n}` : `${name} ${n}`,
+      )
+      .replace(CODE_FIRST, (_, digits, letters) => `codeno${digits}${letters}`)
+      .replace(SLASHED, '$1no$2')
+      .replace(LONG_CODE, (code) => `codeno${code.replace(/[-/.]/g, 'x')}`)
       .replace(CODE, (_, letters, digits) => `${letters}no${digits}`)
       .replace(THE_NAMED, (whole, the, name, n) =>
         NOT_A_NAME.test(name) ? whole : `${the}${name}no${n}`,
@@ -401,6 +422,8 @@ function plain(text) {
       )
       // "25 euros/night", "5 mg/kg", "50 km/h"
       .replace(/\bkm\s?\/\s?h\b/gi, 'kmh')
+      // "IT" and "US", not "it" and "us"
+      .replace(CAPITALS, (_, name) => `${name.toLowerCase()}name`)
       // "A one-bedroom flat" isn't one with two
       .replace(ONE_OF, (_, noun) => `one${noun.toLowerCase()} ${noun}`)
       // "12.4 milligrams per liter"
@@ -1545,6 +1568,12 @@ function scaleOf(title) {
   const word = match.slice(1, 6).find(Boolean) || 'thousand';
   return SCALES[word.toLowerCase()];
 }
+/** The same for the header of a column, also "Total million bushels". */
+function headerScale(cell) {
+  const [, word] =
+    /(?<!\d\s*)\b(thousand|million|billion)\s+\p{L}{3}/iu.exec(cell) || [];
+  return scaleOf(cell) || (word ? SCALES[word.toLowerCase()] : null);
+}
 /** The money that a title with a scale counts in: "(Dollars in Thousands)". */
 function moneyOf(title) {
   if (scaleOf(title) === null) return null;
@@ -1564,10 +1593,11 @@ const NOT_SCALED = new Set(
   ),
 );
 /** An amount of a table "in thousands" written out, or null. */
-function scaledUp(amount, scale, cell) {
+function scaledUp(amount, scale, cell, isOwn) {
   if (
     NOT_SCALED.has(amount.unit) ||
-    amount.of ||
+    // "Loans", in a table in thousands of dollars
+    (amount.of && (!isOwn || NOT_SCALED.has(amount.of))) ||
     !/^-?\d+(?:\.\d+)?$/.test(amount.value) ||
     /\b(?:thousand|million|billion)\b|%/i.test(cell)
   ) {
@@ -1679,7 +1709,19 @@ function tableStatements(rows, headings, lead = '') {
   let body = rows.slice(1);
   const holds = (cell) =>
     amountsIn(cellText(cell)).length > 0 && !/^\s*(?:19|20)\d\d\s*$/.test(cell);
-  if (header.some(holds)) {
+  // "1999 Old | 1999 New | Change". With another column between them, the
+  // header of a PDF was read wrongly
+  const years = header.flatMap((h, c) =>
+    /^\s*(?:19|20)\d\d\b/.test(h) ? [c] : [],
+  );
+  const together = years.length === years.at(-1) - years[0] + 1;
+  if (
+    header.some(
+      (cell, c) =>
+        holds(cell) &&
+        !(isColumnName(cell) && (together || !years.includes(c))),
+    )
+  ) {
     header = [];
     body = rows;
   }
@@ -1861,10 +1903,11 @@ function tableStatements(rows, headings, lead = '') {
         for (const a of amounts) if (a.unit === null) a.of = counted;
       }
       // "In thousands of dollars": 145 is 145,000 too
-      const scale = scaleOf(header[c] || '') || tableScale;
+      const ownScale = headerScale(header[c] || '');
+      const scale = ownScale || tableScale;
       if (scale) {
         for (const a of [...amounts]) {
-          const scaled = scaledUp(a, scale, cell);
+          const scaled = scaledUp(a, scale, cell, ownScale !== null);
           if (scaled) amounts.push(scaled);
         }
       }
@@ -1988,6 +2031,23 @@ const OF_A_SCALE = new Set(
 function titleOf(block) {
   const last = splitSentences(block.join('\n')).at(-1) || '';
   return leadOf(block) || leadOf(last.split('\n'));
+}
+
+/**
+ * Whether a cell of the first row names a column although it has a number:
+ * "1999 Old", "Total million bushels", "Exports (1,000 metric tons)".
+ */
+function isColumnName(cell) {
+  const words = cell.replace(/^\s*(?:19|20)\d\d\b/, '');
+  if (words !== cell) return /^\W*\p{L}{2}/u.test(words) && !/\d/.test(words);
+  return (
+    /\p{L}{3}/u.test(cell) &&
+    headerScale(cell) !== null &&
+    !/\d/.test(cell.replace(/\b1[, ]?000\b|(?<!\d)[,.]?000(?:s\b)?/g, '')) &&
+    !/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|a|half)\s+(?:thousand|million|billion)\b/i.test(
+      cell,
+    )
+  );
 }
 
 /**

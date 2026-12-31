@@ -63,6 +63,14 @@ page.
 - **"A one-bedroom flat" is another thing than one with two bedrooms**, and a
   one-hour ticket another than a day ticket, so the price of one is unsupported
   for the other. "10h" is read as 10 hours, and "12EUR" as 12 EUR.
+- **Columns whose names have a number in them**, such as "1999 Old | 1999 New"
+  or "Total million bushels": the first row was read as data, so amounts from
+  every other column passed. "9,915 million bushels" is no longer flagged for
+  9,915 in such a column.
+- **More codes are read as names**: "42-KD-9", "RC/12", "policy no. 77-A". A
+  sentence no longer ends after "no." before such a code.
+- **"IT" and "US" aren't "it" and "us"**, so the limit for HR is unsupported
+  for IT.
 - **Columns in metres, litres, grams and other units written out**: with
   "Depth (metres)", another row's or column's number passed.
 - **Tables that only their titles tell apart**: an amount from "Total tobacco"

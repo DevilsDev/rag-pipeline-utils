@@ -131,6 +131,9 @@ const ABBREVIATIONS = new Set([
   'i.e',
   'cf',
 ]);
+/** "77-A", "E-1", "GS-07F-1001": what follows "no." when it is "number". */
+const CODE_NEXT =
+  /^(?=[\p{Lu}\d./-]*\d)(?=[\d./-]*\p{Lu}|\d+[-/]\d)[\p{Lu}\d]+(?:[-/.]?[\p{Lu}\d]+)*(?![\p{L}\p{N}])/u;
 /** After an abbreviation of a name, these still start a sentence. */
 const STARTS_SENTENCE =
   /^(?:The|A|An|It|Its|In|On|At|For|From|By|To|Of|As|If|This|That|These|Those|There|They|Their|He|She|His|Her|We|Our|You|Your|I|But|And|Or|So|Not|No|All|Both|Some|Many|Most|However|When|While|What|Who|How|Where|Why|After|Before|Since|With|Each|Other|One|Two|Is|Are|Do|Does)\b/;
@@ -169,6 +172,14 @@ function sentenceStarts(text) {
       }
       // "form No. 7": a capitalised "No." before a number is an abbreviation
       if (word === 'No' && /\p{N}/u.test(text[end])) continue;
+      // "policy no. 77-A", "Permit No. E-1", but not "the answer is no. 5…"
+      if (
+        /^n[or]$/i.test(word) &&
+        CODE_NEXT.test(text.slice(end, end + 24)) &&
+        /\p{L}{3}\s+$/u.test(before.slice(0, -word.length))
+      ) {
+        continue;
+      }
     }
     starts.add(end);
   }

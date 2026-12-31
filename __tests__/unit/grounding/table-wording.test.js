@@ -717,3 +717,79 @@ describe("the same table in two files, cut into parts", () => {
     }
   });
 });
+
+describe("things named by two capital letters under a plain heading", () => {
+  test.each([
+    ["AC", "DC"],
+    ["IT", "HR"],
+    ["US", "UK"],
+  ])("%s and %s", async (a, b) => {
+    const page = (name, x, y) =>
+      `${name}\n\n${a} is limited to ${x}kW. ${b} is limited to ${y}kW.`;
+    const sources = `${page("NORTH SITE", 22, 11)}\n\n${page("SOUTH SITE", 11, 22)}`;
+    const say = (n) => `At the North site, ${a} is limited to ${n}kW.`;
+    expect(await grounded(sources, say(22))).toBe(true);
+    expect(await grounded(sources, say(11))).toBe(false);
+  });
+});
+
+describe("the same table in two files, with a code in the title", () => {
+  test.each([
+    ["Schedule 3566-7567", "Schedule 2534-5277", "4247-8639", "1545-5189"],
+    ["Order KX-204", "Order KX-318", "KP-12", "KP-13"],
+    ["Permit No. E-1", "Permit No. E-2", "S-3", "S-4"],
+    ["Policy no. 77-A", "Policy no. 77-B", "10-A", "10-B"],
+    ["Contract NO. GS-07F-1001", "Contract NO. GS-07F-1002", "MW-1", "MW-2"],
+  ])("%s", async (one, two, first, second) => {
+    const kind = one.split(" ")[0];
+    const table = (title, a, b) =>
+      `${title}\n\n| ${kind} item | Service | Amount |\n| --- | --- | --- |\n| ${first} | Travel expenses | ${a} |\n| ${second} | Office supplies | ${b} |`;
+    const sources = [
+      table(one, "1,240", "3,415"),
+      table(two, "1,506", "4,120"),
+    ];
+    const passes = async (title, amount) =>
+      (
+        await checkAnswer({
+          answer: `Under ${title}, office supplies is $${amount}.`,
+          sources: sources.map((content, i) => ({ id: `f${i}`, content })),
+          evaluate: false,
+        })
+      ).grounded;
+    expect(await passes(one, "3,415")).toBe(true);
+    expect(await passes(two, "4,120")).toBe(true);
+    expect(await passes(one, "1,240")).toBe(false);
+  });
+});
+
+describe("columns whose names have a number in them", () => {
+  const YEARS =
+    "| | 1999 Old | 1999 New | 2000 Old | 2000 New |\n| --- | --- | --- | --- | --- |\n| Harvest | 238 | 226 | 262 | 249 |\n| Exports | 100 | 77 | 104 | 90 |";
+  const sales = (last) =>
+    `| | Weekly exports | Outstanding sales | ${last} |\n| --- | --- | --- | --- |\n| Winter wheat | 104.6 | 1530.2 | 3400.5 |\n| Soft wheat | 88.1 | 760.3 | 1200.8 |`;
+  test.each([
+    [YEARS, "The new figure for exports in 1999 is 77.", true],
+    [YEARS, "The new figure for exports in 1999 is 100.", false],
+    [YEARS, "The new figure for exports in 1999 is 90.", false],
+    ...[
+      "Total million bushels",
+      "Total exports (1000 metric tons)",
+      "Value ($000)",
+    ].flatMap((last) => [
+      [sales(last), "Outstanding sales of winter wheat were 1530.2.", true],
+      [sales(last), "Outstanding sales of winter wheat were 104.6.", false],
+    ]),
+    [
+      sales("Total million bushels"),
+      "The total for soft wheat was 1200.8 million bushels.",
+      true,
+    ],
+    [
+      "| Alpha fund | 5 million euros |\n| --- | --- |\n| Beta fund | 7 million euros |",
+      "The Alpha fund has 7 million euros.",
+      false,
+    ],
+  ])("%j %s", async (source, answer, right) => {
+    expect(await grounded(source, answer)).toBe(right);
+  });
+});

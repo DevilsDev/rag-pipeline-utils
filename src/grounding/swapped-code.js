@@ -61,10 +61,14 @@ function partsOf(source) {
     if (codesIn(text).length > 1) {
       let heading = [];
       let last = null;
+      // The code in the title of a table: all of its rows are about it
+      let title = null;
       const ofAll = [];
       for (const unit of unitsOf(text)) {
         const codes = codesIn(unit);
         const words = aboutOf(unit);
+        const isRow = unit.startsWith('|');
+        if (isRow && title) title.titled = true;
         if (codes.length > 0) {
           last = {
             codes,
@@ -72,6 +76,7 @@ function partsOf(source) {
             sentence: unit,
           };
           parts.push(last);
+          if (!isRow) title = last;
         } else if (/^\s*#/.test(unit)) {
           heading = words;
           last = null;
@@ -101,7 +106,7 @@ function swappedCode(claim, sources) {
   const [code] = codes;
   const parts = sources.flatMap(partsOf);
   const holding = parts.filter((p) => p.codes.includes(code));
-  if (holding.length === 0) return null;
+  if (holding.length === 0 || holding.some((p) => p.titled)) return null;
   const known = new Set(parts.flatMap((p) => [...p.words]));
   const words = aboutOf(claim).filter((w) => known.has(w));
   if (words.length === 0) return null;
