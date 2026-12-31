@@ -16,12 +16,16 @@ const CODE_HEADER =
 const TOKEN = '[\\p{L}\\p{N}]+(?:[-./][\\p{L}\\p{N}]+)*';
 const WHOLE = new RegExp(`^${TOKEN}$`, 'u');
 const NO_CODE = /^(?:yes|no|n\/?a|tbd|tba|nil|none|ok|total|all)$/i;
+// "EUR 80" is no code like "BA 117"
+const MONEY =
+  /^(?:eur|usd|gbp|chf|sek|nok|dkk|isk|pln|czk|huf|ron|bgn|try|aed|sar|qar|kwd|egp|ils|zar|ngn|kes|inr|pkr|bdt|cny|rmb|jpy|krw|hkd|twd|sgd|myr|thb|idr|php|vnd|aud|nzd|cad|mxn|brl|ars|clp|cop|us|rs|kr|fr) ?\d/i;
 const YEAR = /^(?:19|20)\d\d$/;
 
 /** Whether a cell can be a code, under a header that says so or not. */
 function isCode(cell, underCode) {
   // "BA 117"
-  if (/^\p{Lu}{1,4} \d{1,5}$/u.test(cell)) return true;
+  if (MONEY.test(cell)) return false;
+  if (underCode && /^\p{Lu}{1,4} \d{1,5}$/u.test(cell)) return true;
   if (cell.length < 2 || cell.length > 20 || !WHOLE.test(cell)) return false;
   if (NO_CODE.test(cell) || /\p{Ll}{2}/u.test(cell)) return false;
   // "QALD"
@@ -48,7 +52,7 @@ function blocksOf(text) {
   let rows = [];
   let paragraph = [];
   const flush = () => {
-    if (rows.length > 2) tables.push(rows);
+    if (rows.length > 1) tables.push(rows);
     if (paragraph.length > 0) around.push(paragraph.join(' '));
     rows = [];
     paragraph = [];
@@ -68,6 +72,7 @@ function blocksOf(text) {
 
 /** The rows of a table by name, with their codes; null without codes. */
 function listOf([header, ...body]) {
+  if (body.length < 2) return null;
   const columns = header.cells.map((title, c) => {
     const cells = body.map((r) => r.cells[c] || '').filter(Boolean);
     const underCode = CODE_HEADER.test(title);
@@ -102,9 +107,33 @@ function partsOf(source) {
     const { tables, around } = blocksOf(text);
     const lists = tables.map(listOf).filter(Boolean);
     const lines = tables.flatMap((rows) => rows.map((r) => r.line));
-    read.set(text, { lists, units: [...around, ...lines] });
+    read.set(text, { tables, lists, units: [...around, ...lines] });
   }
   return read.get(text);
+}
+
+let last = { parts: [], lists: [] };
+/** The lists of all parts, also those that go on in another one. */
+function listsOf(parts) {
+  if (
+    last.parts.length === parts.length &&
+    last.parts.every((p, i) => p === parts[i])
+  ) {
+    return last.lists;
+  }
+  const byHeader = new Map();
+  for (const [header, ...body] of parts.flatMap((p) => p.tables)) {
+    const key = header.cells.map(flat).join('|');
+    if (byHeader.has(key)) byHeader.get(key).push(body);
+    else byHeader.set(key, [header, body]);
+  }
+  const joined = [...byHeader.values()]
+    .filter((table) => table.length > 2)
+    .map(([header, ...bodies]) => listOf([header, ...bodies.flat()]))
+    .filter(Boolean);
+  const lists = [...parts.flatMap((p) => p.lists), ...joined];
+  last = { parts, lists };
+  return lists;
 }
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -157,7 +186,8 @@ function pairsOf(names, codes) {
  */
 function otherRowsCode(claim, sources) {
   const parts = sources.map(partsOf);
-  if (parts.every((p) => p.lists.length === 0)) return null;
+  const lists = listsOf(parts);
+  if (lists.length === 0) return null;
   const text = normalizeText(String(claim));
   const said = flat(text);
   // "Cape Lorn | 41098" doesn't have "Lorn" and its code together
@@ -172,7 +202,7 @@ function otherRowsCode(claim, sources) {
       ),
     );
 
-  for (const { rows, codes, headers } of parts.flatMap((p) => p.lists)) {
+  for (const { rows, codes, headers } of lists) {
     const found = [...new Set(rows.map((r) => r.name))].filter((n) =>
       said.includes(n),
     );

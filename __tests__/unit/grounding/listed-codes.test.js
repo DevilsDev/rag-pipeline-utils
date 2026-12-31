@@ -100,6 +100,58 @@ test.each([
   expect(await grounded(source, answer)).toBe(right);
 });
 
+const inSources = async (sources, answer) =>
+  (await checkAnswer({ answer, sources, evaluate: false })).grounded;
+
+test("a list that goes on in another source", async () => {
+  for (const at of [1, 2, 3]) {
+    const sources = [ROWS.slice(0, at), ROWS.slice(at)].map(
+      (rows) => `# STATIONS\n\n${table(HEADER, rows)}`,
+    );
+    for (const [own, name] of ROWS) {
+      for (const [code] of ROWS) {
+        const answer = `The code of ${name} is ${code}.`;
+        expect([at, answer, await inSources(sources, answer)]).toEqual([
+          at,
+          answer,
+          code === own,
+        ]);
+      }
+    }
+  }
+});
+
+const FEES = ["Class", "Yearly fee", "Entry fee"];
+const YOUTH = `# YOUTH\n\n${table(FEES, [
+  ["Pottery", "EUR 140", "EUR 20"],
+  ["Wood carving", "EUR 80", "EUR 10"],
+  ["Book binding", "EUR 120", "EUR 25"],
+])}`;
+const ADULTS = `# ADULTS\n\n${table(FEES, [["Book binding", "EUR 80", "EUR 10"]])}`;
+
+test.each([
+  "The yearly fee for book binding is EUR 80 for adults.",
+  "The entry fee for book binding is EUR 10 for adults.",
+  "The yearly fee for book binding is EUR 120 for youth.",
+])("a single row after a page break: %s", async (answer) => {
+  expect(await inSources([YOUTH, ADULTS], answer)).toBe(true);
+});
+
+test("a code beside the name in a single row of another table", async () => {
+  const rooms = ["Class", "Room"];
+  const youth = table(rooms, [
+    ["Pottery", "B12"],
+    ["Drawing", "B14"],
+  ]);
+  const adults = table(rooms, [["Pottery", "B14"]]);
+  expect(await inSources([youth, adults], "Pottery is in room B14.")).toBe(
+    true,
+  );
+  expect(await inSources([youth, adults], "Drawing is in room B12.")).toBe(
+    false,
+  );
+});
+
 test("a long list is read quickly", async () => {
   const rows = Array.from({ length: 5000 }, (_, i) => [
     String(41000 + i),
