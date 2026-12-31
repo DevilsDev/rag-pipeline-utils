@@ -35,8 +35,8 @@ const STACKBLITZ =
   "https://stackblitz.com/github/DevilsDev/rag-pipeline-utils/tree/main/examples/use-cases?file=check-your-answer.js";
 
 const NEW_IN_4 = [
-  "Swapped amounts are flagged: Germany's hotel limit given for Switzerland is unsupported, even when one source sentence states both.",
-  "More correct answers that say the documents don't cover something pass with allowAbstention.",
+  "Each amount is tied to its policy and coverage (4.7.1), so the right amount for the wrong policy is unsupported.",
+  'A wrong "not covered" is flagged and more correct ones pass with allowAbstention. Error rates are published with each release.',
   "A scanned PDF page hidden by its header is reported, so you know to run OCR on it.",
   "4.6 marks the PDF pages you kept, tells blank pages from scans, and makes resume() skip finished nodes and reject when one fails.",
   "4.5 added keepPages for short pages that are complete, and flags a claim whose number belongs to something else in the sources.",
@@ -199,9 +199,9 @@ function NewIn4() {
           </div>
           <Link
             className="button button--secondary button--lg"
-            to="/blog/v4-7-release"
+            to="/blog/v4-7-1-release"
           >
-            Read the 4.7 post
+            Read the 4.7.1 post
           </Link>
         </div>
       </div>
