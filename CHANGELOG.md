@@ -54,16 +54,17 @@ of `checkAnswer` differ from 4.7.1.
 
 ### Fixed
 
-- **Wrong numbers with a hyphen no longer pass, a bug in 4.7.1.** With "The
-  phone number of Repairs is 555-0142" in the source, 4.7.1 accepted
-  "555-0187", and in the same way a wrong policy number. 4.7.0 flagged them.
+- **A wrong number with a hyphen is unsupported again, a bug in 4.7.1.** It
+  compared only the part before the hyphen, so "The phone number of Repairs is
+  555-0187" passed for "555-0142". 4.7.0 flagged it. The fix covers phone,
+  policy, order and account numbers, and ranges such as "10-12 weeks".
 - **`checkAnswer` lets fewer wrong "the documents don't say" answers pass**,
   most of all for ordinary paragraphs. "The rules don't say who chairs the
   committee" is unsupported when a sentence names the chair.
 - **"Not covered" answers are read in more wordings**, in the answer and in the
   sources: "comes without phone support", "isn't part of the Starter plan",
-  "No car allowance" in a list. Right ones are flagged less often and wrong
-  ones pass less often.
+  "No car allowance", "none", "n/a" or "excluded" in a list or table. Right
+  ones are flagged less often and wrong ones pass less often.
 - **A wrong day, name, place or "with" for "without" in a short plain sentence
   is unsupported** when a source sentence says the same with another one:
   "Lessons run on Fridays" when it is Tuesdays.

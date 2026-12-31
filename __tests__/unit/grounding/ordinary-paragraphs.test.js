@@ -218,3 +218,146 @@ describe("two names, and prices in one line", () => {
     expect(Date.now() - start).toBeLessThan(5000);
   });
 });
+
+describe("numbers with a hyphen", () => {
+  each(
+    "The phone number of Repairs is 555-0142. The phone number of Billing is 555-0187. The policy number is 1234-5678.",
+    [
+      "The phone number of Repairs is 555-0142.",
+      "Call Repairs on 555-0142.",
+      "The policy number is 1234-5678.",
+    ],
+    [
+      "The phone number of Repairs is 555-0187.",
+      "Call Repairs on 555-0187.",
+      "The phone number of Repairs is 555-0199.",
+      "The policy number is 1234-9999.",
+    ],
+  );
+
+  each(
+    "The course lasts 10-12 weeks. Delivery takes 3 to 5 days.",
+    [
+      "The course lasts 10-12 weeks.",
+      "The course lasts 10 to 12 weeks.",
+      "The course lasts 10–12 weeks.",
+      "Delivery takes 3-5 days.",
+    ],
+    [
+      "The course lasts 10-14 weeks.",
+      "The course lasts 8-12 weeks.",
+      "Delivery takes 3-6 days.",
+    ],
+  );
+});
+
+describe('"the documents don\'t say", in more wordings', () => {
+  each(
+    "The minutes are published within two weeks. The laundry room is on the second floor. Quiet hours run from 22:00 to 07:00. The board approved the budget of 80,000 euros. Work on the roof will be carried out by Tellus Bau. The café opened in 2014.",
+    [
+      "The rules don't say when the café opens.",
+      "The rules don't say how long the work on the roof will take.",
+      "The rules don't say who approved the minutes.",
+    ],
+    [
+      "The rules don't mention when the minutes are published.",
+      "The rules don't say where the laundry room is.",
+      "The rules don't say when quiet hours start.",
+      "The rules don't say how large the budget is.",
+      "The rules don't say who will carry out the work on the roof.",
+      "According to the rules, it is not stated when the café opened.",
+    ],
+  );
+
+  each(
+    "## Sauna visits\n\nDay: 2 a month. Evening: 5 a month.\n\n## Theft\n\nBasic: 400 pounds. Plus: 900 pounds.",
+    ["The guide doesn't say how high the limit for hail is."],
+    [
+      "The guide doesn't say how many sauna visits Evening members get.",
+      "The guide doesn't say how high the limit for theft is.",
+      "The guide doesn't state the maximum payout for theft with Plus.",
+      "The guide doesn't mention payouts for theft.",
+    ],
+  );
+});
+
+describe.each(["none", "n/a", "–", "excluded", "not available", "no cover"])(
+  'a list that says "%s"',
+  (no) => {
+    each(
+      `Go tariff:\n- Roaming: 3 euros\n- A second SIM: ${no}\n\nMax tariff:\n- Roaming: ${no}\n- A second SIM: 4 euros`,
+      [
+        "The Go tariff does not include a second SIM.",
+        "Go customers have to do without a second SIM.",
+        "The Max tariff doesn't come with roaming.",
+        "Roaming falls outside the Max tariff.",
+        "Roaming is not something the Max tariff includes.",
+      ],
+      [
+        "The Go tariff does not include roaming.",
+        "Go customers have to do without roaming.",
+        "The Go tariff doesn't come with roaming.",
+        "A second SIM is not something the Max tariff includes.",
+      ],
+    );
+  },
+);
+
+describe("two kinds of one thing", () => {
+  each(
+    "Trainees:\n- Paid leave: 5 days\n- Care leave: none",
+    ["Trainees have no right to care leave."],
+    [
+      "Trainees have no right to paid leave.",
+      "Trainees are not given paid leave.",
+    ],
+  );
+});
+
+describe("a list without marks that starts with what is missing", () => {
+  each(
+    "## Family tariff\n\nRoaming: none\nData: 25 euros",
+    [
+      "Family leaves out roaming.",
+      "The Family tariff includes data for 25 euros.",
+    ],
+    ["The Family tariff does not include data."],
+  );
+});
+
+describe('"the documents don\'t say", about amounts in a paragraph', () => {
+  each(
+    "The Basic policy is meant for students. It pays up to 500 euros for theft. The Premier policy, which costs 14 euros a month, raises the limit to 2,000 euros. Boats are rented out by the hour: 9 euros for a canoe, 14 for a pedal boat. Transfers cost nothing. The deposit is due before moving in. First class is allowed on journeys of more than four hours.",
+    [
+      "The rules don't say what the Basic policy costs.",
+      "The rules don't say who rents out the boats.",
+      "The rules don't say how long a boat can be rented.",
+      "The rules don't say what happens to the deposit.",
+      "The rules don't say how much the deposit is.",
+    ],
+    [
+      "The rules don't say who the Basic policy is for.",
+      "The rules don't say what the Premier policy costs.",
+      "The rules don't say what a pedal boat costs.",
+      "The rules don't say whether transfers are free.",
+      "The rules don't say when the deposit is due.",
+      "The rules don't say when first class is allowed.",
+    ],
+  );
+
+  each(
+    "The dam holds 72 million cubic metres of water. It was finished in 1964 and is 110 metres high. Children under 14 are only allowed in with a parent. Opening an account is free. Sick pay is 80 percent of the salary.",
+    [
+      "The rules don't say how long the dam is.",
+      "The rules don't say who finished the dam.",
+      "The rules don't say how to open an account.",
+      "The rules don't say who plans night work.",
+    ],
+    [
+      "The rules don't say how high the dam is.",
+      "The rules don't say who children under 14 must come with.",
+      "The rules don't say how much it costs to open an account.",
+      "The rules don't say how high sick pay is.",
+    ],
+  );
+});

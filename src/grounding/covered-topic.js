@@ -9,7 +9,15 @@ const { extractNumbers, tokenize, STOPWORDS } = require('../evaluate/scoring');
 const { root, stem, UNIT_WORDS, numberOf } = require('./claim-words');
 const { compareStatements, indexOf, unnamed } = require('./compare-statements');
 const { GENERIC, plain } = require('./statements');
-const { answeredBy, givesAskedSize, loose } = require('./asked-answer');
+const {
+  answeredBy,
+  clausesIn,
+  FROM_THEN,
+  form,
+  onlyPast,
+  givesAskedSize,
+  loose,
+} = require('./asked-answer');
 const {
   saysGap,
   FRAME,
@@ -129,7 +137,7 @@ const TIME_UNITS = new Set(
 const VALUES = new Map(
   Object.entries({
     amount:
-      'allowance entitlement quota ceiling cap figure amount value number',
+      'allowance entitlement quota ceiling cap figure amount value number payout maximum',
     cost: 'price cost fee charge',
     duration: 'duration length period',
   }).flatMap(([kind, words]) =>
@@ -141,11 +149,53 @@ const COSTS = 'price cost fee charge pay rent premium sell buy'
   .map(root);
 const COST_ASKED =
   /\b(?:cost|prices?|priced|fees?|charges?)\b|\b(?:how|what|which)\b.*\bcosts\b|\bthe\s+costs\b/i;
-const LIMITS = 'limit cover insure reimburse maximum'.split(' ').map(root);
+const LIMITS = 'limit cover insure reimburse refund maximum'
+  .split(' ')
+  .map(root);
 // "Basic: 500 euros."
-const LABELLED = /^[^.:]{1,60}:\s*(?:up\s+to\s+)?\S*\d[^:]*$/i;
+const LABELLED =
+  /^[^.:]{1,60}(?::|\s[–—-])\s*(?:up\s+to\s+)?\S*\d[^:]*$|^\W*(?:up\s+to\s+)?\S?\d[^.:]{1,60}\.?\s*$/i;
+// "the monthly fee", for "3 euros a month"
+const SAID_OTHERWISE = new Set(
+  'monthly weekly yearly annual daily hourly maximum minimum high low'
+    .split(' ')
+    .map(root),
+);
 const MAYBE_RULE =
   /\b(?:cover(?:s|ed)?|includ(?:e|es|ed)|exclude[sd]?|insur(?:e|es|ed)|offer(?:s|ed)?|provide[sd]?)\b/i;
+// "Dental care falls outside the Bronze policy"
+const OUTSIDE_IT =
+  /\b(?:falls?|is|are|lies?)\s+outside\s+(?:of\s+)?(?:the\s+)?(?:scope\s+of\s+)?(?:the\s+)?\p{L}[\p{L}\d-]*\s+(?:polic(?:y|ies)|contract|agreement|programme|program)\b/iu;
+const ASK_WORD =
+  /\b(?:who|whom|what|which|when|where|why|how|whether|if|to|anything|everything)\b/i;
+const POINTS = /\b(?:this|that|it(?!\s+(?:costs?|takes?)\b)|these|those)\b/i;
+/** "who founded the society", for "The society was founded in 1923" */
+function byNobody(topic, text) {
+  const [, verb] = /\bwho\s+(\p{L}+)/iu.exec(topic) || [];
+  if (
+    !verb ||
+    /^(?:to|is|are|was|were|has|have|had|can|may|must|should|will|gets?|does|do)$/i.test(
+      verb,
+    )
+  ) {
+    return false;
+  }
+  // "who plans night work"
+  if (!tokenize(text).some((t) => form(t) === form(verb.toLowerCase()))) {
+    return true;
+  }
+  const [, done, rest] =
+    /\b(?:is|are|was|were|be|been)\s+(?:\p{L}+ly\s+)?(\p{L}+)\b(.*)$/iu.exec(
+      text,
+    ) || [];
+  return (
+    done !== undefined &&
+    form(done.toLowerCase()) === form(verb.toLowerCase()) &&
+    !/\bby\s+(?!the\s+(?:hour|day|week|month)\b)/i.test(rest)
+  );
+}
+// "how much the deposit is"
+const HOW_MUCH_IS = /^how\s+much\s+(?:the|an?)\s+[^,]*\s(?:is|are)\W*$/i;
 const AT_LEAST = /\b(?:at\s+least|minimum|no\s+less\s+than)\b/i;
 // Words that any sentence on money can leave out, but a question about them
 // can't
@@ -154,6 +204,7 @@ const MATTERS = new Set([
   ...PAYS,
   ...'refund compensate offer grant exclude free'.split(' ').map(root),
 ]);
+const FREE = root('free');
 const MONEY = new Set(['euro', 'dollar', 'pound', 'cent', 'chf']);
 
 // Words that say what kind of answer is missing, not on what
@@ -190,7 +241,17 @@ const contentOf = (text) =>
  * @returns {{topic: string, policy: string}|null}
  */
 function topicOf(sentence) {
-  const text = String(sentence).replace(/\s+/g, ' ').trim();
+  const text = String(sentence)
+    .replace(/\s+/g, ' ')
+    .trim()
+    // "According to the documents, it is not stated how much…"
+    .replace(
+      new RegExp(
+        `^(?:according\\s+to|based\\s+on|going\\s+by|from)\\s+(?:\\w+\\s+){0,3}?${NOUN},\\s+(?=(?:it|there|i|nothing|no)\\b)`,
+        'i',
+      ),
+      '',
+    );
   for (const pattern of TOPICS) {
     const match = pattern.exec(text);
     if (!match) continue;
@@ -303,14 +364,22 @@ function sourcesAnswer(sentence, sources, question) {
   if (!found) return null;
   const policy = policyWords(found.policy);
   // "Theft isn't included in the Basic policy" can be a rule
-  if (policy.length > 0 && MAYBE_RULE.test(sentence)) {
+  if (
+    (policy.length > 0 && MAYBE_RULE.test(sentence)) ||
+    OUTSIDE_IT.test(sentence)
+  ) {
     const { contradicted, supportedBy } = compareStatements(sentence, sources);
     if (contradicted) return contradicted.sourceSentence;
     if (supportedBy) return null;
   }
+  // What happens to a deposit takes more than a mention of it
+  if (/\bwhat\s+happens\s+to\b/i.test(sentence)) return null;
   let { topic } = found;
   let named = contentOf(topic);
   if (named.length === 0) {
+    // "…how much the fee is"
+    const told = POINTS.test(topic) ? null : answeredBy(topic, sources);
+    if (told) return told;
     // "The data sheets don't mention the price", when nothing has one
     const asked = /\b(?:prices?|costs?|fees?|numbers?|limits?)\b/i.exec(topic);
     if (asked && !indexOf(sources).vocabulary.has(root(asked[0]))) return null;
@@ -320,12 +389,21 @@ function sourcesAnswer(sentence, sources, question) {
     named = contentOf(question);
   }
   // "…how this applies to part-time staff" leaves out what "this" is
-  if (/\b(?:this|that|it|these|those)\b/i.test(topic)) return null;
-  if (extractNumbers(plain(topic)).values.length > 0) return null;
+  if (POINTS.test(topic)) return null;
   const told = answeredBy(topic, sources);
   if (told) return told;
+  const verbatim =
+    policy.length === 0 &&
+    !/\bwhat\s+happens\b/i.test(sentence) &&
+    mentioned(topic, sources);
+  if (verbatim) return verbatim;
+  if (extractNumbers(plain(topic)).values.length > 0) return null;
   const { all, vocabulary } = indexOf(sources);
   let asks = (ASKS.find(([, pattern]) => pattern.test(topic)) || [null])[0];
+  const plainer = named.filter(
+    (w) => vocabulary.has(w) || !SAID_OTHERWISE.has(w),
+  );
+  if (plainer.length > 0) named = plainer;
   // "The handbook doesn't give the leave allowance", for "30 days of leave"
   const values = named.filter((w) => VALUES.has(w) && !vocabulary.has(w));
   if (values.length > 0 && values.length < named.length) {
@@ -379,8 +457,27 @@ function sourcesAnswer(sentence, sources, question) {
   for (const { statement } of all) {
     if (!holds(statement)) continue;
     // A sentence that names somebody is read by answeredBy
-    if ((asks === 'who' || asks === 'time') && !statement.cell) continue;
+    if (
+      asks === 'who' &&
+      !statement.cell &&
+      (words.length < 2 || byNobody(topic, statement.text))
+    ) {
+      continue;
+    }
+    // "…when the bakery opens", for "Her father opened it in 1985"
+    if (asks === 'time' && !statement.cell && onlyPast(topic, statement.text)) {
+      continue;
+    }
     if (!givesAskedSize(topic, statement.text)) continue;
+    if (/\blasts?\W*$/i.test(topic) && FROM_THEN.test(statement.text)) continue;
+    // "…what the Basic policy costs", for "It pays up to 500 euros for theft"
+    if (
+      /\bcosts?\b/i.test(topic) &&
+      /\bpays?\s+(?:out\s+)?up\s+to\b/i.test(statement.text) &&
+      !/\bcosts?\b/i.test(statement.text)
+    ) {
+      continue;
+    }
     // "…what the minimum order is"
     if (/\bminimum\b/i.test(topic) && !AT_LEAST.test(statement.text)) continue;
     // "Lessons run on Tuesdays; the sauna is extra at 4 euros"
@@ -412,18 +509,56 @@ function sourcesAnswer(sentence, sources, question) {
       statement.amount !== null &&
       !unit &&
       !statement.cell &&
-      (cost || (many && !statement.amount.of))
+      (cost ||
+        (many && !statement.amount.of && !LABELLED.test(plain(statement.text))))
     ) {
       continue;
     }
+    // "how many drivers there are", for "Drivers earn 19 euros"
+    if (
+      many &&
+      !statement.cell &&
+      !underHeading &&
+      statement.amount !== null &&
+      unit &&
+      !tokenize(topic).map(root).includes(root(unit))
+    ) {
+      continue;
+    }
+    if (HOW_MUCH_IS.test(topic) && TIME_UNITS.has(unit)) continue;
     if (unit && asks !== null && cost !== MONEY.has(unit) && (cost || many)) {
       continue;
     }
     if (howTo) {
       const [first] = tokenize(statement.text);
-      if (!first || root(first) !== root(howTo[1].toLowerCase())) continue;
+      if (
+        !first ||
+        first.endsWith('ing') ||
+        root(first) !== root(howTo[1].toLowerCase())
+      )
+        continue;
     }
     return statement.text;
+  }
+  return null;
+}
+
+// "lost property", not "the price of a towel"
+const PHRASE =
+  /^(?:(?:the|an?|any)\s+)?(\p{L}[\p{L}-]*(?:\s+\p{L}[\p{L}-]*){1,3})$/iu;
+/** The sentence that holds, word for word, what is said to be missing. */
+function mentioned(topic, sources) {
+  const [, phrase] = PHRASE.exec(topic.replace(/[.!\s]+$/, '')) || [];
+  if (!phrase || ASK_WORD.test(phrase) || /\b(?:and|or)\b/i.test(phrase)) {
+    return null;
+  }
+  const words = new RegExp(
+    `(?<![\\p{L}\\p{N}-])${phrase.replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}-])`,
+    'iu',
+  );
+  for (const source of sources) {
+    const found = clausesIn(source).find((c) => words.test(c.text));
+    if (found) return found.sentence;
   }
   return null;
 }
@@ -441,8 +576,12 @@ function beside({ text, amount, own }, words) {
 }
 
 /** Whether a statement speaks of paying, or of refunds, as the topic does. */
-function tellsOf({ maybe, amount }, word, asks) {
+function tellsOf({ maybe, amount, text }, word, asks) {
   if (maybe.includes(word)) return true;
+  // "Transfers cost nothing"
+  if (word === FREE && /\b(?:nothing|no\s+(?:charge|fee|cost))\b/i.test(text)) {
+    return true;
+  }
   // "how much Basic pays for theft"
   return PAYS.has(word) && asks === 'amount' && amount !== null;
 }
