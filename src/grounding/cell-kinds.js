@@ -334,11 +334,24 @@ function kindsOf(header) {
   return cache.get(header);
 }
 
-const MAIN_PRICE =
-  /^(?:(?:the|full|regular|normal|standard|basic|base|list|total|our|unit|sales?|purchase|ticket|room|entry|entrance|course|hire|rental|hourly|daily|nightly|weekly|monthly|yearly|annual|per|an?|one|hour|day|night|week|month|year|person|piece|item|unit|each|in|euros?|dollars?|pounds?|usd|eur|gbp)\s+)*(?:prices?|costs?|rates?|fees?|fares?|rents?|tuition)(?:\s+(?:per|an?|in|for|each|one|hour|day|night|week|month|year|person|piece|item|unit|euros?|dollars?|pounds?|usd|eur|gbp))*$/i;
+const PRICE_NAME = /^(?:prices?|costs?|rates?|fees?|fares?|rents?|tuition)$/;
+// What a price is of, or for how long: "Monthly rent", "Rate per night (EUR)"
+const BESIDE_PRICE = new Set(
+  (
+    'the full regular normal standard basic base list total our unit sale sales purchase ' +
+    'ticket room entry entrance course hire rental hourly daily nightly weekly monthly ' +
+    'yearly annual per a an for one each in hour day night week month year person piece ' +
+    'item euro euros dollar dollars pound pounds usd eur gbp'
+  ).split(' '),
+);
 /** "Price", "Monthly rent", "Rate per night (EUR)". Not "Booking fee". */
-const isMainPrice = (header) =>
-  MAIN_PRICE.test(header.replace(/[^\p{L}\p{N}]+/gu, ' ').trim());
+function isMainPrice(header) {
+  const words = header.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  return (
+    words.some((w) => PRICE_NAME.test(w)) &&
+    words.every((w) => PRICE_NAME.test(w) || BESIDE_PRICE.has(w))
+  );
+}
 
 /**
  * How well what a claim says fits a header: 3 for its own words, 2 for a
