@@ -9,7 +9,7 @@
  */
 
 const NOUN =
-  '(?:contexts?|documents?|documentation|docs|sources?|passages?|texts?|information|materials?|handbook|leaflet|brochure|website|manual|polic(?:y|ies)|guides?|guidelines?|rules|rulebook|regulations?|schedule|catalogue|catalog|sections?|records?|data|knowledge\\s+base|excerpts?|extracts?|snippets?|files?|articles?|pages?|search\\s+results|results|faqs?|tables?|lists?|overview|contract|agreement|terms|conditions|reports?|notes?|book|booklet|(?:data)?sheets?|timetable|brochures|menu|letter|memo|emails?|minutes|transcript|invoice|recipe|label|leaflets|study|paper|statute|law|ordinance|bylaws|charter|specs?|specifications?|profile|listing|advert|description|summary|chapter|appendix|paragraphs?|programme|program|agenda|calendar|register|instructions|entry)';
+  '(?:contexts?|documents?|documentation|docs|sources?|passages?|texts?|information|materials?|handbook|leaflet|brochure|website|manual|polic(?:y|ies)|guides?|guidelines?|rules|rulebook|regulations?|schedule|catalogue|catalog|sections?|records?|data|knowledge\\s+base|excerpts?|extracts?|snippets?|files?|articles?|pages?|search\\s+results|results|faqs?|tables?|lists?|overview|contract|agreement|terms|conditions|reports?|notes?|book|booklet|(?:data)?sheets?|timetable|brochures|menu|letter|memo|lease|post|blog|newsletter|notice|itinerary|info|emails?|minutes|transcript|invoice|recipe|label|leaflets|study|paper|statute|law|ordinance|bylaws|charter|specs?|specifications?|profile|listing|advert|description|summary|chapter|appendix|paragraphs?|programme|program|agenda|calendar|register|instructions|entry)';
 // "the fee schedule", "your documents", "the documents I have"
 const SOURCE = `(?:(?:(?:the|these|those|this|that|your|our|any\\s+of\\s+the|either|both|neither|all|provided|given|available|supplied|retrieved)\\s+)+(?:[\\w-]+\\s+){0,3}?)?${NOUN}(?:\\s+(?:here|provided|given|supplied|available|above|(?:that\\s+)?(?:i\\s+(?:have|was\\s+given|can\\s+see|received)|you\\s+(?:gave|shared|provided|sent)(?:\\s+me)?)))?`;
 const NOT_DO =
@@ -112,6 +112,12 @@ const GAPS = [
     `^\\W*(?:(?:unfortunately|sorry|however),?\\s+)?no\\s+${INFO}.*\\b(?:exists?|appears?|(?:is|are|was|were|could\\s+be|can\\s+be)\\s+(?:\\w+ly\\s+)?(?:made|present|here|${TOLD}))\\b`,
     /^\W*(?:(?:unfortunately|sorry|however),?\s+)?no\s/i,
   ),
+  // "No limit for theft is given in the documents."
+  gap(
+    `^\\W*(?:(?:unfortunately|sorry|however),?\\s+)?no\\s+[^,.;:]{1,80}?\\s+(?:is|are|was|were)\\s+(?:\\w+ly\\s+)?(?:mentioned|specified|stated|given|listed|provided|found|described|discussed|addressed|documented|indicated)\\s+(?:anywhere\\s+)?in\\s+(?:any\\s+of\\s+)?${SOURCE}\\b`,
+    /^\W*(?:(?:unfortunately|sorry|however),?\s+)?no\s/i,
+    NOUNS,
+  ),
   // I couldn't find, I have no information, you won't find
   gap(
     `\\b(?:i|we)\\s*${CANNOT}\\s+${HEDGE}${SEEK}\\b`,
@@ -199,7 +205,7 @@ const GAPS = [
 // What can be a thing in the world as well as one of the sources: "The menu
 // leaves out pork", "The policy doesn't cover flooding"
 const THING =
-  '(?:polic(?:y|ies)|menu|list|table|card|contract|agreement|report|recipe|label|letter|invoice|schedule|programme|program|study|law|charter|profile|book|register|calendar|plan)s?';
+  '(?:polic(?:y|ies)|menu|list|table|card|contract|agreement|report|recipe|label|lease|notice|newsletter|letter|invoice|schedule|programme|program|study|law|charter|profile|book|register|calendar|plan)s?';
 const MAYBE_CLAIMS = [
   `\\b${THING}\\s+(?:${NOT_DO}\\s+(?:cover|include|provide|offer|give|show|have|contain|list|deal)|(?:leaves?|omits?|lacks?|skips?|excludes?))\\b`,
   `^\\W*(?:it|this|that)\\s*(?:is|was|['’]s|remains?|${BE_NOT})\\s+(?:\\w+ly\\s+)?(?:un)?(?:clear|known|stated|certain|specified|possible)\\b`,
