@@ -661,6 +661,54 @@ describe("column names in PDF tables", () => {
       expect(text).toContain("| BARLEY YR AGO | 36.1 | 2.5 |");
     });
 
+    test("names between bars are for the columns in the same order", () => {
+      const goods = (name, ...rows) =>
+        ["05/11", "05/18", "YR AGO"].map(
+          (label, i) =>
+            `${name[i]?.padEnd(12) ?? " ".repeat(12)}:${label === "YR AGO" ? "" : " "}${label.padEnd(8)}${rows[i].map((v) => v.padStart(9)).join("")}`,
+        );
+      const rule = "-".repeat(66);
+      const head = [
+        rule,
+        "            : WEEK : ON     :WEEKLY  :SENT THIS SEASON   : TOTAL",
+        "   GOODS    : END- : ORDER  :DELIV-  :                   : BOOKED",
+        "            : ING  :        :ERIES   :                   :",
+        rule,
+        "            :          1000            THOUSAND  MILLION   1000",
+        "            :       -- CRATES ------   CRATES    PIECES   CRATES",
+      ];
+      const pots = goods(
+        ["CLAY POTS"],
+        ["512.4", "36.2", "1830.7", "71.5", "2343.1"],
+        ["498.9", "41.8", "1872.5", "73.1", "2371.4"],
+        ["467.3", "38.6", "1790.2", "69.9", "2257.5"],
+      );
+      const jars = goods(
+        ["LARGE GLASS", "   JARS"],
+        ["284.1", "17.4", "903.6", "35.3", "1187.7"],
+        ["271.6", "22.9", "926.5", "36.2", "1198.1"],
+        ["250.8", "19.3", "1011.4", "39.5", "1262.2"],
+      );
+      const tins = goods(
+        ["TIN BUCKETS"],
+        ["733.5", "58.7", "2204.8", "86.1", "2938.3"],
+        ["640.2", "97.4", "2302.2", "89.9", "2942.4"],
+        ["588.1", "62.5", "2417.6", "94.4", "3005.7"],
+      );
+      const pages = pagesAsMarkdown([
+        typed([...head, ...pots, "            :", ...jars]),
+        typed([...tins, rule]),
+      ]);
+      const [first, second] = pages.map(({ markdown }) => markdown);
+      const names =
+        "| GOODS WEEK ENDING | ON ORDER | WEEKLY DELIVERIES | SENT THIS SEASON THOUSAND CRATES | SENT THIS SEASON MILLION PIECES | TOTAL BOOKED |";
+      expect(first).toContain(names);
+      expect(first).not.toContain(": WEEK");
+      expect(first).toContain("| LARGE GLASS JARS 05/11 | 284.1 | 17.4 |");
+      expect(second).toContain(names);
+      expect(second).toContain("| TIN BUCKETS 05/11 | 733.5 | 58.7 |");
+    });
+
     test("a bar keeps cells apart that are close together", () => {
       const text = pagesAsMarkdown([
         typed([
@@ -1137,6 +1185,70 @@ describe("column names in PDF tables", () => {
     );
     expect(text).toContain("| Total Dom. Consumption | 700 | 90 |");
     expect(text).toContain("| Stocks | 800 | 95 |");
+  });
+
+  test("lists side by side whose only numbers come first", () => {
+    const xs = [50, 110, 180, 300, 360, 430];
+    const line = (...texts) => ({
+      gap: 13,
+      cells: texts.map((text, i) => [text, xs[i], xs[i] + 40]),
+    });
+    const text = tableOf([
+      line("code", "name", "unit", "code", "name", "unit"),
+      line("41026", "Aldmoor", "QA QALD", "42015", "Ilverton", "QC QILV"),
+      line("41071", "Brinford", "QA QBRI", "42040", "Jorvale", "QD QJOR"),
+      line("41098", "Cape Lorn", "QA QCAP", "42077", "Kelby", "QD QKEL"),
+      line("41133", "Dunmere", "QB QDUN"),
+    ]);
+    expect(text).toContain("| code | name | unit |\n");
+    expect(text).toContain("| 41026 | Aldmoor | QA QALD |");
+    expect(text).toContain("| 42015 | Ilverton | QC QILV |");
+  });
+
+  test("row names that go on under their amounts, from the first row", () => {
+    const line = (name, end, ...amounts) => ({
+      gap: 14,
+      cells: [
+        [name, 50, end],
+        ...amounts.map((a, i) => [a, 190 + i * 80, 230 + i * 80]),
+      ],
+    });
+    const rest = (text, x = 50) => ({ gap: 11, cells: [[text, x, x + 30]] });
+    const text = tableOf([
+      line("Product", 90, "2008", "2009"),
+      {
+        ...line("Total Craft and Building", 170, "135,504", "120,553"),
+        gap: 30,
+      },
+      rest("Trade"),
+      line("01 Sawn Timber", 120, "25,866", "30,095"),
+      line("02 Bowls of Wood and", 160, "17,430", "18,735"),
+      rest("Bamboo", 56),
+      line("03 Hand Tools", 110, "29,550", "23,425"),
+      line("04 Cotton Yarn", 115, "22,490", "21,173"),
+    ]);
+    expect(text).toContain("| Product | 2008 | 2009 |");
+    expect(text).toContain(
+      "| Total Craft and Building Trade | 135,504 | 120,553 |",
+    );
+    expect(text).toContain("| 02 Bowls of Wood and Bamboo | 17,430 | 18,735 |");
+  });
+
+  test("a name for the rows under it is no part of the row above", () => {
+    const lines = placed(
+      [
+        row("Offence", "Total", "Rate"),
+        { cells: [["Mean", 90, 110]] },
+        row("Theft", "500", "50"),
+        row("Other", "150", "80"),
+        { cells: [["Median", 90, 120]] },
+        row("Theft", "700", "90"),
+        row("Other", "800", "95"),
+      ].map((line) => ({ ...line, gap: 12 })),
+    );
+    expect(JSON.stringify(pagesAsMarkdown([lines]))).not.toContain(
+      "Other Median",
+    );
   });
 });
 

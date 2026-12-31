@@ -53,7 +53,8 @@ page.
   heights, two tables right under each other, "Old" and "New" under each year,
   rows named by a date and a time, a table drawn with colons whose first column
   names a block of rows, a column of units without a name, a row's name on
-  two lines ("Interest receivable on" above "other assets"), numbers as column
+  two lines ("Interest receivable on" above "other assets"), lists side
+  by side whose names are repeated ("code | name | code | name"), numbers as column
   names ("Hours | 12 | 24 | 36"), and rows whose cells are each in the middle of
   the row's height. Columns whose names
   can't be told apart get empty names, with the header as text above the table.
@@ -73,7 +74,7 @@ page.
 ### Known gaps
 
 - Many tables in real reports still stay plain text, so their right amounts can
-  be flagged: of 1,028 tables with amounts in 1,082 public reports, 598 are
+  be flagged: of 1,028 tables with amounts in 1,082 public reports, 600 are
   read. The others have merged cells between their rows, text beside the table, text
   printed over other text, or no column names.
 - `checkAnswer` doesn't read a caption of more than 14 words as the name of its

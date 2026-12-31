@@ -16,6 +16,7 @@
 
 const { markdownTable } = require('./tables');
 const {
+  colonLines,
   linesOf,
   sidesApart,
   isDrawn,
@@ -407,8 +408,12 @@ function placeOf(page, rows) {
   const at = new Set(indexes(rows));
   // A page's footer can be anywhere in the order of its text
   const running = new Set(indexes([...page.running.keys()]));
-  const from = Math.min(...at);
-  const to = Math.max(...at) + 1;
+  let from = Math.min(...at);
+  let to = Math.max(...at) + 1;
+  // The bars before its first cell and after its last one
+  const isBar = (i) => /^[\s:|]*$/.test(page.items[i]?.str ?? 'end');
+  while (isBar(from - 1)) from--;
+  while (isBar(to)) to++;
   let others = 0;
   for (let i = from; i < to; i++) {
     const { str } = page.items[i];
@@ -798,10 +803,12 @@ function pagesAsMarkdown(pageItems) {
 }
 
 function readPages(pageItems) {
+  const isKnown = (items) =>
+    items.length <= MAX_ITEMS && items.every((item) => item.transform);
+  const colons = new Set(pageItems.filter(isKnown).flatMap(colonLines));
   const pages = pageItems.map((items) => {
-    const known =
-      items.length <= MAX_ITEMS && items.every((item) => item.transform);
-    const rows = known ? sidesApart(linesOf(items)) : [];
+    const known = isKnown(items);
+    const rows = known ? sidesApart(linesOf(items, colons)) : [];
     const byItem = new Map();
     for (const row of rows) {
       for (const { index } of row.pieces) byItem.set(index, row);
