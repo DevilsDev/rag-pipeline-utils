@@ -10,7 +10,7 @@ const {
   NUMERIC_MISMATCH_FACTOR,
 } = require('./scoring');
 const { buildIDFWeights } = require('../citation/source-mapper');
-const { borrowedNumber } = require('../grounding/borrowed-number');
+const { checkPlacement, leadUps } = require('../grounding/borrowed-number');
 
 /**
  * Compute faithfulness score for an answer against retrieved documents.
@@ -64,7 +64,8 @@ function computeFaithfulness(answer, retrievedDocs, options = {}) {
   // The same word weights as CitationTracker, over the same documents
   const idfDocs = retrievedDocs.filter((doc) => doc != null);
 
-  const details = sentences.map((sentence) => {
+  const before = leadUps(answer, sentences);
+  const details = sentences.map((sentence, at) => {
     const sentenceTokens = tokenize(sentence);
     // per sentence, as CitationTracker weights it
     const idfWeights = useIDFWeighting
@@ -99,8 +100,22 @@ function computeFaithfulness(answer, retrievedDocs, options = {}) {
     }
 
     // As CitationTracker: a number the sources give for something else
-    if (bestScore >= threshold && borrowedNumber(sentence, idfDocs)) {
+    // or a "not covered" they contradict, and statements that a table, a
+    // heading or two sources spread out
+    const { rejected, supportedBy, score } = checkPlacement(
+      sentence,
+      retrievedDocs,
+      {
+        before: before[at],
+        answerText: preparedAnswer,
+        conditionCheck,
+      },
+    );
+    if (bestScore >= threshold && rejected) {
       bestScore *= NUMERIC_MISMATCH_FACTOR;
+    } else if (bestScore < threshold && supportedBy && score >= threshold) {
+      bestScore = score;
+      bestSource = supportedBy[0];
     }
 
     return {

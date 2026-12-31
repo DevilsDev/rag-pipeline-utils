@@ -26,7 +26,7 @@ const {
 } = require('../evaluate/scoring');
 const { buildIDFWeights } = require('../citation/source-mapper');
 const { DEFAULT_CONFIG } = require('../citation/citation-tracker');
-const { borrowedNumber } = require('./borrowed-number');
+const { checkPlacement } = require('./borrowed-number');
 
 /** Why the lexical check did not ground a sentence. */
 const REASONS = {
@@ -44,7 +44,7 @@ const REASONS = {
  * words (plain overlap at or above the threshold) and then fails that
  * check; a sentence stating numbers that no source contains also counts as
  * a number mismatch, and so does one whose number the sources give for
- * something else (borrowedNumber). Everything else failed for lack of overlap.
+ * something else (checkPlacement). Everything else failed for lack of overlap.
  *
  * @param {string} sentence
  * @param {Array<{content: string}>} docs
@@ -108,9 +108,11 @@ function classifyFailure(
 
   // Only when a source covers the sentence's words: a loose paraphrase is
   // left to the judge or the paraphrase check
-  if (numberMismatch || (covered && borrowedNumber(sentence, docs))) {
+  const { rejected } = checkPlacement(sentence, docs, { conditionCheck });
+  if (numberMismatch || (covered && rejected === 'number')) {
     return REASONS.numberMismatch;
   }
+  if (covered && rejected === 'denial') return REASONS.polarityMismatch;
   if (polarityMismatch) return REASONS.polarityMismatch;
   if (conditionMismatch) return REASONS.conditionMismatch;
   return REASONS.lowOverlap;

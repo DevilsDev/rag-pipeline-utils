@@ -16,6 +16,33 @@ page.
 
 ## [Unreleased]
 
+### Fixed
+
+- **An amount is tied to its policy and coverage.** `checkAnswer` now reads
+  the sources and the answer into statements, each with what it is about,
+  also when a heading, a table's row or column, or an earlier part of the
+  sentence names it. With "The Standard policy covers theft up to 500 euros
+  and water damage up to 900 euros", or the same limits under a "Standard
+  policy" heading or in a table, "The Standard policy covers water damage up
+  to 500 euros" is no longer grounded. **Behaviour change:** such an answer
+  can go from grounded to not grounded, also in `CitationTracker`,
+  `pipeline.run()` citations and the faithfulness score. Suggested by
+  [KolmoPDF](https://bsky.app/profile/kolmopdf.bsky.social).
+- **Correct answers from tables are grounded.** One "Not covered" cell made
+  every positive answer from that table fail. An answer that combines amounts
+  from two sources, such as the same coverage under two policies, is also
+  grounded now, and cites both.
+- **A wrong "not covered" no longer passes.** "The Premium policy doesn't
+  cover theft" and, with `allowAbstention`, "The rules don't mention fire
+  drills" are unsupported when the sources do. `abstention.contradicted`
+  lists the sentences that say the sources lack something they have.
+  Sentences on who, why, where or how, and those that point back ("how this
+  applies to…"), are still taken at their word when that can't be told from
+  the words.
+- More correct "not covered" answers are grounded with `allowAbstention`:
+  "The rules make no reference to…", "Nothing is said about…", "… doesn't
+  come up in the documents" and "Based on the documents, I can't tell…".
+
 ## [4.7.0] - 2026-12-31
 
 A minor release. No API is removed and no config needs to change. Two results

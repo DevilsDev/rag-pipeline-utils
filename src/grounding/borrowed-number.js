@@ -14,7 +14,8 @@ const {
   withoutMarkers,
   STOPWORDS,
 } = require('../evaluate/scoring');
-const { stem, subjectOf, sourceText } = require('./claim-words');
+const { compareStatements } = require('./compare-statements');
+const { stem, root, subjectOf, sourceText } = require('./claim-words');
 
 const NUMBER_WORD =
   '(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)';
@@ -78,14 +79,6 @@ function counts(text) {
     found.push({ value: values[0], unit: stem(lower), counted: true });
   }
   return found;
-}
-
-/** A word without its ending, so "working from home" is "work from home". */
-function root(token) {
-  const word = stem(token);
-  const cut = word.replace(/(?:ing|ed)$/, '');
-  if (cut === word || cut.length < 3) return word.replace(/(?<=\w{3})e$/, '');
-  return cut.replace(/([^aeiouls])\1$/, '$1').replace(/ll$/, 'l');
 }
 
 // Verbs a second clause leaves out
@@ -301,9 +294,65 @@ function sentencesOf(source) {
  *
  * @param {string} claim - One sentence of an answer
  * @param {Array<string|Object>} sources
+ * @param {Object} [options]
+ * @param {string} [options.before] - The answer's text before the claim,
+ *   which can hold the heading or the policy it is about
  * @returns {{value: string, unit: string, sourceSentence: string}|null}
  */
-function borrowedNumber(claim, sources) {
+function borrowedNumber(claim, sources, options) {
+  const { misplaced, possible } = compareStatements(claim, sources, options);
+  if (misplaced) return misplaced;
+  return possible ? null : borrowedByWords(claim, sources);
+}
+
+/**
+ * What the sources say about one sentence of an answer, beyond the words and
+ * numbers it shares with them.
+ *
+ * @param {string} claim
+ * @param {Array<string|Object>} sources
+ * @param {{before?: string, answerText?: string|Object, conditionCheck?: boolean}} [options]
+ * @returns {{rejected: 'number'|'denial'|null, supportedBy: number[]|null, score?: number}}
+ *   `rejected`: its amount belongs to something else, or it says something
+ *   isn't covered that is. `supportedBy`: see compareStatements
+ */
+function checkPlacement(claim, sources, options) {
+  const compared = compareStatements(claim, sources, options);
+  const { misplaced, contradicted, possible, supportedBy, score } = compared;
+  if (contradicted) return { rejected: 'denial', supportedBy: null };
+  if (misplaced || (!possible && borrowedByWords(claim, sources))) {
+    return { rejected: 'number', supportedBy: null };
+  }
+  return { rejected: null, supportedBy, score };
+}
+
+// How much of the answer before a sentence is read with it
+const MAX_LEAD = 800;
+
+/**
+ * For each sentence of an answer, the text before it, which can hold the
+ * heading or the policy it is about ("It covers…", "- Theft: 500 euros").
+ * @param {string} answer
+ * @param {string[]} sentences - splitSentences(answer)
+ * @returns {string[]}
+ */
+function leadUps(answer, sentences) {
+  let at = 0;
+  return sentences.map((sentence) => {
+    const start = answer.indexOf(sentence, at);
+    if (start < 0) return '';
+    at = start + sentence.length;
+    const from = Math.max(0, start - MAX_LEAD);
+    // From a line's start, so that a cut line isn't read as a heading
+    const line = from === 0 ? 0 : answer.indexOf('\n', from) + 1;
+    return from > 0 && (line === 0 || line > start)
+      ? ''
+      : answer.slice(line, start);
+  });
+}
+
+/** borrowedNumber by the words of whole sentences and their parts. */
+function borrowedByWords(claim, sources) {
   const text = withoutMarkers(String(claim || ''));
   if (counts(text).length === 0) return null;
   const sentences = (sources || []).flatMap(sentencesOf);
@@ -476,4 +525,4 @@ function statedIn(sentence, amount) {
     : [sentence];
 }
 
-module.exports = { borrowedNumber, amounts };
+module.exports = { borrowedNumber, checkPlacement, leadUps, amounts };

@@ -21,10 +21,12 @@ const {
   sourceText,
 } = require('./claim-words');
 const { borrowedNumber } = require('./borrowed-number');
+const { sourcesAnswer } = require('./covered-topic');
+const { compareStatements } = require('./compare-statements');
 
 // What the answer refers to when it abstains.
 const SOURCE_NOUNS =
-  '(?:context|contexts|documents?|docs|sources?|passages?|text|texts|information|materials?|handbook|manual|policy|policies|guides?|guidelines|rules|sections?|records?|data|knowledge base|excerpts?|files?|articles?|pages?|search results|results)';
+  '(?:context|contexts|documents?|docs|sources?|passages?|text|texts|information|materials?|handbook|leaflet|brochure|website|manual|policy|policies|guides?|guidelines|rules|sections?|records?|data|knowledge base|excerpts?|files?|articles?|pages?|search results|results)';
 const NEGATED_VERB =
   "(?:doesn['’]t|does not|don['’]t|do not|didn['’]t|did not|isn['’]t|is not|aren['’]t|are not|wasn['’]t|was not)";
 const REPORT_VERB =
@@ -75,6 +77,23 @@ const ABSTENTION_PATTERNS = [
   // "I found no information about a canteen." "I see nothing on gyms."
   new RegExp(
     `\\bi\\s+(?:can\\s+)?(?:find|found|see|saw)\\s+${NOTHING}\\s+(?:here\\s+)?${ON}`,
+    'i',
+  ),
+  // "The rules make no reference to phones." "Nothing is said about pets."
+  new RegExp(
+    `\\b${SOURCE_NOUNS}\\s+(?:here\\s+)?(?:make|makes|contain|contains|have|has|include|includes)\\s+no\\s+(?:reference|mention|references)\\s+(?:to|of)\\b`,
+    'i',
+  ),
+  /\bnothing\s+is\s+(?:said|stated|mentioned|specified)\s+(?:here\s+)?(?:about|on|regarding|concerning)\b/i,
+  // "Pets don't come up in the documents." "Uniforms are not part of these
+  // documents."
+  new RegExp(
+    `\\b(?:(?:do|does)(?:n['’]t|\\s+not)\\s+come\\s+up|(?:is|are)(?:n['’]t|\\s+not)\\s+part)\\s+(?:in|of)\\s+(?:any\\s+of\\s+)?(?:the|these|those|this|your)\\s+(?:\\w+\\s+)?(?:documents?|docs|sources?|context|texts?|excerpts?|passages?|materials?|information|handbook|rules)\\b`,
+    'i',
+  ),
+  // "Based on the documents, I can't tell whether…"
+  new RegExp(
+    `^\\s*(?:based\\s+on|from|going\\s+by)\\s+(?:the\\s+|these\\s+|your\\s+)?(?:\\w+\\s+)?${SOURCE_NOUNS}[^,]{0,40},?\\s+(?:i\\s+(?:cannot|can['’]t|am\\s+unable\\s+to)|it\\s+is(?:n['’]t|\\s+not)\\s+possible\\s+to)\\s+(?:tell|say|determine|answer|know)\\b`,
     'i',
   ),
   // "None of the documents mention…" "Nothing in the rules covers a gym."
@@ -230,6 +249,10 @@ function isScope(sentence, sources) {
   const clauses = numberedClauses(text);
   if (clauses.length === 0) return !/\d/.test(text);
   if (!sources || sources.length === 0) return false;
+  const { misplaced, confirmed } = compareStatements(text, sources);
+  if (misplaced) return false;
+  // Also with the policy in a heading or a table's column
+  if (confirmed) return true;
   const sentences = sourceSentences(sources);
   return (
     clauses.every((clause) => stated(clause, sentences)) &&
@@ -432,6 +455,10 @@ function sourcesHoldAsked(question, sources) {
  *   don't hold the answer
  * @property {boolean} partial - Some sentences abstain and others make claims
  * @property {string[]} sentences - The sentences that abstain
+ * @property {string[]} [contradicted] - Sentences that say the sources
+ *   don't hold something they do ("The rules don't mention fire drills."),
+ *   when there are any. They are not in `sentences`, so `allowAbstention`
+ *   doesn't excuse them
  * @property {number|null} coverage - Share of the question's content words
  *   found in the sources; null without a question
  * @property {boolean|null} covered - coverage >= minCoverage, and for a
@@ -470,15 +497,21 @@ function checkAbstention({ answer, sources, question, minCoverage = 0.5 }) {
   }
   const all = answer.trim() ? splitSentences(answer) : [];
   const abstained = all.some((s) => isAbstention(s, sources));
+  // "The rules don't mention fire drills", when they do
+  const contradicted = all.filter(
+    (s) =>
+      isAbstention(s, sources) && sourcesAnswer(s, sources, question) !== null,
+  );
   // "They cover only remote work and leave." explains an abstention
   const sentences = !abstained
     ? []
     : all.filter((s) =>
         isAbstention(s, sources)
-          ? !hasWrongNumber(s, sources)
+          ? !contradicted.includes(s) && !hasWrongNumber(s, sources)
           : isScope(s, sources),
       );
-  const partial = abstained && sentences.length < all.length;
+  const partial =
+    abstained && sentences.length + contradicted.length < all.length;
   const coverage = question ? questionCoverage(question, sources) : null;
   let covered = coverage === null ? null : coverage >= minCoverage;
   // Right topic, no date: "When did the policy take effect?" against a
@@ -499,6 +532,7 @@ function checkAbstention({ answer, sources, question, minCoverage = 0.5 }) {
     abstained,
     partial,
     sentences,
+    ...(contradicted.length > 0 && { contradicted }),
     coverage,
     covered,
     ...(missing && { missing }),
