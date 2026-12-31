@@ -27,20 +27,28 @@ const IRREGULAR = new Map(
     'spoken:speak drove:drive driven:drive bought:buy brought:bring ' +
     'grew:grow grown:grow rose:rise risen:rise fell:fall fallen:fall ' +
     'lent:lend spent:spend lost:lose taking:take became:become came:come ' +
-    'carried:carry studied:study wore:wear worn:wear ate:eat eaten:eat slept:sleep swam:swim'
+    'raise:rise raises:rise raised:rise carried:carry studied:study wore:wear worn:wear ate:eat eaten:eat slept:sleep swam:swim'
   )
     .split(' ')
     .map((pair) => pair.split(':')),
 );
+// "storage", for "can store"
+const NOUN_OF = new Map(
+  'storage:store registration:register cancellation:cancel payment:pay delivery:deliver refusal:refuse closure:close'
+    .split(' ')
+    .map((pair) => pair.split(':').map(root)),
+);
 /** "approval" and "approves", "reimbursement" and "reimbursed". */
-const loose = (word) =>
-  word.length > 6
-    ? word.replace(/(?:ement|ment|ation|ion|al|er|e)$/, '')
-    : word;
+const loose = (word) => {
+  const same = NOUN_OF.get(word) || word;
+  return same.length > 6
+    ? same.replace(/(?:ement|ment|ation|ion|al|er|e)$/, '')
+    : same;
+};
 const form = (token) => loose(root(IRREGULAR.get(token) || token));
 
 const FILLER = new Set(
-  'there any anything someone people person anyone us me you exactly exact ever also own one per each every all other others'.split(
+  'there another any anything someone people person anyone us me you exactly exact ever also own one per each every all other others'.split(
     ' ',
   ),
 );
@@ -68,6 +76,7 @@ const AREA =
 const WEIGHT =
   /\b(?:kg|g|kilos?|kilograms?|grams?|tonnes?|tons?|lbs?|pounds?)\b/i;
 const HOW = {
+  long: LENGTH,
   high: LENGTH,
   tall: LENGTH,
   deep: LENGTH,
@@ -86,7 +95,7 @@ const HOW = {
 };
 // "how high the limit is" asks for an amount of any kind
 const LIMIT_ASKED =
-  /\bhow\s+(?:high|large|big|low|small)\b.*\b(?:limits?|caps?|maximum|minimum|costs?|prices?|fees?|charges?|rents?|allowances?|budgets?|dues|deposits?|payouts?|payments?|excess|premiums?|fines?|rates?|discounts?|credits?|refunds?|bonus(?:es)?|grants?|salar(?:y|ies)|wages?|entitlements?|quotas?|cover(?:age)?)\b/i;
+  /\bhow\s+(?:high|large|big|low|small)\b.*\b(?:limits?|caps?|maximum|minimum|costs?|prices?|fees?|charges?|rents?|allowances?|budgets?|dues|deposits?|payouts?|payments?|excess|premiums?|fines?|rates?|discounts?|credits?|(?:sick\s+)?pay|pensions?|interest|refunds?|bonus(?:es)?|grants?|salar(?:y|ies)|wages?|entitlements?|quotas?|cover(?:age)?)\b/i;
 const SIZES =
   /\b(?:long|high|tall|deep|wide|thick|heavy|old|large|big|in\s+(?:length|height|width|depth|size|diameter))\b/i;
 /**
@@ -98,12 +107,16 @@ function givesSize(kind, text) {
   // "a team of twelve", "the budget of 80,000 euros"
   if (/^(?:large|big|high)$/.test(kind)) {
     const [, group] =
-      /\b(?:team|group|class|board|committee|crew|staff|panel|budget|fund|grant|prize|loan|fine|fee)\s+of\s+(\S+\s+\S+|\S+)/i.exec(
+      /\b(?:team|group|class|board|committee|crew|staff|panel|budget|fund|grant|prize|loan|fine|fee|deposit|rent)\s+of\s+(\S+\s+\S+|\S+)/i.exec(
         text,
       ) || [];
     if (group && hasNumber(group)) return true;
   }
-  if (!hasNumber(text) || !HOW[kind].test(text)) return false;
+  if (!hasNumber(text)) return false;
+  if (HOW[kind] === LENGTH) {
+    text = text.replace(/\b(?:cubic|square)\s+\p{L}+/giu, ' ');
+  }
+  if (!HOW[kind].test(text)) return false;
   if (kind === 'far' || kind === 'fast' || kind === 'loud') return true;
   const said = SIZES.exec(text);
   const alike =
@@ -226,9 +239,10 @@ function amountOf(c, need) {
   if (!hasNumber(c.text)) return false;
   if (need.length > 1) return true;
   const said =
-    /([\p{L}-]+)(?:\s+(?:of|is|are|was|were)|:)\s+(?:(?:up\s+to|about|around|only|just|at\s+most|at\s+least)\s+)?[$€£]?\d/giu;
+    /([\p{L}-]+)(?:\s+(?:of|is|are|was|were)|:)\s+(?:(?:up\s+to|about|around|only|just|at\s+most|at\s+least)\s+)?([$€£]?[\p{L}\d.,]+)/giu;
   return [...c.text.matchAll(said)].some(
-    ([, noun]) => form(noun.toLowerCase()) === need[0],
+    ([, noun, number]) =>
+      form(noun.toLowerCase()) === need[0] && hasNumber(number),
   );
 }
 
@@ -275,7 +289,9 @@ function someoneIn(text, need, verb) {
       ([t]) => form(t.toLowerCase().replace(/['’]s$/, '')) === verb,
     );
     if (!at) return false;
-    const by = /\bby\s+(.*)$/i.exec(text.slice(at.index));
+    const by = /\bby\s+(?!the\s+(?:hour|day|week|month|piece)\b)(.*)$/i.exec(
+      text.slice(at.index),
+    );
     if (by) return isOther(by[1]);
     // "…is cleaned", by nobody named
     if (
@@ -323,7 +339,7 @@ function readQuestion(topic) {
     }
   }
   const lead =
-    /^(?:(?:in|on|at|from|for|to|by)\s+)?(who|whom|when|where|why|whether|if|what|which|how)\b\s*(.*)$/i.exec(
+    /^(?:(?:in|on|at|from|for|to|by|until|since|within|after|before|up\s+to)\s+)?(who|whom|when|where|why|whether|if|what|which|how)\b\s*(.*)$/i.exec(
       text,
     );
   if (!lead) return null;
@@ -344,6 +360,10 @@ function readQuestion(topic) {
   };
 
   if (word === 'who' || word === 'whom') {
+    // "who the Basic policy is for"
+    if (/\s(?:is|are|was|were)\s+(?:meant\s+)?for$/i.test(rest)) {
+      return all((c) => /\b(?:for|at|to)\s+(?!\d)\p{L}/iu.test(c.text));
+    }
     const [first] = wordsOf(rest);
     return all((c, need) => someoneIn(c.text, need, isBe ? null : first), {
       min: isBe ? 1 : 1,
@@ -385,8 +405,7 @@ function readQuestion(topic) {
       return all(
         (c) =>
           !(/\blasts?$/i.test(rest) && FROM_THEN.test(c.text)) &&
-          (hasNumber(c.text) || /\b(?:first|an?)\s+\p{L}+/iu.test(c.text)) &&
-          (TIME_UNIT.test(c.text) || (isBe && LENGTH.test(c.text))),
+          (givesTime(c.text) || (isBe && givesSize('long', c.text))),
         { drop: ['last', 'take'].map(form) },
       );
     }
@@ -398,7 +417,7 @@ function readQuestion(topic) {
       return all((c, need) => {
         const [opens] = tokenize(c.text);
         return (
-          (opens && form(opens) === first) ||
+          (opens && !opens.endsWith('ing') && form(opens) === first) ||
           (/\b(?:must|should|can|may|is|are)\s+be\b|\b(?:is|are)\b/i.test(
             c.text,
           ) &&
@@ -437,6 +456,10 @@ function readQuestion(topic) {
     }
     return null;
   }
+  // "which policy includes glass", for "included in Comfort only"
+  if (word === 'which') {
+    cut(/^(?:polic(?:y|ies)|plans?|tariffs?|packages?)\s+(?=\p{L}+\s+\p{L})/iu);
+  }
   // "which firm cleans the stairwell", for "cleaned by a firm"
   const kindOfThing = /^([\p{L}-]+)\s/u.exec(rest);
   // "what to do if you miss a dose"
@@ -452,7 +475,15 @@ function readQuestion(topic) {
       `\\b${escaped}\\s*${BE}|\\b${BE}\\s+(?:the\\s+)?${escaped}\\b`,
       'i',
     );
-    return all((c) => either.test(c.text));
+    return all(
+      (c, need) =>
+        either.test(c.text) ||
+        // "Output at Brix fell to 3,900 tonnes"
+        (need.length > 1 &&
+          /\b(?:fell|rose|grew|dropped|came|amounts?|amounted|climbed|increased|decreased)\s+(?:\p{L}+\s+)?to\s+[$€£]?\d/iu.test(
+            c.text,
+          )),
+    );
   }
   // "what the reading group is reading"
   const tokens = tokenize(rest)
@@ -469,6 +500,49 @@ function readQuestion(topic) {
   );
 }
 
+/**
+ * "A canoe costs 9 euros", and "14 for a pedal boat" after "9 euros for a
+ * canoe". Not "the policy pays up to 500 euros", for what it costs.
+ */
+function givesPrice({ text, sentence }, asked) {
+  if (!MONEY.test(text) && !(hasNumber(text) && MONEY.test(sentence))) {
+    return false;
+  }
+  const said = (part) =>
+    /\bcosts?\b/i.test(asked)
+      ? part.replace(
+          /\b(?:pays?|paid)\s+(?:out\s+)?(?:up\s+to|at\s+most)\b/gi,
+          ' ',
+        )
+      : part;
+  return (
+    COSTS.test(said(text)) ||
+    // Not "Entry is free on Sundays"
+    /\bfree\b(?!\s+(?:on|for|if|until|when|from|to)\b)/i.test(text) ||
+    (/\d[^;,]*\s+for\s/i.test(text) && COSTS.test(said(sentence))) ||
+    /[:;,]\s*[$€£]?\d+(?:[.,]\d+)?\s*(?:\p{L}+\s+)?for\s+an?\s/iu.test(text)
+  );
+}
+
+/** Whether a text says for how long: not "by the hour", "9 euros an hour". */
+function givesTime(text) {
+  const said =
+    /(?<![\p{L}\d])(?:([\p{L}\d.,-]+)\s+)?([\p{L}\d.,-]+)\s+(?:seconds?|minutes?|hours?|days?|nights?|weeks?|months?|quarters?|years?|weekends?)\b/giu;
+  const counts = (word) =>
+    word !== undefined &&
+    (hasNumber(word) || /^(?:half|first|several|few|couple)$/i.test(word));
+  return (
+    [...text.matchAll(said)].some(
+      ([, first, second]) =>
+        counts(second) ||
+        (counts(first) && !/^(?:an?|per|the|each|every)$/i.test(second)),
+    ) ||
+    /\b(?:takes?|took|for|lasts?|lasted|within|in|after)\s+(?:about\s+)?(?:half\s+)?an?\s+(?:minute|hour|day|night|week|month|year)\b/i.test(
+      text,
+    )
+  );
+}
+
 /** "how much a locker costs", "what coaches pay", "how much feed they eat" */
 function costOr(rest, all) {
   if (!COSTS.test(rest)) return all((c) => hasNumber(c.text), { min: 2 });
@@ -476,7 +550,7 @@ function costOr(rest, all) {
   if (/^(?:the\s+)?[\p{L}-]+\s+(?:is|are|was)$/iu.test(rest)) {
     return all(amountOf);
   }
-  const read = all((c) => MONEY.test(c.text) && COSTS.test(c.text), {
+  const read = all((c) => givesPrice(c, rest), {
     drop: ['cost', 'price', 'pay', 'paid', 'charge', 'fee'].map(form),
   });
   // "It took three years to build and cost 48 million euros."
@@ -497,7 +571,9 @@ function answeredBy(topic, sources) {
     for (const clause of clausesIn(source)) {
       if (
         need.every((w) => clause.words.has(w)) &&
-        (says || need.some((w) => clause.own.has(w))) &&
+        (says ||
+          need.some((w) => clause.own.has(w)) ||
+          BACK.test(clause.text)) &&
         test(clause, need)
       ) {
         return clause.sentence;
@@ -516,6 +592,7 @@ function givesAskedSize(topic, text) {
   const kind = how && how[1].toLowerCase();
   return (
     !kind ||
+    kind === 'long' ||
     !(kind in HOW) ||
     (LIMIT_ASKED.test(topic) ? hasNumber(text) : givesSize(kind, text))
   );
@@ -523,6 +600,7 @@ function givesAskedSize(topic, text) {
 
 module.exports = {
   answeredBy,
+  onlyPast,
   FROM_THEN,
   givesAskedSize,
   clausesIn,

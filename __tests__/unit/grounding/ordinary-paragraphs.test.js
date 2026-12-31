@@ -324,3 +324,40 @@ describe("a list without marks that starts with what is missing", () => {
     ["The Family tariff does not include data."],
   );
 });
+
+describe('"the documents don\'t say", about amounts in a paragraph', () => {
+  each(
+    "The Basic policy is meant for students. It pays up to 500 euros for theft. The Premier policy, which costs 14 euros a month, raises the limit to 2,000 euros. Boats are rented out by the hour: 9 euros for a canoe, 14 for a pedal boat. Transfers cost nothing. The deposit is due before moving in. First class is allowed on journeys of more than four hours.",
+    [
+      "The rules don't say what the Basic policy costs.",
+      "The rules don't say who rents out the boats.",
+      "The rules don't say how long a boat can be rented.",
+      "The rules don't say what happens to the deposit.",
+      "The rules don't say how much the deposit is.",
+    ],
+    [
+      "The rules don't say who the Basic policy is for.",
+      "The rules don't say what the Premier policy costs.",
+      "The rules don't say what a pedal boat costs.",
+      "The rules don't say whether transfers are free.",
+      "The rules don't say when the deposit is due.",
+      "The rules don't say when first class is allowed.",
+    ],
+  );
+
+  each(
+    "The dam holds 72 million cubic metres of water. It was finished in 1964 and is 110 metres high. Children under 14 are only allowed in with a parent. Opening an account is free. Sick pay is 80 percent of the salary.",
+    [
+      "The rules don't say how long the dam is.",
+      "The rules don't say who finished the dam.",
+      "The rules don't say how to open an account.",
+      "The rules don't say who plans night work.",
+    ],
+    [
+      "The rules don't say how high the dam is.",
+      "The rules don't say who children under 14 must come with.",
+      "The rules don't say how much it costs to open an account.",
+      "The rules don't say how high sick pay is.",
+    ],
+  );
+});

@@ -13,6 +13,8 @@ const {
   answeredBy,
   clausesIn,
   FROM_THEN,
+  form,
+  onlyPast,
   givesAskedSize,
   loose,
 } = require('./asked-answer');
@@ -167,6 +169,33 @@ const OUTSIDE_IT =
 const ASK_WORD =
   /\b(?:who|whom|what|which|when|where|why|how|whether|if|to|anything|everything)\b/i;
 const POINTS = /\b(?:this|that|it(?!\s+(?:costs?|takes?)\b)|these|those)\b/i;
+/** "who founded the society", for "The society was founded in 1923" */
+function byNobody(topic, text) {
+  const [, verb] = /\bwho\s+(\p{L}+)/iu.exec(topic) || [];
+  if (
+    !verb ||
+    /^(?:to|is|are|was|were|has|have|had|can|may|must|should|will|gets?|does|do)$/i.test(
+      verb,
+    )
+  ) {
+    return false;
+  }
+  // "who plans night work"
+  if (!tokenize(text).some((t) => form(t) === form(verb.toLowerCase()))) {
+    return true;
+  }
+  const [, done, rest] =
+    /\b(?:is|are|was|were|be|been)\s+(?:\p{L}+ly\s+)?(\p{L}+)\b(.*)$/iu.exec(
+      text,
+    ) || [];
+  return (
+    done !== undefined &&
+    form(done.toLowerCase()) === form(verb.toLowerCase()) &&
+    !/\bby\s+(?!the\s+(?:hour|day|week|month)\b)/i.test(rest)
+  );
+}
+// "how much the deposit is"
+const HOW_MUCH_IS = /^how\s+much\s+(?:the|an?)\s+[^,]*\s(?:is|are)\W*$/i;
 const AT_LEAST = /\b(?:at\s+least|minimum|no\s+less\s+than)\b/i;
 // Words that any sentence on money can leave out, but a question about them
 // can't
@@ -175,6 +204,7 @@ const MATTERS = new Set([
   ...PAYS,
   ...'refund compensate offer grant exclude free'.split(' ').map(root),
 ]);
+const FREE = root('free');
 const MONEY = new Set(['euro', 'dollar', 'pound', 'cent', 'chf']);
 
 // Words that say what kind of answer is missing, not on what
@@ -342,6 +372,8 @@ function sourcesAnswer(sentence, sources, question) {
     if (contradicted) return contradicted.sourceSentence;
     if (supportedBy) return null;
   }
+  // What happens to a deposit takes more than a mention of it
+  if (/\bwhat\s+happens\s+to\b/i.test(sentence)) return null;
   let { topic } = found;
   let named = contentOf(topic);
   if (named.length === 0) {
@@ -360,7 +392,10 @@ function sourcesAnswer(sentence, sources, question) {
   if (POINTS.test(topic)) return null;
   const told = answeredBy(topic, sources);
   if (told) return told;
-  const verbatim = policy.length === 0 && mentioned(topic, sources);
+  const verbatim =
+    policy.length === 0 &&
+    !/\bwhat\s+happens\b/i.test(sentence) &&
+    mentioned(topic, sources);
   if (verbatim) return verbatim;
   if (extractNumbers(plain(topic)).values.length > 0) return null;
   const { all, vocabulary } = indexOf(sources);
@@ -422,9 +457,27 @@ function sourcesAnswer(sentence, sources, question) {
   for (const { statement } of all) {
     if (!holds(statement)) continue;
     // A sentence that names somebody is read by answeredBy
-    if ((asks === 'who' || asks === 'time') && !statement.cell) continue;
+    if (
+      asks === 'who' &&
+      !statement.cell &&
+      (words.length < 2 || byNobody(topic, statement.text))
+    ) {
+      continue;
+    }
+    // "…when the bakery opens", for "Her father opened it in 1985"
+    if (asks === 'time' && !statement.cell && onlyPast(topic, statement.text)) {
+      continue;
+    }
     if (!givesAskedSize(topic, statement.text)) continue;
     if (/\blasts?\W*$/i.test(topic) && FROM_THEN.test(statement.text)) continue;
+    // "…what the Basic policy costs", for "It pays up to 500 euros for theft"
+    if (
+      /\bcosts?\b/i.test(topic) &&
+      /\bpays?\s+(?:out\s+)?up\s+to\b/i.test(statement.text) &&
+      !/\bcosts?\b/i.test(statement.text)
+    ) {
+      continue;
+    }
     // "…what the minimum order is"
     if (/\bminimum\b/i.test(topic) && !AT_LEAST.test(statement.text)) continue;
     // "Lessons run on Tuesdays; the sauna is extra at 4 euros"
@@ -461,12 +514,29 @@ function sourcesAnswer(sentence, sources, question) {
     ) {
       continue;
     }
+    // "how many drivers there are", for "Drivers earn 19 euros"
+    if (
+      many &&
+      !statement.cell &&
+      !underHeading &&
+      statement.amount !== null &&
+      unit &&
+      !tokenize(topic).map(root).includes(root(unit))
+    ) {
+      continue;
+    }
+    if (HOW_MUCH_IS.test(topic) && TIME_UNITS.has(unit)) continue;
     if (unit && asks !== null && cost !== MONEY.has(unit) && (cost || many)) {
       continue;
     }
     if (howTo) {
       const [first] = tokenize(statement.text);
-      if (!first || root(first) !== root(howTo[1].toLowerCase())) continue;
+      if (
+        !first ||
+        first.endsWith('ing') ||
+        root(first) !== root(howTo[1].toLowerCase())
+      )
+        continue;
     }
     return statement.text;
   }
@@ -506,8 +576,12 @@ function beside({ text, amount, own }, words) {
 }
 
 /** Whether a statement speaks of paying, or of refunds, as the topic does. */
-function tellsOf({ maybe, amount }, word, asks) {
+function tellsOf({ maybe, amount, text }, word, asks) {
   if (maybe.includes(word)) return true;
+  // "Transfers cost nothing"
+  if (word === FREE && /\b(?:nothing|no\s+(?:charge|fee|cost))\b/i.test(text)) {
+    return true;
+  }
   // "how much Basic pays for theft"
   return PAYS.has(word) && asks === 'amount' && amount !== null;
 }
