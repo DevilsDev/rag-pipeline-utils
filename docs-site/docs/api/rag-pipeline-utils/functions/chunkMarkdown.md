@@ -16,7 +16,10 @@ A chunk never spans two sections. Each chunk starts with the headings
 above it (for example `# Leave policy` then `## Vacation`), so a chunk
 read on its own still says what it is about. Fenced code blocks and
 tables are kept whole when they fit; a table that does not fit is cut
-between rows and each piece repeats the header row, and a code block that
+between rows and each piece repeats the header row, the row that names
+its group ("Premium policy" with no other cells) and a short line above
+the table. A list that does not fit repeats the line that introduces it
+("The Premium policy covers:"). A code block that
 does not fit is cut between lines and each piece keeps its fences. Text
 that does not fit is cut at paragraph, line, sentence and word breaks.
 YAML front matter is dropped.

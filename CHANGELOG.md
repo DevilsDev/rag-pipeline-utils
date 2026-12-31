@@ -16,6 +16,77 @@ page.
 
 ## [Unreleased]
 
+- **Ingest PDF files again** after upgrading, and any file with a table or list
+  longer than a chunk. An index built by an earlier version keeps the old
+  chunks, so the fixes below don't reach it. The MCP server reads its folder
+  at each start and needs nothing.
+
+### Fixed
+
+- **An amount in a PDF keeps its owner over a page break.** When a policy was
+  named on one page and its amounts were on the next, `checkAnswer` passed the
+  amount for the wrong policy and flagged the right one. A page now starts
+  with what it goes on with from the page before:
+
+  - the headings above it, read from the size and font of the text;
+  - the table's name, its column names and the row that names the group
+    ("Premium policy" above its rows), whether or not the page repeats the
+    column names, and also when a note, a footer or up to two pages of text
+    without a table are between its parts;
+  - the name in the page header, when each part of the file has its own;
+  - the line that introduces a list ("The Premium policy covers:").
+
+  A sentence or a table row that the page break cuts in two is whole again.
+
+- **A long table or list keeps its owner when it is split into chunks**, in
+  every format: each piece repeats the short line above the table, the row
+  that names the group, or the line that introduces the list. A caption
+  ("Table 2. Limits of the Premium policy.") is not split from its table.
+- **More layouts of PDF tables are read as tables**: column names over several
+  lines or over several columns ("Premium" above "Limit" and "Excess"), a policy
+  name given once in the first column or in the middle of a row of its own, a
+  currency sign apart from its amount, a table that goes on with its columns at
+  other positions or with a column more, a table drawn with dots, dashes or
+  bars, names that reach under the next column, column names on different
+  heights, a year over two columns, a title right above the column names, lists
+  side by side with or without column names, also with their rows at different
+  heights, two tables right under each other, "Old" and "New" under each year,
+  rows named by a date and a time, a table drawn with colons whose first column
+  names a block of rows, a column of units without a name, a row's name on
+  two lines ("Interest receivable on" above "other assets"), lists side
+  by side whose names are repeated ("code | name | code | name"), numbers as column
+  names ("Hours | 12 | 24 | 36"), and rows whose cells are each in the middle of
+  the row's height. Columns whose names
+  can't be told apart get empty names, with the header as text above the table.
+- The header of a page is no longer added to the last amounts of a table on the
+  page before.
+- A long name that nearly touches the next column no longer makes the whole
+  table of a PDF load as running text.
+- The items of a bulleted list in a PDF are no longer read as a table.
+- A line with the page number ("Report 12 … Page 5 of 9") is no longer read as a
+  row of the table next to it.
+- A short last page of a table (under 50 characters) is indexed. It was left
+  out as a page with too little text.
+
+### Changed
+
+- Chunks of a PDF with headings start with those headings and are up to 1,000
+  characters, as for Markdown, HTML and Word files. Page headers and footers
+  come after the page's text. PDF pages of plain text give the same chunks as
+  before.
+
+### Known gaps
+
+- Many tables in real reports still stay plain text, so their right amounts can
+  be flagged: of 1,028 tables with amounts in 1,082 public reports, 600 are
+  read. The others have merged cells between their rows, text beside the table, text
+  printed over other text, or no column names.
+- `checkAnswer` doesn't read a caption of more than 14 words as the name of its
+  table.
+- Nothing is carried over a page without text that isn't empty, such as a scan.
+- A heading in the same font and size as the text is only seen when it is in
+  capitals.
+
 ## [4.7.2] - 2026-12-31
 
 A patch release. No API is removed and no config needs to change. Some verdicts

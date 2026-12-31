@@ -461,6 +461,8 @@ describe("package", () => {
       "lib/check-worker.js",
       "lib/documents.js",
       "lib/library.js",
+      "lib/pdf-page-content.js",
+      "lib/pdf-structure.js",
       "lib/pdf-tables.js",
       "lib/server.js",
       "lib/tables.js",
