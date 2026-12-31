@@ -81,6 +81,12 @@ const AMOUNTS = [
     "The joining fee for Bronze is $25.",
   ],
   [
+    "HTML entities in a name",
+    "<h2>Opening hours</h2><p>Shop: <b>09:00</b> to 18:00</p><p>Caf&eacute;: <b>10:30</b> to 16&#58;00</p>",
+    "The café closes at 16:00.",
+    "The café opens at 09:00.",
+  ],
+  [
     "a table under a caption",
     "Table 1: Bronze\n\n| Joining fee | Guest fee |\n| --- | --- |\n| $30 | $8 |\n\nTable 2: Silver\n\n| Joining fee | Guest fee |\n| --- | --- |\n| $25 | $5 |",
     "The guest fee for Silver is $5.",

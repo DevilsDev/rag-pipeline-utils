@@ -90,7 +90,42 @@ const ENTITIES = {
   pound: '£',
   ndash: '–',
   mdash: '—',
+  apos: "'",
+  lsquo: '‘',
+  rsquo: '’',
+  ldquo: '“',
+  rdquo: '”',
+  hellip: '…',
+  middot: '·',
+  bull: '•',
+  deg: '°',
+  yen: '¥',
+  cent: '¢',
+  times: '×',
+  szlig: 'ß',
+  oslash: 'ø',
+  aelig: 'æ',
 };
+// "&eacute;": a letter and its accent
+const ACCENTS = {
+  grave: '\u0300',
+  acute: '\u0301',
+  circ: '\u0302',
+  tilde: '\u0303',
+  uml: '\u0308',
+  ring: '\u030a',
+  cedil: '\u0327',
+};
+const ENTITY =
+  /&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z])(grave|acute|circ|tilde|uml|ring|cedil)|([a-z]{2,6}));/gi;
+
+/** The character an HTML entity stands for; an unknown one as it is. */
+function decoded(whole, decimal, hex, letter, accent, name) {
+  if (letter) return (letter + ACCENTS[accent.toLowerCase()]).normalize('NFC');
+  if (name) return ENTITIES[name.toLowerCase()] ?? whole;
+  const code = decimal ? Number(decimal) : parseInt(hex, 16);
+  return code > 31 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+}
 
 /** A text with HTML tables, headings and lists, as Markdown. */
 function fromHtml(text) {
@@ -106,9 +141,7 @@ function fromHtml(text) {
     .replace(/<\/(?:h[1-6]|caption|p|div|ul|ol|dl|dd|section)\s*>/gi, '\n\n')
     .replace(/<br\b[^<>]*>/gi, '\n')
     .replace(/<\/?[a-z][^<>]*>/gi, ' ')
-    .replace(/&(nbsp|amp|lt|gt|quot|euro|pound|ndash|mdash);/gi, (_, name) => {
-      return ENTITIES[name.toLowerCase()];
-    })
+    .replace(ENTITY, decoded)
     .replace(/^[ \t]+(?=\||#|- )/gm, '');
 }
 
