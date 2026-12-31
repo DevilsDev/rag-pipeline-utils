@@ -4,16 +4,19 @@
  * Reads a folder into passages. The file types and their handling follow
  * the rag-pipeline-utils loaders that `rag-pipeline ingest` uses: Markdown
  * and Word (.docx) by section, each passage starting with the headings above
- * it, HTML as its visible text, CSV one
- * passage per row, plain text as is, and PDF one page at a time (each
+ * it, HTML as its visible text (by section when it has tables), CSV one
+ * passage per row with the column names, plain text as is, and PDF one page at a time (each
  * passage keeps its page); prose without headings is split into
  * sentence chunks of up to 500 characters with the library's
- * ChunkingEngine. Other files are skipped.
+ * ChunkingEngine. Tables in HTML, Word and PDF files become Markdown
+ * tables, so an amount keeps its row and column. Other files are skipped.
  */
 
 const fs = require("fs");
 const path = require("path");
 const { ChunkingEngine, chunkMarkdown } = require("./library");
+const { csvPassages, csvDelimiter, tableMarkdown } = require("./tables");
+const { textWithTables } = require("./pdf-tables");
 
 const SUPPORTED_EXTENSIONS = [
   ".md",
@@ -144,11 +147,119 @@ function bodyOf(html) {
   return end === -1 ? null : html.slice(start + 1, end);
 }
 
+/** The HTML of a document that is visible: no head, scripts or styles. */
+const visibleHtml = (html) => stripHidden(stripComments(bodyOf(html) ?? html));
+const inline = (html) => plainText(html).replace(/\s+/g, " ").trim();
+
 /** Visible text of an HTML document: no head, scripts, styles or tags. */
-function htmlText(html) {
-  const body = bodyOf(html);
-  const text = stripHidden(stripComments(body ?? html));
-  return plainText(text).replace(/\s+/g, " ").trim();
+const htmlText = (html) => inline(visibleHtml(html));
+
+/** The number an attribute such as colspan gives, or 1. */
+function spanOf(tag, name) {
+  const match = new RegExp(`\\s${name}\\s*=\\s*["']?(\\d{1,5})`, "i").exec(tag);
+  if (!match) return 1;
+  // rowspan="0" goes on to the end of the table
+  return Number(match[1]) || (name === "rowspan" ? Infinity : 1);
+}
+
+/**
+ * The rows and caption of a table without tables in it, from its HTML.
+ * Reads the tags one by one, so a missing `</td>` or `</tr>` is no problem.
+ */
+function htmlRows(html) {
+  const rows = [];
+  let caption = "";
+  let inHead = false;
+  let open = null; // the cell or caption being read: { from, cell? }
+  const close = (at) => {
+    if (!open) return;
+    const text = inline(html.slice(open.from, at));
+    if (open.cell) open.cell.text = text;
+    else caption = text;
+    open = null;
+  };
+  const tags = /<(\/?)(tr|t[dh]|thead|tbody|tfoot|caption)\b[^<>]*>/gi;
+  for (let tag; (tag = tags.exec(html)) !== null; ) {
+    const name = tag[2].toLowerCase();
+    close(tag.index);
+    if (tag[1]) {
+      if (name === "thead") inHead = false;
+    } else if (name === "tr") rows.push([]);
+    else if (name === "td" || name === "th") {
+      const cell = {
+        text: "",
+        header: name === "th" || inHead,
+        colSpan: spanOf(tag[0], "colspan"),
+        rowSpan: spanOf(tag[0], "rowspan"),
+      };
+      if (rows.length === 0) rows.push([]);
+      rows[rows.length - 1].push(cell);
+      open = { from: tags.lastIndex, cell };
+    } else if (name === "caption") open = { from: tags.lastIndex };
+    else inHead = name === "thead";
+  }
+  close(html.length);
+  return { rows, caption };
+}
+
+/**
+ * The passages of an HTML page. A page with tables of data is read as
+ * Markdown, with its headings and tables; a table that holds a table, a
+ * heading or a form lays out the page and is read as text, as HTMLLoader
+ * does.
+ */
+function htmlPassages(raw) {
+  const html = visibleHtml(raw);
+  const blocks = [];
+  let tables = 0;
+  let headings = 0;
+  // The text between tables, with its headings on lines of their own
+  const addText = (part) => {
+    const heading = /<h([1-6])\b[^<>]*>/gi;
+    let pos = 0;
+    for (let open; (open = heading.exec(part)) !== null; ) {
+      const closer = new RegExp(`</h${open[1]}\\s*>`, "gi");
+      closer.lastIndex = heading.lastIndex;
+      const end = closer.exec(part);
+      if (!end) break;
+      blocks.push(inline(part.slice(pos, open.index)));
+      const text = inline(part.slice(heading.lastIndex, end.index));
+      if (text) {
+        headings += 1;
+        blocks.push(`${"#".repeat(Number(open[1]))} ${text}`);
+      }
+      pos = heading.lastIndex = closer.lastIndex;
+    }
+    blocks.push(inline(part.slice(pos)));
+  };
+  const tags = /<(\/?)table\b[^<>]*>/gi;
+  let pos = 0;
+  let open = null;
+  for (let tag; (tag = tags.exec(html)) !== null; ) {
+    if (!tag[1]) {
+      open = { at: tag.index, from: tags.lastIndex, tag: tag[0] };
+      continue;
+    }
+    if (!open) continue;
+    const inside = html.slice(open.from, tag.index);
+    const layout =
+      /\srole\s*=\s*["']?(?:presentation|none)\b/i.test(open.tag) ||
+      /<(?:h[1-6]|form)\b/i.test(inside);
+    const { rows, caption } = layout ? { rows: [] } : htmlRows(inside);
+    const table = tableMarkdown(rows, caption);
+    if (table) {
+      addText(html.slice(pos, open.at));
+      blocks.push(table);
+      tables += 1;
+      pos = tags.lastIndex;
+    }
+    open = null;
+  }
+  if (tables === 0) return chunk(inline(html));
+  addText(html.slice(pos));
+  return chunkMarkdown(blocks.filter(Boolean).join("\n\n"), {
+    chunkSize: headings > 0 ? 1000 : 500,
+  }).map((c) => c.text);
 }
 
 /**
@@ -171,42 +282,84 @@ function elementText(element) {
   return (element.children || []).map(elementText).join("");
 }
 
+/** Heading level 1 to 6 of a paragraph styled "Heading N", else 0. */
+function headingLevel(paragraph) {
+  const name = paragraph.styleName || paragraph.styleId || "";
+  const match = /^heading\s*([1-6])$/i.exec(name.trim());
+  return match ? Number(match[1]) : 0;
+}
+
+/** The elements of one type under an element, not looking inside them. */
+function childrenOfType(element, type) {
+  return (element.children || []).flatMap((child) =>
+    child.type === type ? [child] : childrenOfType(child, type),
+  );
+}
+
 /**
- * A Word document's paragraphs as Markdown, with its headings (styles
- * Heading 1 to 6), or null without any: as DOCXLoader reads it.
+ * A Word table as Markdown, or null when it lays out text: it holds a
+ * table or a heading, or has fewer than two rows or columns.
  */
-function headingsMarkdown(document) {
+function wordTable(table) {
+  if (childrenOfType(table, "table").length > 0) return null;
+  if (childrenOfType(table, "paragraph").some(headingLevel)) return null;
+  return tableMarkdown(
+    childrenOfType(table, "tableRow").map((row) =>
+      childrenOfType(row, "tableCell").map((cell) => ({
+        text: childrenOfType(cell, "paragraph").map(elementText).join(" "),
+        header: row.isHeader === true,
+        colSpan: cell.colSpan,
+        rowSpan: cell.rowSpan,
+      })),
+    ),
+  );
+}
+
+/**
+ * A document's headings, paragraphs and tables as Markdown, from mammoth's
+ * document tree, or null when it has no headings (Word styles Heading 1 to
+ * 6) and no tables of data.
+ * @param {object} document - The tree mammoth passes to transformDocument
+ * @returns {{markdown: string, headings: number}|null}
+ */
+function readDocument(document) {
   const blocks = [];
   let headings = 0;
+  let tables = 0;
   const visit = (element) => {
-    if (element.type !== "paragraph") {
-      (element.children || []).forEach(visit);
+    if (element.type === "table") {
+      const table = wordTable(element);
+      if (table) {
+        tables += 1;
+        blocks.push(table);
+        return;
+      }
+    }
+    if (element.type === "paragraph") {
+      const text = elementText(element).replace(/\s+/g, " ").trim();
+      if (!text) return;
+      const level = headingLevel(element);
+      if (level) headings += 1;
+      blocks.push(level ? `${"#".repeat(level)} ${text}` : text);
       return;
     }
-    const text = elementText(element).replace(/\s+/g, " ").trim();
-    if (!text) return;
-    const name = element.styleName || element.styleId || "";
-    const level = /^heading\s*([1-6])$/i.exec(name.trim());
-    if (level) headings += 1;
-    blocks.push(level ? `${"#".repeat(Number(level[1]))} ${text}` : text);
+    (element.children || []).forEach(visit);
   };
   visit(document);
-  return headings > 0 ? blocks.join("\n\n") : null;
+  return headings + tables > 0
+    ? { markdown: blocks.join("\n\n"), headings }
+    : null;
 }
 
 const READERS = {
   ".md": markdownPassages,
-  ".html": (raw) => chunk(htmlText(raw)),
+  ".html": htmlPassages,
   ".csv": (raw) => {
     const { parse } = require("csv-parse/sync");
-    const records = parse(
-      raw.replace(/^\uFEFF/, "").replace(/\r\n|\r/g, "\n"),
-      {
-        columns: true,
-        skip_empty_lines: true,
-      },
+    const text = raw.replace(/^\uFEFF/, "").replace(/\r\n|\r/g, "\n");
+    return csvPassages(
+      parse(text, { delimiter: csvDelimiter(text), skip_empty_lines: true }),
     );
-    return records.map((record) => Object.values(record).join(" "));
   },
   ".txt": (raw) => chunk(raw),
 };
@@ -220,39 +373,53 @@ READERS[".htm"] = READERS[".html"];
 const BINARY_READERS = {
   // unpdf is ESM only, so it is imported, not required.
   ".pdf": async (buffer) => {
-    const { extractText, getDocumentProxy } = await import("unpdf");
+    const { getDocumentProxy } = await import("unpdf");
     const pdf = await getDocumentProxy(new Uint8Array(buffer));
-    let pages;
+    const pages = [];
     try {
-      ({ text: pages } = await extractText(pdf, { mergePages: false }));
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const page = await pdf.getPage(n);
+        const content = await page.getTextContent();
+        const items = content.items.filter((item) => item.str != null);
+        pages.push({
+          text: items
+            .map((item) => item.str + (item.hasEOL ? "\n" : ""))
+            .join("")
+            .replace(/\s+/g, " ")
+            .trim(),
+          tables: textWithTables(items, pages[n - 2]?.tables?.last),
+        });
+      }
     } finally {
       await pdf.destroy?.();
     }
     let remaining = MAX_TEXT_LENGTH;
-    return pages.flatMap((pageText, i) => {
-      const text = String(pageText || "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, Math.max(0, remaining));
+    return pages.flatMap(({ text: full, tables }, i) => {
+      const text = full.slice(0, Math.max(0, remaining));
       remaining -= text.length;
-      return text ? chunk(text).map((c) => ({ text: c, page: i + 1 })) : [];
+      if (!text) return [];
+      const chunks =
+        tables && text.length === full.length
+          ? chunkMarkdown(tables.text, { chunkSize: 500 }).map((c) => c.text)
+          : chunk(text);
+      return chunks.map((c) => ({ text: c, page: i + 1 }));
     });
   },
   ".docx": async (buffer) => {
     const mammoth = require("mammoth");
-    let markdown = null;
+    let read = null;
     await mammoth.convertToHtml(
       { buffer },
       {
         transformDocument: (document) => {
-          markdown = headingsMarkdown(document);
+          read = readDocument(document);
           return document;
         },
       },
     );
-    if (markdown) {
-      return chunkMarkdown(markdown.slice(0, MAX_TEXT_LENGTH), {
-        chunkSize: 1000,
+    if (read) {
+      return chunkMarkdown(read.markdown.slice(0, MAX_TEXT_LENGTH), {
+        chunkSize: read.headings > 0 ? 1000 : 500,
       }).map((c) => ({ text: c.text }));
     }
     const { value } = await mammoth.extractRawText({ buffer });

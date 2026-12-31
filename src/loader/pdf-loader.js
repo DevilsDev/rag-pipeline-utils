@@ -6,6 +6,7 @@ const fs = require('fs/promises');
 const path = require('path');
 const { missingPeer } = require('../utils/optional-peer');
 const { inspectPages, closePdf } = require('./pdf-page-content');
+const { textWithTables } = require('./pdf-tables');
 
 const UNPDF_HINT =
   'PDFLoader: loading .pdf files needs unpdf, an optional peer dependency. ' +
@@ -64,20 +65,27 @@ function bodyChars(items, page) {
 }
 
 // The text of one page, as unpdf's extractText gives it but with whitespace
-// collapsed, and how much of it is between the header and the footer
-async function readPage(pdf, pageNumber) {
+// collapsed, how much of it is between the header and the footer, and the
+// text with its tables as Markdown (null without tables). `before` is what the
+// page before gave for its tables: a table can go on over the page
+async function readPage(pdf, pageNumber, before) {
   const page = await pdf.getPage(pageNumber);
   const content = await page.getTextContent();
   const items = content.items.filter((item) => item.str != null);
   const text = collapse(
     items.map((item) => item.str + (item.hasEOL ? '\n' : '')).join(''),
   );
-  return { text, body: bodyChars(items, page) };
+  return {
+    text,
+    body: bodyChars(items, page),
+    tables: textWithTables(items, before?.last),
+  };
 }
 
 /**
  * PDFLoader reads the text layer of a PDF, one document per page, so every
- * chunk knows the page it came from. Scanned pages without a text layer
+ * chunk knows the page it came from. A table whose rows and columns line up
+ * clearly becomes a Markdown table. Scanned pages without a text layer
  * yield no chunks: run OCR on them first. Each page entry gives its length
  * in characters, whitespace collapsed (`metadata.chars`), and says whether
  * it had no text (`metadata.noText`), so callers can report those pages and
@@ -127,7 +135,7 @@ class PDFLoader {
     try {
       for (let page = 1; page <= pdf.numPages; page++) {
         try {
-          pages.push(await readPage(pdf, page));
+          pages.push(await readPage(pdf, page, pages[page - 2]?.tables));
         } catch (error) {
           throw readError(filePath, page, error);
         }
@@ -144,7 +152,7 @@ class PDFLoader {
       if (body < MIN_BODY_CHARS) toInspect.set(i + 1, text.length);
     });
     const seen = await inspectPages(unpdf, raw, toInspect);
-    return pages.map(({ text: full }, i) => {
+    return pages.map(({ text: full, tables }, i) => {
       const text = full.slice(0, Math.max(0, remaining));
       remaining -= text.length;
       const metadata = { page: i + 1, chars: full.length };
@@ -162,9 +170,25 @@ class PDFLoader {
       return {
         metadata,
         text: full,
-        chunk: () => this._chunkText(text),
+        // A page the cap cuts keeps its plain text
+        chunk: () =>
+          tables && text.length === full.length
+            ? this._chunkTables(tables.text)
+            : this._chunkText(text),
       };
     });
+  }
+
+  /**
+   * Chunk the text of a page with tables: a table stays whole when it fits,
+   * and each piece of a longer one repeats the column names
+   * @param {string} markdown
+   * @param {number} maxLen
+   * @returns {string[]}
+   */
+  _chunkTables(markdown, maxLen = 500) {
+    const { chunkMarkdown } = require('../chunking/strategies/markdown');
+    return chunkMarkdown(markdown, { chunkSize: maxLen }).map((c) => c.text);
   }
 
   /**
