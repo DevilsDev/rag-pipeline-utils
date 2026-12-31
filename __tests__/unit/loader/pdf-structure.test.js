@@ -143,6 +143,203 @@ describe("the owner of an amount is on the page before", () => {
   });
 });
 
+describe("layouts around a table", () => {
+  const LONG = [FILLER, FILLER, { text: FILLER, gap: 40 }];
+  const both = (title) => [
+    title("Standard"),
+    HEADER,
+    ...STANDARD,
+    ...LONG,
+    title("Premium"),
+    HEADER,
+    ...PREMIUM,
+  ];
+
+  test.each([
+    ["a caption", "", (p) => `Table 1. Limits and excess of the ${p} policy.`],
+    [
+      "a long title",
+      "**",
+      (p) => `Limits and excess for all members on the ${p} policy`,
+    ],
+  ])("%s names the table under it", async (_, mark, title) => {
+    const [{ markdown }] = markdownOf(both(title));
+    expect(markdown).toContain(
+      `${title("Premium").replace(/\.$/, "")}${mark}\n\n| Coverage |`,
+    );
+    await expectOwner(markdown, RIGHT, SWAPPED);
+  });
+
+  const start = [
+    heading("Standard policy"),
+    HEADER,
+    ...STANDARD,
+    heading("Premium policy"),
+    HEADER,
+    PREMIUM[0],
+  ];
+  test.each([
+    ["a note under the first part", [[...start, "* Per year and household."]]],
+    ["a page of text between", [start, [FILLER, FILLER, FILLER]]],
+    ["a page with a heading between", [start, [heading("Notice"), FILLER]]],
+  ])("a table goes on after %s", async (_, before) => {
+    for (const header of [[], [HEADER]]) {
+      const pages = markdownOf(...before, [...header, ...PREMIUM.slice(1)]);
+      const contents = pages.filter(Boolean).map((p) => p.markdown);
+      expect(contents[contents.length - 1]).toMatch(/^# Premium policy\n\n\|/);
+      await expectOwner(contents, RIGHT, SWAPPED);
+    }
+  });
+
+  test("the same rows after a page between are another table", () => {
+    const pages = markdownOf(
+      [heading("Standard policy"), HEADER, ...STANDARD],
+      [heading("Premium policy"), FILLER],
+      [HEADER, ...PREMIUM],
+    );
+    expect(pages[2].markdown).toMatch(/^# Premium policy\n\n\| Coverage/);
+  });
+
+  test("a name given once in the first column holds for the rows under it", async () => {
+    const named = (name, rows) =>
+      rows.map((row, i) => [i === 0 ? name : "", ...row]);
+    const [first, second] = markdownOf(
+      [
+        ["Policy", ...HEADER],
+        ...named("Standard", STANDARD),
+        ...named("Premium", PREMIUM).slice(0, 2),
+      ],
+      [["", ...PREMIUM[2]]],
+    );
+    expect(second.markdown).toContain("| Premium | Storm | 3,000 euros |");
+    await expectOwner([first.markdown, second.markdown], RIGHT, SWAPPED);
+  });
+
+  test("names of groups in a table with rows as close as lines", async () => {
+    const close = (rows) => rows.map((text) => ({ text, gap: 13 }));
+    const [{ markdown }] = markdownOf(
+      close([
+        HEADER,
+        ["Standard policy"],
+        ...STANDARD,
+        ["Premium policy"],
+        ...PREMIUM,
+      ]),
+    );
+    expect(markdown).toContain("| Premium policy |  |  |");
+    await expectOwner(markdown, RIGHT, SWAPPED);
+  });
+
+  test("a policy named only in the page header", async () => {
+    const pages = [
+      ["Standard policy", STANDARD],
+      ["Premium policy", PREMIUM],
+    ].map(([name, rows]) => [
+      ...page([{ text: name, size: 8, gap: 0 }], { top: 780 }),
+      ...page([FILLER, HEADER, ...rows, FILLER]),
+    ]);
+    const read = pagesAsMarkdown(pages);
+    expect(read[1].markdown).toMatch(/^# Premium policy\n/);
+    await expectOwner(
+      read.map((p) => p.markdown),
+      RIGHT,
+      SWAPPED,
+    );
+  });
+});
+
+describe("column names in PDF tables", () => {
+  // Cells as [text, left, right] on lines from the top of a page
+  const placed = (lines) =>
+    lines.flatMap(({ gap = 20, cells }, i) =>
+      cells.map(([str, x, end]) => ({
+        str,
+        fontName: "body",
+        transform: [
+          10,
+          0,
+          0,
+          10,
+          x,
+          700 -
+            lines.slice(0, i + 1).reduce((sum, l) => sum + (l.gap ?? 20), 0),
+        ],
+        width: end - x,
+        hasEOL: true,
+      })),
+    );
+  const row = (name, ...amounts) => ({
+    cells: [
+      [name, 50, 90],
+      ...amounts.map((a, i) => [a, 160 + i * 80, 200 + i * 80]),
+    ],
+  });
+  const rows = [
+    row("Theft", "500", "50", "900", "20"),
+    row("Glass", "150", "80", "400", "30"),
+    row("Storm", "700", "90", "800", "40"),
+  ];
+  const tableOf = (lines) => pagesAsMarkdown([placed(lines)])[0].markdown;
+
+  test("a name over several columns is part of each one's name", () => {
+    const text = tableOf([
+      {
+        cells: [
+          ["Standard", 190, 250],
+          ["Premium", 350, 410],
+        ],
+      },
+      { ...row("Cover", "Limit", "Excess", "Limit", "Excess"), gap: 12 },
+      ...rows,
+    ]);
+    expect(text).toContain(
+      "| Cover | Standard Limit | Standard Excess | Premium Limit | Premium Excess |",
+    );
+    expect(text).toContain("| Theft | 500 | 50 | 900 | 20 |");
+  });
+
+  test("columns that can't be told apart get no name", () => {
+    const text = tableOf([
+      {
+        cells: [
+          ["Standard", 190, 250],
+          ["Premium", 350, 410],
+        ],
+      },
+      { ...row("Cover", "Limit", "Limit", "Limit", "Limit"), gap: 12 },
+      ...rows,
+    ]);
+    expect(text).not.toMatch(/\| (Standard|Premium) Limit \|/);
+    expect(text).toContain("|  |  |  |  |  |\n| --- |");
+    expect(text).toContain("| Theft | 500 | 50 | 900 | 20 |");
+  });
+
+  test("a currency sign in a column of its own stays with its amount", () => {
+    const money = (name, limit, excess) => ({
+      cells: [
+        [name, 50, 90],
+        ["$", 160, 166],
+        [limit, 185, 205],
+        ["$", 260, 266],
+        [excess, 285, 305],
+      ],
+    });
+    const text = tableOf([
+      {
+        cells: [
+          ["Cover", 50, 90],
+          ["Limit", 180, 205],
+          ["Excess", 270, 305],
+        ],
+      },
+      money("Theft", "500", "50"),
+      money("Glass", "150", "80"),
+      money("Storm", "700", "90"),
+    ]);
+    expect(text).toContain("| Theft | $500 | $50 |");
+  });
+});
+
 describe("headings", () => {
   test("are read from size and font, and end where the next one starts", () => {
     const [first, second] = markdownOf(

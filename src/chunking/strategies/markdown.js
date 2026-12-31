@@ -163,12 +163,17 @@ function isGroupRow(row) {
   );
 }
 
+// "Table 2. Limits of the Premium policy, in euros."
+const CAPTION = /^[*_]*(?:table|tab\.|schedule|exhibit)\s+[\dA-Z][\w.-]*/i;
+
 /**
  * Whether a paragraph names or introduces the block under it: "Premium
  * policy" above a table, "The Premium policy covers:" above a list.
  */
 function leadsTo(block, next) {
-  if (block.type !== 'text' || !next || block.text.length > 160) return false;
+  if (block.type !== 'text' || !next || block.text.length > 300) return false;
+  if (next.type === 'table' && CAPTION.test(block.text)) return true;
+  if (block.text.length > 160) return false;
   if (block.text.includes('\n') || LIST_ITEM.test(block.text)) return false;
   if (next.type === 'table') return !/[.!?;,][*_]*$/.test(block.text);
   return (

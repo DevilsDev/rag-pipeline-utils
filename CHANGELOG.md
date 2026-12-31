@@ -31,14 +31,23 @@ page.
   - the headings above it, read from the size and font of the text;
   - the table's name, its column names and the row that names the group
     ("Premium policy" above its rows), whether or not the page repeats the
-    column names;
+    column names, and also when a note, a footer or up to two pages of text
+    without a table are between its parts;
+  - the name in the page header, when each part of the file has its own;
   - the line that introduces a list ("The Premium policy covers:").
 
   A sentence or a table row that the page break cuts in two is whole again.
 
 - **A long table or list keeps its owner when it is split into chunks**, in
   every format: each piece repeats the short line above the table, the row
-  that names the group, or the line that introduces the list.
+  that names the group, or the line that introduces the list. A caption
+  ("Table 2. Limits of the Premium policy.") is not split from its table.
+- **More layouts of PDF tables are read as tables**: column names over several
+  lines or over several columns ("Premium" above "Limit" and "Excess"), a
+  policy name given once in the first column or in the middle of a row of its
+  own, a currency sign apart from its amount, and a table that goes on with its
+  columns at other positions. Columns whose names can't be told apart get empty
+  names, with the header as text above the table.
 - A short last page of a table (under 50 characters) is indexed. It was left
   out as a page with too little text.
 
@@ -51,9 +60,10 @@ page.
 
 ### Known gaps
 
-- A table that goes on over the page without its column names, with its columns
-  at other positions than before, stays plain text: its right amounts are
-  flagged, not passed for the wrong policy.
+- A PDF table with merged cells between its rows, or with text printed over
+  other text, stays plain text: its right amounts can be flagged.
+- `checkAnswer` doesn't read a caption of more than 14 words as the name of its
+  table.
 - Nothing is carried over a page without text that isn't empty, such as a scan.
 - A heading in the same font and size as the text is only seen when it is in
   capitals.

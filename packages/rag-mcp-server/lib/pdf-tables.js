@@ -43,9 +43,17 @@ function linesOf(items) {
   const lines = [];
   for (const piece of pieces) {
     const line = lines[lines.length - 1];
-    if (line && line.y - piece.y <= SAME_LINE * Math.min(line.size, piece.size))
+    const small = line && Math.min(line.size, piece.size);
+    const large = line && Math.max(line.size, piece.size);
+    // The "o" of "(°F)" set small above its line, or a small "2" under it
+    const raised = small < 0.75 * large && line.y - piece.y <= 0.6 * large;
+    if (line && (line.y - piece.y <= SAME_LINE * small || raised)) {
       line.pieces.push(piece);
-    else lines.push({ y: piece.y, size: piece.size, pieces: [piece] });
+      if (piece.size > line.size) {
+        line.y = piece.y;
+        line.size = piece.size;
+      }
+    } else lines.push({ y: piece.y, size: piece.size, pieces: [piece] });
   }
   for (const line of lines) {
     line.pieces.sort((p, q) => p.x - q.x);
@@ -54,10 +62,11 @@ function linesOf(items) {
     for (const piece of line.pieces) {
       const cell = line.cells[line.cells.length - 1];
       const gap = cell ? piece.x - cell.end : Infinity;
-      if (gap > CELL_GAP * line.size) {
+      const sign = cell && /^[$€£¥]$/.test(cell.text.trim()); // "$    79"
+      if (gap > CELL_GAP * line.size && !sign) {
         line.cells.push({ x: piece.x, end: piece.end, text: piece.str });
       } else {
-        cell.text += (gap > 0.15 * line.size ? ' ' : '') + piece.str;
+        cell.text += (gap > 0.15 * line.size && !sign ? ' ' : '') + piece.str;
         cell.end = Math.max(cell.end, piece.end);
       }
     }
@@ -70,14 +79,35 @@ function linesOf(items) {
 const atLeft = (line, left) =>
   line.cells.length === 1 && Math.abs(line.cells[0].x - left) < 2;
 
+/**
+ * Whether a line is a name across the table, for the rows under it: at the
+ * left, or in the middle with more space above than a cell's lines have.
+ */
+function isAcross(line, i, lines) {
+  if (line.cells.length > 1) return false;
+  const others = lines.filter((other) => other.cells.length > 1);
+  if (others.length === 0) return false;
+  const left = Math.min(...others.map((other) => other.cells[0].x));
+  if (atLeft(line, left)) return true;
+  const right = Math.max(...others.map((other) => other.cells.at(-1).end));
+  const [{ x, end }] = line.cells;
+  const next = lines[i + 1];
+  return (
+    isTitle(line) &&
+    Math.abs(x + end - left - right) < 0.05 * (right - left) &&
+    (i === 0 || (lines[i - 1].y - line.y) / line.size > TIGHT) &&
+    next?.cells.length > 1 &&
+    next.cells.slice(1).some((cell) => isValue(cell.text))
+  );
+}
+
 /** The left and right edge of each column, or null when they overlap. */
 function columnsOf(lines) {
   const rows = lines.filter((line) => line.cells.length > 1);
   if (rows.length === 0) return null;
-  const left = Math.min(...rows.map((line) => line.cells[0].x));
   // A name over the rows under it may be wider than its column
   const cells = lines
-    .filter((line) => line.cells.length > 1 || !atLeft(line, left))
+    .filter((line, i) => !isAcross(line, i, lines))
     .flatMap((line) => line.cells)
     .sort((p, q) => p.x - q.x);
   const columns = [];
@@ -96,8 +126,8 @@ function columnsOf(lines) {
 }
 
 /** Each line's text by column, "" where it has none. */
-function byColumn(line, columns) {
-  if (atLeft(line, columns[0].x)) {
+function byColumn(line, columns, across = atLeft(line, columns[0].x)) {
+  if (across) {
     return columns.map((_, c) => (c === 0 ? line.cells[0].text : ''));
   }
   return columns.map(
@@ -118,22 +148,96 @@ const isSpaced = (lines) =>
     .some((gap) => gap > TIGHT);
 
 /**
+ * Whether a line with only a first cell is a row of its own, not the rest
+ * of the cell above: that one had room for its first word.
+ */
+const startsNew = (line, above, next, column) =>
+  next !== undefined &&
+  next.cells.length > 1 &&
+  isTitle(line) &&
+  !/^\p{Ll}/u.test(line.cells[0].text) &&
+  above.cells[0].end +
+    0.6 * line.size * (line.cells[0].text.split(' ')[0].length + 1) <
+    column.end;
+
+/**
+ * Whether the same rows come again under other names: "Theft" and "Fire"
+ * under "Standard policy", then under "Premium policy".
+ */
+function hasSections(cells) {
+  const under = new Map(); // a row's name to the section it is in
+  let section = 0;
+  return cells.slice(1).some((row) => {
+    if (!row.slice(1).some(Boolean)) {
+      section += 1;
+      return false;
+    }
+    const before = under.get(row[0]);
+    under.set(row[0], section);
+    return row[0] !== '' && before > 0 && before < section;
+  });
+}
+
+/** Whether a line is a row of its own: a name and mostly amounts. */
+const hasAmounts = ([name, ...values]) => {
+  const filled = values.filter(Boolean);
+  return (
+    Boolean(name) &&
+    filled.length > 1 &&
+    filled.filter(isAmount).length > filled.length / 2
+  );
+};
+
+/** The lines of a run without those under its last row: a source, a footer. */
+function withoutFoot(run) {
+  const last = run.findLastIndex(
+    ({ cells }) =>
+      cells.length > 1 &&
+      cells.slice(1).filter((cell) => isValue(cell.text)).length >=
+        (cells.length - 1) / 2 &&
+      words(cells[0].text) <= 8 &&
+      !/^page\b/i.test(cells[1].text),
+  );
+  return last === -1 ? run : run.slice(0, last + 1);
+}
+
+/**
  * The rows of a table. A cell can take several lines, set closer together
  * than the rows are. Null when the rows can't be told apart.
  */
 function rowsOf(lines, columns, spaced = isSpaced(lines)) {
-  const cells = lines.map((line) => byColumn(line, columns));
+  const cells = lines.map((line, i) =>
+    byColumn(line, columns, isAcross(line, i, lines)),
+  );
   const gaps = gapsOf(lines);
   if (gaps.some((gap) => gap < 0.9)) return null; // cells centred in a row
   const tight = gaps.map((gap) => gap <= TIGHT);
   // Rows as close as lines, with or without more space under the header
   if (!spaced) {
-    const whole = (row, i) => row.slice(1).some(Boolean) || !tight[i];
-    return cells.slice(1).every(whole) ? cells : null;
+    const sections = hasSections(cells);
+    // "Consumption" closer under "Human Dom." than rows are: one name
+    const usual = median(gaps);
+    const isRest = (i) =>
+      i > 1 && !cells[i].slice(1).some(Boolean) && gaps[i - 1] < 0.95 * usual;
+    const whole = (row, i) =>
+      isRest(i + 1) ||
+      row.slice(1).some(Boolean) ||
+      !tight[i] ||
+      startsNew(lines[i + 1], lines[i], lines[i + 2], columns[0]) ||
+      (sections && lines[i + 2]?.cells.length > 1);
+    if (!cells.slice(1).every(whole)) return null;
+    return cells.reduce((rows, row, i) => {
+      if (isRest(i)) rows[rows.length - 1][0] += ` ${row[0]}`;
+      else rows.push(row);
+      return rows;
+    }, []);
   }
   const rows = [[cells[0]]];
   for (let i = 1; i < cells.length; i++) {
-    if (tight[i - 1]) rows[rows.length - 1].push(cells[i]);
+    // The first row can be as close to the column names as their lines are
+    const starts =
+      rows.length === 1 && hasAmounts(cells[i]) && !cells[0].some(isAmount);
+    if (tight[i - 1] && !starts) rows[rows.length - 1].push(cells[i]);
     else rows.push([cells[i]]);
   }
   // Two values above each other in one cell are two rows
@@ -164,7 +268,7 @@ const isGroup = (row) => row[0] !== '' && !row.slice(1).some(Boolean);
  * " | 150 euros | 400 euros" after "Glass | | ".
  */
 function endsRow(row, before) {
-  if (row[0] === '') return true;
+  if (row[0] === '') return isGroup(before) || !row.slice(1).every(Boolean);
   return (
     isGroup(row) &&
     !isGroup(before) &&
@@ -178,21 +282,166 @@ function endsRow(row, before) {
  * table that goes on over a page is read as a whole, so the rows of every
  * page have the same column names.
  * @param {object[][]} parts - Its lines, from linesOf, on each page
- * @returns {{header: string[], pages: string[][][], groups: string[]}|null}
+ * @returns {{header: string[], pages: string[][][], groups: string[], repeated: boolean[]}|null}
  *   `pages` has the rows on each page, without the column names, and
  *   `groups` the name in the table that the first of them come under, or ""
+ *   `repeated` says whether the page has the column names
  */
 function readTable(parts) {
-  const lines = parts.flat();
-  const columns = columnsOf(lines);
-  if (!columns) return null;
-  const spaced = parts.some(isSpaced);
-  const pages = parts.map((part) => rowsOf(part, columns, spaced));
+  const columns = columnsOf(parts.flat());
+  const table = columns && readRows(parts, columns);
+  if (table) return table;
+  return (parts.length > 1 && readMoved(parts)) || readTall(parts);
+}
+
+// A table set again on the next page can have its columns elsewhere
+function readMoved(parts) {
+  const own = parts.map(columnsOf);
+  if (own.some((c) => !c || c.length !== own[0]?.length)) return null;
+  const moved = readRows(parts, own[0], own);
+  return moved && sameKinds(moved.pages) ? moved : null;
+}
+
+/**
+ * A table with several lines of column names, some over more than one
+ * column: "2007" over "Limit | Excess". When it isn't clear what a name is
+ * over, the rows are read without column names, and `skipped` is how many
+ * lines above them stay text.
+ */
+function readTall(parts) {
+  const [first, ...rest] = parts;
+  const isRow = ({ cells }) =>
+    cells.length > 2 &&
+    /\p{L}/u.test(cells[0].text) &&
+    cells.slice(1).filter((cell) => isAmount(cell.text)).length >
+      (cells.length - 1) / 2;
+  const start = first.findIndex(isRow);
+  if (start < 1) return null;
+  const body = first.slice(start);
+  const columns = columnsOf([...body, ...rest.flat()]);
+  if (!columns || columns.length < 3) return null;
+  // The first of these lines may be a title or the page's header
+  let names = null;
+  let skipped = 0;
+  while (!names && skipped < start) {
+    names = columnNames(first.slice(skipped, start), columns);
+    if (!names) skipped += 1;
+  }
+  const header = names || columns.map(() => '');
+  const table = readRows([body, ...rest], columns, null, header);
+  return table && { ...table, skipped };
+}
+
+/** The names over each column, or null when that isn't clear. */
+function columnNames(lines, columns) {
+  const names = columns.map(() => []);
+  // A name is often wider than the amounts under it
+  const full = lines.find((line) => line.cells.length === columns.length);
+  const wider = columns.map(({ x, end }, c) =>
+    full && full.cells[c].x < end && full.cells[c].end > x
+      ? {
+          x: Math.min(x, full.cells[c].x),
+          end: Math.max(end, full.cells[c].end),
+        }
+      : { x, end },
+  );
+  const centre = ({ x, end }) => (x + end) / 2;
+  let groups = [{ from: 1, to: columns.length - 1 }];
+  for (const line of lines) {
+    let { cells } = line;
+    if (cells[0].end < columns[1].x && cells[0].x < columns[0].end) {
+      names[0].push(cells[0].text);
+      cells = cells.slice(1);
+    }
+    // One name over several columns is in their middle, and the names of
+    // the line are over all columns together
+    const over = [];
+    let from = 1;
+    for (const [i, cell] of cells.entries()) {
+      const next = cells[i + 1];
+      let to = from;
+      while (
+        to + 1 < columns.length &&
+        (!next ||
+          centre(columns[to + 1]) - centre(cell) <
+            centre(next) - centre(columns[to + 1]))
+      ) {
+        to += 1;
+      }
+      over.push({ cell, from, to });
+      from = to + 1;
+    }
+    const wide = over.filter(({ from: a, to: b }) => b > a);
+    const pitch = (columns.at(-1).end - columns[1].x) / (columns.length - 1);
+    const clear =
+      from === columns.length &&
+      over.every(({ cell, from: a, to: b }) => {
+        // "Limit" and "Excess" divide what "2007" is over, and don't cross it
+        if (!groups.some((g) => g.from <= a && b <= g.to)) return false;
+        const span = { x: columns[a]?.x, end: columns[b]?.end };
+        return Math.abs(centre(cell) - centre(span)) < 0.5 * pitch;
+      });
+    if (cells.length < columns.length - 1 && clear && wide.length > 0) {
+      groups = over;
+      for (const { cell, from: a, to: b } of over) {
+        for (let c = a; c <= b; c++) names[c].push(cell.text);
+      }
+      continue;
+    }
+    for (const cell of cells) {
+      // Over most of one column, and at most a little of the next
+      const share = ({ x, end }) =>
+        (Math.min(cell.end, end) - Math.max(cell.x, x)) / (end - x);
+      const under = wider.flatMap((c, n) => (share(c) > 0 ? [n] : []));
+      const most = Math.max(0, ...wider.map(share));
+      const main = under.filter((n) => share(wider[n]) > most / 2);
+      if (main.length === 1) under.splice(0, under.length, main[0]);
+      if (under.length !== 1) return null;
+      names[under[0]].push(cell.text);
+    }
+  }
+  const header = names.map((texts) => collapse(texts.join(' ')));
+  const own = header.slice(1);
+  // Each column has a name of its own
+  return own.every(Boolean) && new Set(own).size === own.length ? header : null;
+}
+
+/** "euros" for "1,500 euros": what a value has besides its number. */
+const kindOf = (cell) => cell.replace(/[\d.,\s]+/g, '').toLowerCase();
+
+/** Whether each page starts with full rows of the kinds that went before. */
+const sameKinds = (pages) =>
+  pages.slice(1).every((rows, i) => {
+    const before = pages[i].findLast((row) => row.every(Boolean));
+    const first = rows.find((row) => !isGroup(row));
+    return (
+      before &&
+      first?.every(Boolean) &&
+      first.every(
+        (cell, c) =>
+          isValue(cell) === isValue(before[c]) &&
+          (!isValue(cell) || kindOf(cell) === kindOf(before[c])),
+      )
+    );
+  });
+
+function readRows(parts, columns, own, known) {
+  // Rows as close as lines can still have space above a total
+  const read = (spaced) => readLines(parts, columns, own, known, spaced);
+  return (parts.some(isSpaced) && read(true)) || read(false);
+}
+
+function readLines(parts, columns, own, known, spaced) {
+  const pages = parts.map((part, i) =>
+    rowsOf(part, own ? own[i] : columns, spaced),
+  );
   if (pages.includes(null)) return null;
   if (pages.flat().length < 3) return null;
 
-  let header = pages[0][0];
-  if (!header.slice(1).some(isAmount)) {
+  let header = known || pages[0][0];
+  if (known) {
+    if (!pages[0][0].slice(1).some(Boolean)) return null;
+  } else if (!header.slice(1).some(isAmount)) {
     if (header.slice(1).some((cell) => !cell)) return null;
     pages[0] = pages[0].slice(1);
   } else if (columns.length === 2) {
@@ -201,11 +450,14 @@ function readTable(parts) {
   } else return null;
 
   const groups = [''];
+  const repeated = [false];
   let group = '';
   let before = null;
+  let name = '';
   for (const [i, rows] of pages.entries()) {
     if (i > 0) {
-      if (rows.length > 0 && repeats(rows[0], header)) rows.shift();
+      repeated[i] = rows.length > 0 && repeats(rows[0], header);
+      if (repeated[i]) rows.shift();
       // Other column names: another table
       else if (rows.length > 1 && !isGroup(rows[0]) && rows[0][0] !== '') {
         if (!rows[0].slice(1).some((cell) => isValue(cell) || !cell))
@@ -218,6 +470,12 @@ function readTable(parts) {
         );
       }
       groups[i] = rows.length > 0 && isGroup(rows[0]) ? '' : group;
+    }
+    // "Premium | Theft | 500 euros" and then " | Fire | 900 euros": a name
+    // given once holds for the full rows under it
+    for (const row of rows) {
+      if (row[0] !== '') name = isGroup(row) ? '' : row[0];
+      else if (name && row.slice(1).every(Boolean)) row[0] = name;
     }
     for (const row of rows) {
       if (row[0] === '') return null;
@@ -235,7 +493,7 @@ function readTable(parts) {
   const values = body.flatMap((row) => row.slice(1)).filter(Boolean);
   if (values.length === 0) return null;
   if (values.filter(isValue).length < values.length / 2) return null;
-  return { header, pages, groups };
+  return { header, pages, groups, repeated };
 }
 
 /** "Standard policy" above a table: a short line that isn't a sentence. */
@@ -262,11 +520,21 @@ const inOneCell = (line, run) =>
  */
 const namesGroup = (line, next, run) =>
   isTitle(line) &&
-  atLeft(line, Math.min(...run.map((l) => l.cells[0].x))) &&
+  isAcross(line, run.length, [...run, line, next].filter(Boolean)) &&
   next !== undefined &&
   next.level &&
   line.y - next.y <= MAX_ROW_GAP * line.size &&
   next.cells.slice(1).some((cell) => isValue(cell.text));
+
+/** Whether a line is the first of a cell with the rest on the next line. */
+const leads = (line, next) =>
+  next?.level &&
+  next.cells.length > 1 &&
+  line.cells[0].x > next.cells[0].end && // at the left it is a group's name
+  (line.y - next.y) / line.size <= TIGHT;
+
+// The title of another table, or what comes under one
+const BETWEEN = /^(?:(?:table|schedule|exhibit)\s+\d|(?:sources?|notes?):)/i;
 
 /** The runs of lines with two or more cells, and the lines of those cells. */
 function runsOf(lines) {
@@ -276,8 +544,16 @@ function runsOf(lines) {
     const above = lines[i - 1];
     const gap = above ? (above.y - line.y) / line.size : Infinity;
     const several = line.level && line.cells.length > 1;
-    if (run && several && gap <= MAX_ROW_GAP) run.push(line);
+    if (BETWEEN.test(line.cells[0].text)) run = null;
+    else if (run && several && gap <= MAX_ROW_GAP) run.push(line);
     else if (run && gap <= TIGHT && inOneCell(line, run)) run.push(line);
+    else if (
+      run &&
+      gap <= 2 &&
+      inOneCell(line, run) &&
+      leads(line, lines[i + 1])
+    )
+      run.push(line);
     else if (run && gap <= MAX_ROW_GAP && namesGroup(line, lines[i + 1], run)) {
       run.push(line);
     } else if (several) {
@@ -295,6 +571,9 @@ module.exports = {
   runsOf,
   readTable,
   isTitle,
+  isAcross,
+  withoutFoot,
+  hasAmounts,
   atLeft,
   MAX_ROW_GAP,
   collapse,

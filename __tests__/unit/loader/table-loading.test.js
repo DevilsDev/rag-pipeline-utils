@@ -219,9 +219,14 @@ describe("pagesAsMarkdown: PDF tables", () => {
     // Also after an empty page (null), not after one that may be a scan
     expect(second(place(TICKETS), null, place(more)).continuesTable).toBe(true);
     expect(second(place(TICKETS), [], place(more))).toBeNull();
-    // Not without the page before, or when the columns are elsewhere
+    // Also with its columns elsewhere, when the values are of the same kind
+    expect(second(place(TICKETS), place(more, { left: 120 }))).toEqual(
+      second(place(TICKETS), place(more)),
+    );
+    const other = more.map(([name], i) => [name, `${i + 2} km`, `${i} hours`]);
+    expect(second(place(TICKETS), place(other, { left: 120 }))).toBeNull();
+    // Not without the page before
     expect(second(place(more))).toBeNull();
-    expect(second(place(TICKETS), place(more, { left: 120 }))).toBeNull();
   });
 
   test("text that doesn't line up clearly stays as it is", () => {
@@ -234,7 +239,7 @@ describe("pagesAsMarkdown: PDF tables", () => {
       })),
     ).flat();
     expect(pageText(columns)).toBeUndefined();
-    // A header over two columns
+    // A header over two columns stays text, the names under it are clear
     const merged = place([["", "", ""], ...TICKETS], { top: 720 });
     merged.push({
       str: "Price in euros",
@@ -246,7 +251,9 @@ describe("pagesAsMarkdown: PDF tables", () => {
       transform: [10, 0, 0, 10, 50, 720],
       width: 20,
     });
-    expect(pageText(merged)).toBeUndefined();
+    expect(pageText(merged)).toBe(
+      `${markdown(TICKETS)}\n\nPrice in euros Line`,
+    );
     // Other text drawn between the cells
     const items = place(TICKETS);
     items.splice(4, 0, ...place([["A note"]], { top: 300 }));
