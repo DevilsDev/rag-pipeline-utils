@@ -51,14 +51,20 @@ page.
   applies to…"), are still taken at their word when that can't be told from
   the words.
 - **Amounts in more units are tied to what they belong to:** mg, ml, mm, km/h,
-  g/L, °C, kW, V, dB, yen and others, clock times, days of the year and plain
-  numbers. A year ("in 2024"), a code ("HX-200") or a letter ("Band A") is
-  part of what the amount belongs to.
+  g/L, l/min, °C, kW, V, dB, yen and others, clock times, days of the year,
+  "twice a day" and plain numbers. A year ("in 2024"), a code ("HX-200"), a
+  letter ("Band A") or a number ("Tier 2") is part of what the amount belongs
+  to, and "Nova 8 Max" is another product than "Nova 8".
+- **More layouts are read:** questions with their answers, one bold label per
+  line, tables under a caption, "respectively", lists in brackets, and sources
+  passed as JSON or HTML text.
 - **Correct "the documents don't say" answers are grounded** with
   `allowAbstention` in many more wordings: "The rules never mention…", "I
   wasn't able to find anything on…", "… is outside the scope of the handbook",
-  "It isn't stated whether…".
-
+  "It isn't stated whether…". A claim about something else, such as "There is
+  no information desk" or "The menu leaves out pork", no longer counts as one.
+- **Something the sources rule out can't be granted.** "Electricity is
+  included in the rent" is unsupported when a source says it isn't.
 - **The MCP server keeps headings.** Passages from Markdown and Word files
   now follow the sections, each starting with the headings above it, as with
   `loadDocuments`. `check_answer` flags an amount from another section, which

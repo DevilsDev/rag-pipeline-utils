@@ -17,6 +17,7 @@ const {
   STOPWORDS,
 } = require('../evaluate/scoring');
 const { normalizeText } = require('../evaluate/normalize-text');
+const { readable } = require('./layouts');
 const { UNIT_WORDS, numberOf, root, stem } = require('./claim-words');
 
 const NUMBER_WORD =
@@ -25,8 +26,13 @@ const UNIT =
   '(?:days?|nights?|weeks?|months?|years?|hours?|hrs?|minutes?|mins?|seconds?|secs?|euros?|eur|dollars?|usd|pounds?|gbp|francs?|chf|yen|jpy|rupees?|inr|yuan|cny|kron(?:er|or|a|e)|sek|nok|dkk|zloty|pln|cad|aud|nzd|cents?|pence|percent|points?|' +
   'mgperkg|mlperkg|gperl|mgperl|kmh|db|decibels?|mph|km|kilomet(?:er|re)s?|cm|centimet(?:er|re)s?|mm|millimet(?:er|re)s?|m|met(?:er|re)s?|miles?|yards?|feet|foot|ft|inch(?:es)?|' +
   'kg|kilograms?|kilos?|mg|milligrams?|mcg|micrograms?|grams?|g|tonnes?|tons?|lbs?|ounces?|oz|' +
-  'ml|millilit(?:er|re)s?|cl|dl|lit(?:er|re)s?|l|gallons?|[kmgtp]b|[kmgt]bps|kwh|kw|watts?|w|volts?|v|amps?|hz|[kmg]hz|bar|psi|kcal|calories|degrees?|fahrenheit|clock|dated)';
-const IS_UNIT = new RegExp(`^${UNIT}$`, 'i');
+  'ml|millilit(?:er|re)s?|cl|dl|lit(?:er|re)s?|l|gallons?|[kmgtp]b|[kmgt]bps|kwh|kw|watts?|w|volts?|v|amps?|hz|[kmg]hz|bar|psi|kcal|calories|degrees?|fahrenheit|clock|dated|' +
+  'mmol|mol|m2|m3|cm2|ha|hectares?|acres?|rpm|ma|mah|ah|mwh|gwh|mw|gw|ohms?|lux|lumens?|' +
+  '\\p{L}{1,4}[23]?per(?:min|h|hr|s|sec|l|ml|dl|g|kg|m|m2|m3|ha|cm2)|timesper(?:hour|day|night|week|month|year))';
+// "40 l/min", "120 kWh/m²": one unit, written as one word
+const RATE =
+  /(\d\s?)([\p{L}]{1,4}[23]?)\s?\/\s?(min|h|hr|s|sec|l|ml|dl|g|kg|m2|m3|m|ha|cm2)(?![\p{L}\p{N}])/giu;
+const IS_UNIT = new RegExp(`^${UNIT}$`, 'iu');
 const NUMBER = `(?:\\d+(?:[.,]\\d+)*(?:\\s+(?:thousand|million|billion)\\b)?|${NUMBER_WORD}(?:[\\s-]+(?:and\\s+)?${NUMBER_WORD})*)`;
 // A number, then its unit, with at most one word between ("ten working
 // days"); or a number and the word after it ("six classes")
@@ -76,21 +82,41 @@ const UNIT_NAMES = {
   hr: 'hour',
   min: 'minute',
   sec: 'second',
+  amp: 'a',
+  hectare: 'ha',
 };
 const MONEY = '(?:eur|usd|gbp|chf|euros?|dollars?|pounds?)';
 
 // A number that names a group, not an amount: "years 7 and 8", "zone 2"
 const LABEL_NUMBER =
-  /\b(years?|severity|priority|steps?|chapters?|articles?|units?|rooms?|lines?|routes?|gates?|terminals?|models?|sizes?|buildings?|grades?|class(?:es)?|levels?|tiers?|zones?|phases?|plans?|groups?|bands?|categor(?:y|ies)|types?|options?|stages?)\s+(\d{1,2})((?:\s*(?:,|and|or|to|-|–|&)\s*\d{1,2})*)(?![\d.,]*\d|\s*(?:%|€|percent\b|euros?\b|eur\b|days?\b|weeks?\b|months?\b|hours?\b|minutes?\b))/gi;
+  /(?<!(?:\d|two|three|four|five|six|seven|eight|nine|ten|dozen|one|few|more|several)\s)\b(years?|severity|priority|steps?|chapters?|articles?|units?|rooms?|lines?|routes?|gates?|terminals?|models?|sizes?|buildings?|grades?|class(?:es)?|levels?|tiers?|zones?|phases?|plans?|groups?|bands?|categor(?:y|ies)|types?|options?|stages?|rounds?|stations?|lots?|lanes?|courts?|halls?|blocks?|modules?|lessons?|versions?|tables?|figures?|sections?|platforms?|pitch(?:es)?|sectors?|cycles?|tranches?|wards?|floors?)\s+(\d{1,2})((?:\s*(?:,|and|or|to|-|–|&)\s*\d{1,2})*)(?![\d.,]*\d|\s*(?:%|€|percent\b|euros?\b|eur\b|days?\b|weeks?\b|months?\b|hours?\b|minutes?\b))/gi;
 // "Zone A", "Class B and C": a letter that names a group
 const LABEL_LETTER =
   /\b((?:[Zz]one|[Cc]lass(?:es)?|[Gg]rade|[Ll]evel|[Tt]ier|[Pp]hase|[Pp]lan|[Gg]roup|[Bb]and|[Cc]ategor(?:y|ies)|[Tt]ype|[Oo]ption|[Ss]tage|[Bb]uilding|[Bb]lock|[Ww]ing|[Ww]ard|[Tt]erminal|[Gg]ate|[Rr]oute|[Ll]ine|[Mm]odel|[Ss]ize|[Ss]eries|[Ss]chedule|[Vv]itamin|[Hh]epatitis|[Pp]ackage|[Pp]olicy|[Tt]ariff|[Pp]roduct|[Tt]eam|[Ss]ite|[Aa]rea|[Rr]egion)s?)\s+([A-HJ-Z])((?:\s*(?:,|and|or|&)\s*[A-HJ-Z](?![\p{L}\p{N}'’]))*)(?![\p{L}\p{N}'’])/gu;
+// "Shade B", "Shade A is…": any other name with a letter
+const NAMED_LETTER =
+  /\b(?!(?:The|And|But|For|From|With|Only|Also|This|That|Not|See|Is|Are)\b)(\p{Lu}\p{Ll}{2,})\s+([B-HJ-Z]|A(?=\s*(?:[.,;:)!?|]|$)|\s+(?:is|are|was|were|has|have|had|can|must|gets?|costs?|covers?|includes?|pays?|allows?|takes?|lasts?|comes|needs?|requires?|and|or|we|you)\b))(?![\p{L}\p{N}'’.-]\S|[\p{L}\p{N}'’])/gu;
+// "Class II", "Phase IV"
+const NAMED_ROMAN =
+  /\b(?:((?:[Cc]lass|[Tt]ype|[Pp]hase|[Ss]tage|[Pp]art|[Gg]rade|[Ll]evel|[Tt]ier|[Gg]roup|[Cc]ategory|[Zz]one|[Ss]chedule|[Aa]nnex|[Oo]ption|[Pp]lan|[Ll]ot)\s+)(I)|(\p{Lu}\p{Ll}{2,}\s+)(I{2,3}|I[VX]|VI{0,3}|XI{0,3}))(?![\p{L}\p{N}])(?!\s+(?:am|was|have|had|will|would|can|could|do|did)\b)/gu;
+// "db.small": one name
+const DOTTED = /(?<![\p{L}\p{N}@/.])([A-Za-z][a-z\d]+)\.(?=[a-z][a-z\d]+)/g;
 // "Severity 2 has…", "Tower 3 is…": a named thing, by what follows it
+// ("Nova 8 Max" and "QZ-9 Pro" are other things than "Nova 8" and "QZ-9")
+const VARIANT =
+  '(?:Pro|Max|Plus|Mini|Ultra|Lite|Light|XL|XS|SE|Air|Turbo|Sport)';
 const NAMED_NUMBER =
-  /\b(?!(?:Over|Under|About|Around|Only|Within|After|Before|Until|From|With|Than|Least|Most|These|Those|Some)\b)(\p{Lu}\p{Ll}{3,})\s+(\d{1,3})(?=\s+(?:is|are|was|were|has|have|had|can|must|gets?|costs?|covers?|includes?|pays?|allows?|takes?|lasts?|weighs?|runs?|opens?|closes?|holds?|needs?|requires?)\b|\s*(?:[.,;:)!?]|$))/gu;
+  /\b(?!(?:Over|Under|About|Around|Only|Within|After|Before|Until|From|With|Than|Least|Most|These|Those|Some)\b)(\p{Lu}\p{Ll}{2,}(?:\s+\p{Ll}{4,})?)\s+(\d{1,3})(?=\s+(?:Pro|Max|Plus|Mini|Ultra|Lite|Light|XL|XS|SE|Air|Turbo|Sport)(?:name)?\b|\s+(?:is|are|was|were|has|have|had|can|must|gets?|costs?|covers?|includes?|pays?|allows?|takes?|lasts?|weighs?|runs?|opens?|closes?|holds?|needs?|requires?|comes|contains?|shows?|gives?|offers?|starts?|ends?|becomes?|answered|\p{Ll}{2,}ed)\b|\s*(?:[.,](?!\d)|[;:)!?]|$))/gu;
 // "the Aero 15 reaches…"
 const THE_NAMED = new RegExp(
-  `\\b((?:[Tt]he|[Aa]n?|[Oo]ur|[Yy]our|[Tt]his|[Ee]ach)\\s+)(?!First\\b|Last\\b|Next\\b)(\\p{Lu}\\p{Ll}{2,})\\s+(\\d{1,3})(?![\\p{L}\\p{N}%€$£]|[.,]\\d|\\s*[%€$£°]|[\\s-]+${UNIT}\\b)`,
+  `\\b((?:[Tt]he|[Aa]n?|[Oo]ur|[Yy]our|[Tt]his|[Ee]ach)\\s+)(?!First\\b|Last\\b|Next\\b)(\\p{Lu}\\p{Ll}{2,}|\\p{Lu}\\p{Ll}{2,}\\s+\\p{Ll}{4,}(?=\\s+\\d+\\s+(?:we|you|they|it|in|on|of|for|at|with|and|or|by|to|from|while|whereas)\\b))\\s+(\\d{1,3})(?![\\p{L}\\p{N}%€$£]|[.,]\\d|\\s*[%€$£°]|[\\s-]+(?:${UNIT}|EUR|USD|GBP|CHF|JPY|INR|CAD|AUD|NZD|SEK|NOK|DKK|PLN|CNY)\\b)`,
+  'gu',
+);
+// "Costs about 5", "Minimum age 18": no name
+const NOT_A_NAME =
+  /\s(?:is|are|was|were|than|over|under|about|around|only|within|after|before|until|from|with|least|most|these|those|some|age|aged|limit|score|total|count|number|price|fee|rate|cost|costs|costing|between|reached|score[ds]?|fell|rose|takes|lasts|weighs|gives|pays|holds|maximum|minimum|guests|people|persons|children|adults|items|pieces|\p{Ll}+(?:ed|ly|ing))$/u;
+const VARIANT_AFTER = new RegExp(
+  `(\\p{L}no\\d{1,6}\\p{Lu}{0,3})\\s+${VARIANT.replace('?:', '')}(?:name)?(?![\\p{L}\\p{N}])`,
   'gu',
 );
 // "HX-200", "A4": a code, not an amount
@@ -126,10 +152,42 @@ const clock = (whole, hour, minute, half) => {
   return `${h || 24}${minute || '00'} clock`;
 };
 
+const ONES = 'one two three four five six seven eight nine ten'.split(' ');
+const COUNTED_LABEL = new RegExp(
+  `\\b(year|phase|stage|step|week|round|level|tier|class|zone|group|grade|part|chapter|section|option|category)\\s+(${ONES.join('|')})\\b(?!\\s+${UNIT}\\b)`,
+  'gi',
+);
+const DAYS = 'Monday Tuesday Wednesday Thursday Friday Saturday Sunday'.split(
+  ' ',
+);
+const dayAt = (name) =>
+  DAYS.findIndex((day) => day.startsWith(name.slice(0, 3)));
+const DAY_SHORT =
+  '(?:Mon|Tues?|Wed|Thu(?:rs?)?|Fri|Sat|Sun)(?:days?|nesdays?|sdays?|rsdays?|urdays?)?';
+const DAY_NAME =
+  /\b(Mon|Tues?|Wed|Thu(?:rs?)?|Fri|Sat|Sun)\b\.?(?!\s*\p{Ll}{3,}\s+(?:sets|rises))/gu;
+const DAY_RANGE = new RegExp(
+  `\\b(${DAY_SHORT})\\.?\\s*(?:-|–|—|\\bto\\b|\\bthrough\\b)\\s*(${DAY_SHORT})\\b`,
+  'g',
+);
+/** "Mon–Wed" is Monday, Tuesday, Wednesday; "Mon–Fri" the weekdays. */
+function dayRange(whole, first, last) {
+  const from = dayAt(first);
+  const to = dayAt(last);
+  if (from < 0 || to <= from) return whole;
+  return [
+    ...DAYS.slice(from, to + 1),
+    ...(from === 0 && to === 4 ? ['weekdays'] : []),
+  ].join(' ');
+}
+
 // "Employees over 55 receive…"
 const AGE =
   /\b(over|under|aged|above|below)\s+(\d{1,2})(?=\s+(?:receives?|gets?|pays?|are|is|have|has|can|may|must|needs?)\b|\s*[,;]|\s*\.?\s*$)/gi;
 
+// "Children under 12"
+const AGE_OF =
+  /\b(child(?:ren)?|kids?|adults?|people|persons?|anyone|those|guests?|visitors?|passengers?|members?|patients?|teens?|teenagers?|students?|drivers?|players?|customers?|girls|boys|women|men|infants?|babies)\s+(over|under|aged|above|below)\s+(\d{1,2})(?![\p{L}\p{N}%€$£]|[.,:]\d|\s*[%€$£]|[\s-]+(?:to|and)\s+\d|\s+(?:or|and)\s+(?:under|over|younger|older|above|below)|\s+(?:months?|weeks?|days?|euros?|dollars?|pounds?|percent|kg|cm|hours?|minutes?|nights?)\b)/giu;
 // "Staff aged 55 or under"
 const AGE_AFTER =
   /\b(?:aged\s+)?(\d{1,2})\s+(?:or|and)\s+(under|over|younger|older|above|below|less|more)\b/gi;
@@ -168,11 +226,22 @@ const PREPOSITION_WORDS = new Set(
 const NAMED_LIKE_WORDS =
   /(?<=\S\s?)\b(Plus|Max)\b(?!\s*(?:\d|[$€£:])|\.\s*\d)|\b(plus|max)\b(?=\s(?:policy|plan|tariff|package|members?|customers?)\b)|^\s?(Plus|Max)\b(?=\s*(?::|$)|\s(?:policy|plan|tariff|package|members?|customers?|limit|pays?|covers?|includes?|reimburses?|offers?|costs?|comes|is|has|gets?)\b)/g;
 
+// "twice a day": an amount of its own
+const FREQUENCY = new RegExp(
+  `\\b(?:(once|twice|thrice)|(\\d{1,3}|${NUMBER_WORD})\\s+times)\\s+(?:a|per|each|every|an)\\s+(hour|day|night|week|month|year)\\b`,
+  'gi',
+);
+const TIMES = { once: 1, twice: 2, thrice: 3 };
+const frequency = (_, word, number, unit) =>
+  `${word ? TIMES[word.toLowerCase()] : number} timesper${unit.toLowerCase()}`;
+
 /** A text with its amounts and group numbers written one way. */
 function plain(text) {
   return (
     normalizeText(String(text))
       .replace(/\s+/g, ' ')
+      .replace(AGE_OF, (_, who, word, n) => `${who} ${word}no${n}`)
+      .replace(/\b(it|that|what|there)['’]s(?=\s)/gi, '$1 is')
       // "Band A's rate" is Band A's, and "€52m" is 52 million euros
       .replace(/(?<=[\p{L}\p{N}])['’]s(?=\s)/gu, '')
       .replace(
@@ -185,6 +254,8 @@ function plain(text) {
         'up to',
       )
       .replace(/\b(?:no|not)\s+(?:less|fewer)\s+than(?=\s)/gi, 'at least')
+      .replace(DOTTED, '$1')
+      .replace(/\s=\s/g, ': ')
       .replace(NAMED_LIKE_WORDS, (_, a, b, c) => `${a || b || c}name`)
       .replace(/[*_`]{1,3}(?=\S)|(?<=\S)[*_`]{1,3}/g, ' ')
       .replace(
@@ -206,17 +277,45 @@ function plain(text) {
       .replace(/(\d)\s?°\s?F\b/g, '$1 fahrenheit')
       .replace(/(\d)\s?°(?:\s?C\b)?/g, '$1 degrees')
       .replace(
+        /\b(?:at|to|until|till|from|by)\s+(noon|midday|midnight)\b/gi,
+        (whole, at) =>
+          whole.replace(at, /midnight/i.test(at) ? '2400 clock' : '1200 clock'),
+      )
+      .replace(DAY_RANGE, dayRange)
+      .replace(DAY_NAME, (_, day) => `${DAYS[dayAt(day)]}`)
+      // "7:30-17:00", "9 am-5 pm"
+      .replace(
+        /(?<![\d:.,/-])(\d{1,2}(?::\d{1,2}|(?:[:.]\d{2})?\s?[ap]\.?m\b\.?))\s?[-–—]\s?(?=\d{1,2}(?::\d|(?:[:.]\d{2})?\s?[ap]\.?m\b))/gi,
+        '$1 to ',
+      )
+      .replace(
         /(?<![\d:.,/-])(\d{1,2})(?:[:.](\d{2}))?\s?([ap])\.?\s?m\b\.?/gi,
         clock,
       )
-      .replace(/(?<![\d:.,/-])(\d{1,2}):(\d{2})(?!:?\d)/g, (whole, h, m) =>
-        clock(whole, h, m),
+      .replace(/(?<![\d:.,/-])(\d{1,2}):(\d{1,2})(?!:?\d)/g, (whole, h, m) =>
+        // "17:0" in a data file. Not "a ratio of 2:1"
+        m.length === 2 || (m === '0' && Number(h) > 0)
+          ? clock(whole, h, m.padEnd(2, '0'))
+          : whole,
       )
+      .replace(/( clock)\s?[-–—]\s?(?=\d+ clock)/g, '$1 to ')
       .replace(/\b(?:19|20)\d\d-(\d{2})-(\d{2})\b/g, (whole, month, day) =>
         dated(whole, MONTHS[month - 1] || '', day),
       )
       .replace(DAY_MONTH, (whole, day, month) => dated(whole, month, day))
       .replace(MONTH_DAY, dated)
+      // "In year two"
+      .replace(
+        COUNTED_LABEL,
+        (_, name, n) => `${name} ${ONES.indexOf(n.toLowerCase()) + 1}`,
+      )
+      // "11 euros online" and "14 euros at the door"
+      .replace(
+        /(?<!\b(?:in|on|at|for|from|by|of|the|an?)\s)\b(online|offline|abroad|overseas|indoors|outdoors)\b(?=\s*(?:[.,;:)]|$)|\s+(?:and|or|but|while)\b)/gi,
+        'on $1',
+      )
+      // "Non-members", who are no members
+      .replace(/\bnon[-\s](?=\p{L})/giu, 'non')
       // "Check-in" and "check-out" are two things
       .replace(
         /\b(check|clock|sign|log|drop|pick)[-\s](in|out|off|up)\b/gi,
@@ -232,12 +331,33 @@ function plain(text) {
           : `yearno${year}${after}`;
       })
       .replace(CODE, (_, letters, digits) => `${letters}no${digits}`)
-      .replace(THE_NAMED, (_, the, name, n) => `${the}${name}no${n}`)
-      .replace(NAMED_NUMBER, (_, name, n) => `${name}no${n}`)
+      .replace(THE_NAMED, (whole, the, name, n) =>
+        NOT_A_NAME.test(name) ? whole : `${the}${name}no${n}`,
+      )
+      .replace(NAMED_NUMBER, (whole, name, n, at, all) =>
+        NOT_A_NAME.test(name) ||
+        (n.length > 2 && /\s/.test(name)) ||
+        // "Walks per day: Puppies 4; Adult dogs 3."
+        (/:\s(?:[^:.]{0,200}[;,]\s*(?:and\s+)?)?$/.test(
+          all.slice(Math.max(0, at - 220), at),
+        ) &&
+          /^\s*(?:[;,.]|$)/.test(all.slice(at + whole.length)))
+          ? whole
+          : `${name}no${n}`,
+      )
+      .replace(VARIANT_AFTER, '$1 $2variant')
       // "25 euros/night", "5 mg/kg", "50 km/h"
+      .replace(/\bkm\s?\/\s?h\b/gi, 'kmh')
+      .replace(RATE, '$1$2per$3')
       .replace(/\b(mg|ml)\s?\/\s?kg\b/gi, '$1perkg')
       .replace(/\b(m?g)\s?\/\s?l\b/gi, '$1perl')
-      .replace(/\bkm\s?\/\s?h\b/gi, 'kmh')
+      // "16 A"
+      .replace(
+        /(?<![\p{L}\p{N}.,-])(\d{1,4}(?:[.,]\d+)?)\s?A(?=\s*(?:[.,;:)|!?]|$)|\s+(?:is|for|in|at|on|per|and|or|to|from|while|whereas|but|with|fuse|cable|circuit|current|supply|breaker|plug|socket)\b)/gu,
+        '$1 amps',
+      )
+      // "twice a day", "3 times per week"
+      .replace(FREQUENCY, frequency)
       .replace(
         /([\p{L}€$£¥₹]|\d)\s?\/\s?(night|day|week|month|year|hour|person)\b/giu,
         '$1 per $2',
@@ -248,6 +368,15 @@ function plain(text) {
             (letter) => `${stem(word.toLowerCase())}no${letter.toLowerCase()}`,
           )
           .join(' '),
+      )
+      .replace(
+        NAMED_ROMAN,
+        (_, label, one, name, number) =>
+          `${(label || name).trim()}no${(one || number).toLowerCase()}`,
+      )
+      .replace(
+        NAMED_LETTER,
+        (_, name, letter) => `${name}no${letter.toLowerCase()}`,
       )
       .replace(LABEL_NUMBER, (_, word, first, rest) => {
         const name = stem(word.toLowerCase());
@@ -281,7 +410,7 @@ const cellText = (cell) =>
 // What stands before a number that says how high something is: "is 287", "a
 // score of 412", not "5 out of 10"
 const STATED =
-  /(?:\b(?:is|are|was|were|at|to|reached|scored?|has|have|had)|(?<!out\s)\bof|[:=|])\s*$/i;
+  /(?:\b(?:is|are|was|were|be|seats?|sleeps?|holds?|costs?|pays?|scores?|totals?|numbers?|at|to|reached|scored?|has|have|had)|(?<!out\s)\bof|[:=|])\s*$/i;
 
 /** The amounts of a plain() text, with where each stands. */
 function amountsIn(text, { bareUnit } = {}) {
@@ -343,7 +472,8 @@ const GENERIC = new Set(
     'say set give list deal explain pay paid reimburse limit limited ' +
     'maximum cap capped amount sum value rate provide offer grant allow ' +
     'entitle entitled receive get take cost charge apply available insure ' +
-    'insured exclude free charge compensate refund reach go stand come be been being'
+    'insured exclude free charge compensate refund reach go stand come be been being ' +
+    'average overall'
   )
     .split(' ')
     .map(root),
@@ -361,23 +491,32 @@ const NEGATIONS = new Set(
 const SHORT_UNITS = new Set(
   (
     'mg ml mcg kg km cm mm cl dl lb lbs oz ft kmh mph kwh kw hz khz mhz ghz ' +
-    'kb mb gb tb kbps mbps gbps chf mgperkg mlperkg gperl mgperl db clock dated degrees fahrenheit'
+    'kb mb gb tb kbps mbps gbps chf db clock dated degrees fahrenheit ' +
+    'm l g w v mmol mol m2 m3 cm2 ha rpm ma mah ah mwh gwh mw gw bar psi volts amps'
   ).split(' '),
 );
+const RATE_WORD = /^(?:[a-z]{1,4}[23]?per[a-z]{1,3}[23]?|timesper[a-z]+)$/;
 
 // One copy of each word, however many statements hold it
 const unique = (words) => [...new Set(words)];
+
+// Units that are words of their own: "the bar closes at 10"
+const ALSO_WORDS = new Set(['bar', 'yard', 'points', 'point', 'pound']);
 
 /** What a text is about: its content words, without numbers and units. */
 function wordsOf(text) {
   return (
     tokenize(text)
       .filter(
-        (t) =>
+        (t, i, all) =>
           !STOPWORDS.has(t) &&
           !UNIT_WORDS.has(t) &&
           !NEGATIONS.has(t) &&
-          !SHORT_UNITS.has(t) &&
+          !(
+            SHORT_UNITS.has(t) &&
+            !(ALSO_WORDS.has(t) && !(i > 0 && numberOf(all[i - 1]) !== null))
+          ) &&
+          !RATE_WORD.test(t) &&
           t !== 'one' &&
           numberOf(t) === null,
       )
@@ -387,12 +526,12 @@ function wordsOf(text) {
 }
 
 const VERB =
-  /\b(?:is|are|was|were|be|has|have|had|can|may|must|will|shall|should|do|does|covers?|includes?|insures?|pays?|reimburses?|refunds?|limits?|caps?|costs?|receives?|gets?|allows?|offers?|provides?|grants?|gives?|takes?|lasts?|needs?|requires?|borrows?|earns?|charges?|sets?|carries|carry|comes?|works?|books?(?=\s+up\b)|keeps?|applies|apply|runs?|starts?|ends?|expires?|adds?|contains?|uses?|spends?|claims?(?=\s+up\b)|entitles?|compensates?|goes|go|puts?|states?|says?|lists?|describes?)\b(?:\s+(?:be|been|not|also|only|always|now|\p{L}+ed|paid|given|set|worth|due|available|entitled))*/iu;
+  /\b(?:is|are|was|were|be|has|have|had|can|may|must|will|shall|should|do|does|covers?|includes?|insures?|pays?|reimburses?|refunds?|limits?|caps?|costs?|receives?|gets?|allows?|offers?|provides?|grants?|gives?|takes?|lasts?|needs?|requires?|borrows?|earns?|charges?|sets?|carries|carry|comes?|works?|books?(?=\s+up\b)|keeps?|applies|apply|runs?|starts?|ends?|expires?|adds?|contains?|uses?|spends?|claims?(?=\s+up\b)|entitles?|compensates?|goes|go|puts?|states?|says?|lists?|describes?|opens|closes|(?:open|close)(?=\s+(?:at|from|until)\b)|departs?|arrives?|answers?|answered|weighs?|measures|holds|sleeps?|seats?|reach(?:es)?|rose|fell|grew|dropped|employs?|recommends?)\b(?:\s+(?:be|been|not|also|only|always|now|\p{L}+ed|paid|given|set|worth|due|available|entitled))*/iu;
 const NEGATION =
   /\b(?:not|no|never|none|without|cannot|excluded|excludes?|exclusions?)\b|n['’]t\b/i;
 // What says that something isn't covered, included, given or allowed
 const DENIAL =
-  /(?:\bnot|\bnever|\bcannot|n['’]t)\s+(?:\p{L}+ly\s+|be\s+|get\s+|eligible\s+|entitled\s+)*(?:cover|include|available|reimburse|refund|pay|paid|insure|allow|offer|provide|get|receive|have|part\s+of|eligible|entitled|given|grant|compensate)|\bexclude[sd]?\b|\b(?:is|are)\s+no\s+\p{L}|\b(?:has|have|gets?|receives?|offers?|includes?|provides?|covers?)\s+no\s+\p{L}|:\s*(?:none|no|not\s+\p{L}+|n\/a|-|–|—)\s*\.?\s*$/iu;
+  /(?:\bnot|\bnever|\bcannot|n['’]t)\s+(?:\p{L}+ly\s+|be\s+|get\s+|eligible\s+|entitled\s+)*(?:cover|include|available|reimburse|refund|pay|paid|insure|allow|offer|provide|get|receive|have|part\s+of|eligible|entitled|given|grant|compensate|permit|recommend)|\bexclude[sd]?\b|\b(?:is|are)\s+no\s+\p{L}|\b(?:has|have|gets?|receives?|offers?|includes?|provides?|covers?)\s+no\s+\p{L}|:\s*(?:none|no|not\s+\p{L}+|n\/a|-|–|—)\s*\.?\s*$/iu;
 const COVERS =
   /\b(?:cover|include|insure|reimburse|available|allow|offer|get|receive|entitle|pa(?:y|id))/i;
 const PREPOSITION =
@@ -404,7 +543,7 @@ const PRONOUN =
 // "an upper limit of", "the overage charge is": a noun, though it could be a
 // verb ("the policy limits theft to…")
 const NOUN_OR_VERB =
-  /^(?:limits?|caps?|costs?|charges?|claims?|sets?|states?|works?|needs?|runs?|books?|starts?|ends?|takes?|refunds?|offers?)$/i;
+  /^(?:limits?|caps?|costs?|charges?|claims?|sets?|states?|works?|needs?|runs?|books?|starts?|ends?|takes?|refunds?|offers?|answers?|grants?|covers?|lists?|uses?|pay)$/i;
 
 /** The first verb of a text, as a match, or null. */
 function verbOf(text) {
@@ -416,8 +555,11 @@ function verbOf(text) {
     const after = text.slice(match.index + match[0].length);
     const noun =
       NOUN_OR_VERB.test(match[0].trim()) &&
-      ((/\b(?:an?|its|no|any)\s+(?:[\p{L}-]+\s+){0,3}$/iu.test(before) &&
-        /^\s*(?:of|for|is|in|on|[,:.]|$)/i.test(after)) ||
+      // "Hotel limit: …", "the Work visa", "a charge card"
+      (/^\s*:/.test(after) ||
+        /\b(?:the|an?|our|your|its)\s+$/i.test(before) ||
+        (/\b(?:an?|its|no|any)\s+(?:[\p{L}-]+\s+){0,3}$/iu.test(before) &&
+          /^\s*(?:of|for|is|in|on|[,:.]|$)/i.test(after)) ||
         (/\b(?:the|this|our|your)\s+(?:[\p{L}-]+\s+){0,3}$/iu.test(before) &&
           /^\s*(?:of|is|are|was|were|:)(?:\s|$)/i.test(after)));
     if (!noun) return match;
@@ -435,6 +577,12 @@ function phrases(text) {
   const read = (part) =>
     part
       .split(PREPOSITIONS)
+      // "For Silver the monthly fee is…"
+      .flatMap((p) =>
+        new RegExp(`^${PREPOSITION.source}`, 'i').test(p)
+          ? p.split(/(?<=^\S+\s+\S.*)\s+(?=(?:the|its|their|an?)\s)/i)
+          : [p],
+      )
       .filter((p) => p && !/^(?:and|or|,|\s)*$/i.test(p) && p.length > 0)
       .map((p) => {
         const prep = new RegExp(`^${PREPOSITION.source}`, 'i').exec(p);
@@ -455,6 +603,17 @@ function phrases(text) {
 }
 
 const wordList = (list) => list.flatMap((p) => p.words);
+const PLACES = new Set(['in', 'on', 'at', 'within', 'outside']);
+/** "50 km/h in towns, 90 on rural roads": two answers to "where?". */
+const samePlace = (a, b) => a === b || (PLACES.has(a) && PLACES.has(b));
+const isYear = (word) => word.startsWith('yearno');
+/** Phrases without the years in them. */
+const withoutYears = (list) =>
+  list.map((p) =>
+    p.words.some(isYear)
+      ? { ...p, words: p.words.filter((w) => !isYear(w)) }
+      : p,
+  );
 const lastWord = (list) => {
   const words = wordList(list);
   return words[words.length - 1];
@@ -466,7 +625,7 @@ const startsWithName = (p) =>
 
 // Where a sentence breaks into parts that can each hold an amount
 const BREAK =
-  /((?<!\d),|,(?!\d{3}\b)|[;:–—]|\s-\s|\b(?:and|or|but|plus|while|whereas)\b)/i;
+  /((?<!\d),|,(?!\d{3}\b)|[;:–—]|\s-\s|\b(?:and|or|but|plus|while|whereas|compared\s+(?:with|to)|(?:up|down)\s+from|versus|vs\.?)\b|(?<=\bin\s+yearno\d{4})\s+(?=(?:from|to|against|compared)\b))/i;
 // A longer list of amounts is not told apart
 const MAX_PARTS = 60;
 
@@ -489,6 +648,9 @@ function pieces(text) {
       front += `${i > 0 ? mark || ',' : ''} ${part} `;
       continue;
     }
+    // "Q1: 410"
+    if (/^[:–—]$/.test(mark) && part.slice(0, found[0].start).trim() === '')
+      found[0].stated = true;
     const joined = `${front}${front ? mark || ',' : ''} `;
     out.push({
       labels: found.slice(0, MAX_PARTS).map((a) => labelsOf(part, a)),
@@ -504,12 +666,19 @@ function pieces(text) {
       front: joined + part.slice(0, found[0].start),
       back: part.slice(found[found.length - 1].end),
       middle: part.slice(found[0].end, found[found.length - 1].start),
+      mark: mark.trim(),
+      gaps: found.slice(1).map((a, n) => part.slice(found[n].end, a.start)),
       amounts: found,
     });
     front = '';
   }
   return { list: out, rest: front };
 }
+
+// "…to 19:00", "until 19:00"
+const UNTIL = /\b(?:to|until|till)\s*$/i;
+const HAS = /^(?:has|have|had|gets?|receives?|offers?|allows?|gives?)\b/i;
+const IT_BEFORE = /\b(?:it|they)\s*$/i;
 
 const LOWER =
   /\b(?:at\s+least|more\s+than|over|above|longer\s+than|minimum(?:\s+of)?)\s*$/i;
@@ -520,6 +689,8 @@ const UPPER = /\b(?:less\s+than|under|below|fewer\s+than|shorter\s+than)\s*$/i;
  * least 14 days before arrival and you get 100 percent back".
  */
 function labelsOf(text, amount) {
+  // "500 mg three times a day": each on its own
+  if (/^timesper/.test(amount.unit || '')) return [];
   const lead = text.slice(Math.max(0, amount.start - 20), amount.start);
   const label = `#${amount.value}`;
   if (LOWER.test(lead)) return [label, `${label}+`];
@@ -549,7 +720,9 @@ function amountStatements(text) {
       if (!first || wordsOf(inside.slice(0, first.start)).length === 0) {
         // "500 mg (adults, ibuprofen)" is about both
         const list = first ? inside : inside.replace(/\s*,\s*/g, ' for ');
-        return ` ${list} , `;
+        // "410 (new customers)"
+        const after = !first && /\d\s*$/.test(text.slice(0, at));
+        return ` ${after ? 'for ' : ''}${list} , `;
       }
       inner.push({ inside, before: text.slice(0, at) });
       return ' , ';
@@ -557,19 +730,95 @@ function amountStatements(text) {
     .replace(/[()\s]+/g, ' ');
   const bracketed = inner.flatMap(({ inside, before }) => {
     const maybe = wordsOf(before);
+    // "Bronze (joining fee: 30 euros; guest fee: 8 euros)"
+    const listed =
+      /^\s*[^:]{1,60}:\s/.test(inside) &&
+      maybe.length > 0 &&
+      !VERB.test(before) &&
+      amountsIn(before).length === 0;
     return amountStatements(inside).map((f) => ({
       ...f,
+      sure: listed ? [...f.sure, ...maybe] : f.sure,
       maybe: [...f.maybe, ...maybe],
     }));
   });
   return [...outerStatements(flat), ...bracketed];
 }
 
+const TIMES_OF = { minute: 1, hour: 1, day: 1, week: 1, month: 1, year: 1 };
+
 /** amountStatements for a text without brackets. */
 function outerStatements(flat) {
   const all = new Set(wordsOf(flat));
   const { list, rest } = pieces(flat);
   if (list.length === 0) return [];
+  // "Members pay 15 euros, non-members 25": euros too
+  list.forEach((piece, i) => {
+    const last = i > 0 ? list[i - 1].amounts.slice(-1)[0] : null;
+    const [a] = piece.amounts;
+    if (
+      last &&
+      last.unit !== null &&
+      last.unit !== 'clock' &&
+      piece.amounts.length === 1 &&
+      a.unit === null &&
+      !VERB.test(piece.front) &&
+      (wordsOf(piece.front).length > 0
+        ? /^\s*[.!]?\s*$/.test(piece.back) &&
+          !/(?:[:–—=]|\b(?:of|at))\s*$/i.test(piece.front) &&
+          // Not "memory 2 GB, storage 20 GB, connections 100"
+          verbOf(list[0].front) !== null
+        : // "28 pages in black and 19 in colour"
+          /^\s*(?:and|or|but|,)\s*$/i.test(piece.front) &&
+          PREPOSITION.exec(piece.back)?.index <= 1)
+    ) {
+      piece.amounts = [{ ...a, unit: last.unit, counted: last.counted }];
+      piece.short = true;
+      if (last.counted) piece.elided = last.unit;
+    }
+    // "…, those with more than five years 30"
+    const [, b] = piece.amounts;
+    if (
+      last &&
+      b &&
+      piece.amounts.length === 2 &&
+      a.unit in TIMES_OF &&
+      b.unit === null &&
+      piece.gaps[0].trim() === '' &&
+      last.unit !== null &&
+      /^\s*[.!]?\s*$/.test(piece.back)
+    ) {
+      piece.amounts = [a, { ...b, unit: last.unit, counted: last.counted }];
+      piece.short = true;
+      piece.qualified = true;
+    }
+  });
+  // "412 fires, down from 455": fires too
+  let counted = null;
+  for (const piece of list) {
+    // "Nine out of the 20 amino acids"
+    piece.amounts = piece.amounts.map((a, i) => {
+      const next = piece.amounts[i + 1];
+      return next &&
+        next.counted &&
+        a.unit === null &&
+        /^\s*(?:out\s+)?of\s+(?:the\s+|all\s+)?$/i.test(piece.gaps[i])
+        ? { ...a, unit: next.unit, counted: true }
+        : a;
+    });
+    piece.amounts = piece.amounts.map((a) => {
+      if (a.counted) counted = a.unit;
+      const elided =
+        a.unit === null &&
+        !a.of &&
+        counted &&
+        a === piece.amounts[0] &&
+        /\b(?:from|to|than|against)\s*$/i.test(piece.front);
+      if (!elided) return a;
+      piece.elided = counted;
+      return { ...a, unit: counted, counted: true };
+    });
+  }
   if (list.reduce((n, p) => n + p.amounts.length, 0) > MAX_PARTS) {
     // Each amount once, about anything the sentence names
     const maybe = [...all];
@@ -604,19 +853,26 @@ function outerStatements(flat) {
   const found = [];
   const backs = [];
   let opened = [];
+  let carried = [];
 
   list.forEach((piece, index) => {
     let front = piece.front.replace(
-      /^(?:\s*(?:[,;:–—-]|\b(?:and|or|but|plus|while|whereas)\b))+\s*/i,
+      /^(?:\s*(?:[,;:–—-]|\b(?:and|or|but|plus|while|whereas|versus|vs\.?|compared\s+(?:with|to)|(?:up|down)\s+from)\b))+\s*/i,
       '',
     );
     let maybe = [];
+    let gone = [];
+    let labelled = false;
     // An opener: "Under the Standard policy, …", "Standard policy: …"
     const opener = /^\s*([^,:;]{1,80}?)\s*(,|:|\s[-–—]\s)(.*)$/s.exec(front);
     if (
       opener &&
-      (opener[2] !== ',' || PREPOSITION.exec(opener[1])?.index === 0) &&
-      !VERB.test(opener[1])
+      (opener[2] !== ',' ||
+        PREPOSITION.exec(opener[1])?.index === 0 ||
+        /^(?:once|when|if)\s+\p{L}+$/iu.test(opener[1])) &&
+      (opener[2] === ':'
+        ? verbOf(`${opener[1]}:`) === null
+        : !VERB.test(opener[1]))
     ) {
       const lead = phrases(opener[1]).before;
       if (index > 0 && opener[2] === ',') {
@@ -624,6 +880,7 @@ function outerStatements(flat) {
         topic.push(...lead);
       } else topic = lead;
       front = opener[3];
+      labelled = lead.length > 0;
       if (index > 0) {
         subject = [];
         object = [];
@@ -636,7 +893,51 @@ function outerStatements(flat) {
     const backList = [...back.before, ...back.after];
     const named = [...here.before, ...here.after];
 
-    if (index === 0 || (here.verb && here.before.length > 0)) {
+    // "…, whereas in 2022 it was 47 million euros": still the revenue
+    const thatOf =
+      index > 0 && /^\s*(?:that|those)\s+(?:of|for|in)\b/i.test(front);
+    // "…, while Gold has 85 euros": of the same fee
+    const elided =
+      index > 0 &&
+      here.verb !== null &&
+      here.before.length > 0 &&
+      here.after.length === 0 &&
+      backList.length === 0 &&
+      (thatOf || HAS.test(verbOf(front)[0]));
+    if (elided) gone = object.filter((p) => !p.prep);
+    if (thatOf && gone.length === 0) gone = subject.filter((p) => !p.prep);
+    if (elided && gone.length === 0) gone = carried;
+    // "Members pay 15 euros for the workshop, non-members 25"
+    if (piece.short && backs.length > 0 && backList.length === 0) {
+      gone = backs[backs.length - 1].filter(
+        (p) => !p.prep || !named.some((b) => samePlace(b.prep, p.prep)),
+      );
+    }
+    // "In Alpha, 12% of patients felt sick; in Beta, 31% did."
+    if (index > 0 && /^\s*(?:do|does|did)\b/i.test(piece.back)) {
+      gone = backs[index - 1] || [];
+    }
+    carried = gone;
+    const again =
+      index > 0 &&
+      here.verb !== null &&
+      IT_BEFORE.test(front.slice(0, verbOf(front).index)) &&
+      here.before.every((p) => p.prep) &&
+      subject.some((p) => !p.prep);
+    if (again) {
+      const own = new Set(here.before.map((p) => p.prep));
+      topic = topic.filter((t) => !own.has(t.prep));
+      subject = [
+        ...subject.filter((p) => !p.prep || !own.has(p.prep)),
+        ...here.before,
+      ];
+      verb = here.verb;
+      if (here.after.length > 0) object = here.after;
+      else {
+        maybe.push(...wordList(object));
+        object = [];
+      }
+    } else if (index === 0 || (here.verb && here.before.length > 0)) {
       // A statement of its own. An opening phrase stays: "Under Standard,
       // theft is … and water damage is …", unless this one has its own
       const own = new Set(here.before.map((p) => p.prep).filter(Boolean));
@@ -673,6 +974,10 @@ function outerStatements(flat) {
         }
       }
       if (nouns.length > 0) {
+        // "The tenant gives two months' notice, the landlord four"
+        if (backList.length === 0 && backs.length > 0 && !piece.short) {
+          gone = backs[backs.length - 1].filter((p) => !p.prep).slice(0, 1);
+        }
         const objects = object.filter((p) => !p.prep);
         const subjects = subject.filter((p) => !p.prep);
         const sameKind =
@@ -688,6 +993,14 @@ function outerStatements(flat) {
         ) {
           object = [...nouns, ...preps];
         } else {
+          // "The red wine at 17 degrees, the white at 9": wine too
+          if (
+            index > 0 &&
+            wordList(nouns).length === 1 &&
+            wordList(subjects).length > 1
+          ) {
+            maybe.push(lastWord(subjects));
+          }
           subject = [
             ...nouns,
             ...preps,
@@ -699,14 +1012,27 @@ function outerStatements(flat) {
       }
     }
 
+    // "In 2023 there were 412 fires, down from 455 in 2022": not 2023's
+    // "For Class II the rate is 22 percent, compared with 14 for Class I"
+    const theirs = new Set(
+      index > 0 && !here.verb && named.length === 0
+        ? backList.map((p) => p.prep).filter(Boolean)
+        : [],
+    );
+    const dates = (list) => {
+      const others = list.filter((p) => !theirs.has(p.prep));
+      return wordList(backList).some(isYear) ? withoutYears(others) : others;
+    };
     const sure = [
-      ...wordList(topic),
-      ...wordList(subject),
+      ...wordList(dates(topic)),
+      ...wordList(dates(subject)),
       ...verb,
-      ...wordList(object),
+      ...wordList(dates(object)),
+      ...wordList(gone),
       ...wordList(backList),
       ...opened,
       ...(piece.one ? ['#1'] : []),
+      ...(piece.elided ? [root(piece.elided)] : []),
     ];
     if (piece.opens) opened = [...sure, ...piece.labels.flat()];
     // With nothing of its own ("costs 500 euros and 900 euros"), an amount
@@ -714,6 +1040,8 @@ function outerStatements(flat) {
     const own =
       index === 0 ||
       Boolean(here.verb) ||
+      labelled ||
+      piece.qualified ||
       named.length > 0 ||
       backList.length > 0;
     // What follows the first amount may hold for the next, unless that has
@@ -721,30 +1049,59 @@ function outerStatements(flat) {
     for (const before of backs) {
       maybe.push(
         ...wordList(
-          before.filter((p) => !backList.some((b) => b.prep === p.prep)),
+          before.filter(
+            (p) =>
+              !backList.some((b) => samePlace(b.prep, p.prep)) &&
+              // "for the Tourist visa, whereas for the Work visa it is…"
+              !(p.prep && named.some((b) => b.prep === p.prep)),
+          ),
         ),
       );
     }
     maybe.push(...tail);
     backs.push(backList);
     const several = piece.amounts.length > 1;
+    const before = index > 0 ? list[index - 1].amounts.slice(-1)[0] : null;
     const middle = wordsOf(piece.middle);
     piece.amounts.forEach((amount, i) => {
       const alone = !piece.amounts.some(
-        (a, j) => j !== i && comparable(a, amount),
+        (a, j) =>
+          j !== i &&
+          comparable(a, amount) &&
+          // "The two seminar rooms seat 35"
+          !piece.qualified &&
+          !(a.counted && amount.unit === null) &&
+          !(amount.counted && a.unit === null),
       );
+      // "5 projects and 2 GB": two things of one subject
+      const coordinated =
+        !own &&
+        before !== null &&
+        (before.unit !== null || /^[;,–—|-]$/.test(piece.mark)) &&
+        amount.unit !== null &&
+        before.unit !== amount.unit &&
+        !(before.unit in TIMES_OF && amount.unit in TIMES_OF);
+      const about = !own
+        ? coordinated
+          ? [...wordList(topic), ...wordList(subject), ...verb]
+          : []
+        : several && !alone
+          ? sure.filter((w) => !wordList(backList).includes(w))
+          : [
+              ...sure,
+              ...middle,
+              // The other amounts beside it: "two dogs", for "25 euros"
+              ...piece.labels.filter((_, j) => j !== i).flat(),
+            ];
+      // "Open from 10:00 to 19:00" closes at 19:00
+      const until =
+        amount.unit === 'clock' &&
+        (i > 0
+          ? UNTIL.test(piece.gaps[i - 1])
+          : /\b(?:until|till|open\s+to)\s*$/i.test(piece.front));
       found.push({
         amount,
-        sure: !own
-          ? []
-          : several && !alone
-            ? sure.filter((w) => !wordList(backList).includes(w))
-            : [
-                ...sure,
-                ...middle,
-                // The other amounts beside it: "two dogs", for "25 euros"
-                ...piece.labels.filter((_, j) => j !== i).flat(),
-              ],
+        sure: until ? about.map((w) => (w === 'open' ? 'clos' : w)) : about,
         maybe: !own ? [...all] : [...maybe, ...(several ? middle : [])],
         own: named.length > 0 || backList.length > 0,
         index,
@@ -809,6 +1166,20 @@ function respectively(text, all) {
     names[parts.length - 1] = wordList(last.before);
     shared = [...shared, ...last.verb, ...wordList(last.after)];
   }
+  // "The fee for Bronze, Silver and Gold is…"
+  const at = parts[0].search(
+    new RegExp(`${PREPOSITION.source}(?!.*${PREPOSITION.source})`, 'i'),
+  );
+  if (
+    !first.verb &&
+    at > 0 &&
+    !parts.slice(1).some((p) => PREPOSITION.test(p)) &&
+    wordsOf(parts[0].slice(0, at)).length > 0 &&
+    wordsOf(parts[0].slice(at)).length > 0
+  ) {
+    names[0] = wordsOf(parts[0].slice(at));
+    shared = [...shared, ...wordsOf(parts[0].slice(0, at))];
+  }
   if (names.some((n) => n.length === 0)) return undecided;
   return amounts.map((amount, i) => ({
     amount,
@@ -828,9 +1199,18 @@ function comparable(a, b) {
 }
 
 const CELL_NO =
-  /^(?:[-–—✗✘×x]|no|none|n\/?a|nil|not\s+(?:covered|included|insured)|excluded|)\.?$/i;
+  /^(?:[-–—✗✘×x]|no|none|closed|n\/?a|nil|not\s+(?:covered|included|insured)|excluded|)\.?$/i;
+// "Theft: 500 euros", "**Theft:** 500 euros"
+const KEYED =
+  /^(?:[^:.!?]{1,60}:[*_]*\s+\S|[^:.!?=]{1,60}\s=\s\S|\s*(?:\*\*|__)[^*_]{1,60}(?:\*\*|__)\s*[-–—|:,]\s*\S)/;
 const HEADING_MARK = /^\s*#{1,6}\s+/;
-const LIST_MARK = /^\s*(?:[-*•‣◦▪]|\d{1,3}[.)]|\d{1,2}(?:\.\d{1,2})+\.?)\s+/;
+// Not "14.2 km"
+const LIST_MARK = new RegExp(
+  `^\\s*(?:[-*•‣◦▪–—]|\\d{1,3}[.)]|[a-z][.)]|\\d{1,2}(?:\\.\\d{1,2})+\\.?(?!\\s+(?:${UNIT}|\\p{L}{1,4}[23]?/\\p{L}+|eur|usd|gbp|chf)\\b|\\s*[%°€$£]))\\s+`,
+  'iu',
+);
+// "Table 2: Gold plan"
+const CAPTION = /^\s*(?:table|figure|tab\.|fig\.)\s*\d+\s*[:.–—-]\s+(?=\S)/i;
 // "Section 5: Checked luggage"
 const SECTION =
   /^\s*(?:section|chapter|part|article|annex|appendix|§)\s*\d+[.:)]?\s+(?=\p{L})/iu;
@@ -861,6 +1241,14 @@ function cellsOf(line) {
   return cells && cells.length > 1 ? cells.map((c) => c.trim()) : null;
 }
 
+/** Whether a line has a verb: "Work visa" has none. */
+function saysSomething(text) {
+  const verb = verbOf(text);
+  return (
+    verb !== null && (verb.index > 0 || !NOUN_OR_VERB.test(verb[0].trim()))
+  );
+}
+
 /** Whether a line names what follows it: a heading, "Standard policy:". */
 function headingOf(line, before, after) {
   const marked = HEADING_MARK.exec(line);
@@ -870,6 +1258,14 @@ function headingOf(line, before, after) {
       text: line.replace(HEADING_MARK, ''),
     };
   }
+  const caption = CAPTION.exec(line.replace(/[*_]{2,}/g, ''));
+  if (caption && wordCount(line) <= 14 && !/[.!?]\s*$/.test(line)) {
+    const named = line.replace(/[*_]{2,}/g, '').slice(caption[0].length);
+    return { level: 8, text: named };
+  }
+  // "[Gold]" above "fee = 30"
+  const bracketed = /^\s*\[([^\][]{1,60})\]\s*$/.exec(line);
+  if (bracketed) return { level: 7, text: bracketed[1] };
   const section = SECTION.exec(line);
   if (section && wordCount(line) <= 12 && !/[.!?]\s*$/.test(line)) {
     return { level: 6, text: line.slice(section[0].length) };
@@ -883,7 +1279,7 @@ function headingOf(line, before, after) {
       /^\s+/.test(after) &&
       LIST_MARK.test(after) &&
       !/^\s/.test(line) &&
-      amountsIn(plain(text)).length === 0
+      amountsIn(plain(text.replace(LIST_MARK, ''))).length === 0
     ) {
       return {
         level: 9,
@@ -907,7 +1303,7 @@ function headingOf(line, before, after) {
     !/[.!?,;|]$/.test(text) &&
     !text.includes('|') &&
     !/\t| {2,}/.test(text) &&
-    !VERB.test(text)
+    !saysSomething(text)
   ) {
     return { level: 7, text };
   }
@@ -915,7 +1311,9 @@ function headingOf(line, before, after) {
 }
 
 /** The unit a table's header or title gives its bare numbers. */
-function unitOf(text) {
+function unitOf(title) {
+  // "Walks per day" are no days
+  const text = title.replace(/\b(?:per|each|every)\s+\p{L}+/giu, ' ');
   const match =
     /[$€£%]|\b(?:eur|usd|gbp|euros?|dollars?|pounds?|percent|days?|weeks?|months?|years?|hours?|minutes?|nights?|km|kg)\b/i.exec(
       text,
@@ -949,9 +1347,12 @@ function tableStatements(rows, headings) {
   const columns = Math.max(...rows.map((r) => r.length));
   // A column of names has no amount in it, and isn't yes or no
   const names = [];
+  // One row of amounts under a caption has no name in it
+  const unnamedRow =
+    body.length === 1 && header.length > 1 && body[0].every((c) => holds(c));
   for (let c = 0; c < columns; c++) {
     names[c] =
-      c === 0 ||
+      (c === 0 && !unnamedRow) ||
       !body.some(
         (r) =>
           holds(r[c] || '') ||
@@ -1083,6 +1484,7 @@ const isTitle = (sentence) =>
   wordCount(sentence) <= 5 &&
   !VERB.test(sentence) &&
   !NEGATION.test(sentence) &&
+  !/:\s+\S/.test(sentence) &&
   amountsIn(plain(sentence)).length === 0;
 
 /**
@@ -1109,8 +1511,51 @@ function namesAnother(sentence, heading) {
 // "Changing a Business ticket is free": no amount of money
 const FREE =
   /\b(?:is|are|for|travels?|stays?|enters?|parks?|rides?|visits?)\s+(?:also\s+)?free\b(?!\s+(?:to|of(?!\s+charge)|from))|\bfree\s+of\s+charge\b|\bat\s+no\s+(?:extra\s+)?(?:cost|charge)\b/i;
+const AGAIN =
+  /^\s*(?:for|in|under|with|on|at|during|to|from|within|outside|after|before)\s[^,.;:]{2,60}?,?\s(?:it|they)\s+\p{Ll}+/iu;
 const INTRODUCTION =
   /^\s*(?:this|these|the|here|below|the\s+following)\s+(?:\p{L}+\s+)?(?:page|document|section|rules?|limits?|table|chapter|leaflet|terms|conditions|amounts|guide|handbook|is|are)\b/iu;
+
+const ONLY_NO = /^\s*no\s*[.!]?\s*$/i;
+
+// "Q: What is the deposit?", "3. How long does it take?"
+const ASKED = /^\s*(?:Q(?:uestion)?\s*\d*\s*[:.)]|\d{1,3}[.)])\s*/i;
+const ANSWERED = /^\s*(?:A|Ans|Answer)\s*\d*\s*[:.)]\s*/i;
+const ASKS =
+  /^(?:(?:and|so|if|when|for|in|on|with|as)\b[^?]*?,?\s+)?(?:what|which|who|whom|whose|when|where|why|how|is|are|was|were|do|does|did|can|could|may|must|will|would|should|has|have|am)\b/i;
+
+/** The question a line asks, without its marks, or null. */
+function questionOf(line) {
+  const text = line
+    .replace(HEADING_MARK, '')
+    .replace(/[*_]{2,}/g, '')
+    .trim();
+  if (!text.endsWith('?') || wordCount(text) > 30) return null;
+  const mark = ASKED.exec(text);
+  const question = mark ? text.slice(mark[0].length) : text;
+  if (/[.!?]\s/.test(question) || !(mark || ASKS.test(question))) return null;
+  // "How long does…" and "how much is…" name no length or amount
+  return question.replace(/\bhow\s+(?:much|many|long|often)\b/gi, 'how');
+}
+
+const MONEY_UNITS = new Set(['euro', 'dollar', 'pound', 'chf']);
+const NUMBERED = /^(\p{L}{2,}no)([a-z]|\d+|[ivx]+)$/u;
+/** The other names of a word's kind: "tierno2" for "tierno1". */
+const kindOf = (word) => {
+  const match = NUMBERED.exec(word);
+  return match ? match[1] : null;
+};
+/** Whether two lists name two things of one numbered kind. */
+function clashes(words, others) {
+  return words.some((w) => {
+    const kind = kindOf(w);
+    return (
+      kind !== null &&
+      !others.includes(w) &&
+      others.some((o) => kindOf(o) === kind)
+    );
+  });
+}
 
 /** The statements of one sentence of running text. */
 function sentenceStatements(sentence, headings, state) {
@@ -1132,17 +1577,52 @@ function sentenceStatements(sentence, headings, state) {
     ...heading,
     ...likely,
     ...(/\S\s+it\s+(?:is|lasts?|costs?)\b/i.test(text) ? state.object : []),
+    // "To Austria it takes four days", "In the south they fell"
+    ...(AGAIN.test(text) ? state.subject : []),
   ];
   if (amounts.length > 0 && !pointsBack && first.verb) {
     state.object = wordList(
       first.after.length > 0 ? first.after : first.before,
     );
+    const nouns = first.before.filter((p) => !p.prep);
+    // "In the north sales rose": sales
+    if (nouns.length > 0) state.subject = wordList(nouns);
+    else if (!AGAIN.test(text)) {
+      state.subject = first.before.slice(-1).flatMap((p) => p.words.slice(-1));
+    }
   }
   const possible = pointsBack && !topic ? state.previous : [];
+  // "Connections: 400", "stars: 3.5"
+  const named = /^\s*([^:.]{1,60}):\s*[\d.,]+\s*$/.exec(text);
+  if (named && amounts.length === 1 && amounts[0].amount.unit === null) {
+    amounts[0].amount.of = lastCounted(named[1]);
+  }
   for (const { amount, sure, maybe } of amounts) {
+    // "How much is the deposit?" "50 euros."
+    const bare = sure.length === 0 && all.length === 0 && amounts.length === 1;
+    // "It's 45 euros: that is the monthly fee for Silver."
+    if (sure.length === 0 && amounts.length === 1) sure.push(...all);
+    // Not "tier 1" above, for an amount of "tier 2"
+    const from = clashes(sure, inherited)
+      ? kept
+          .map((h) => wordsOf(plain(h)))
+          .filter((words) => !clashes(sure, words))
+          .flat()
+      : inherited;
+    // "Members pay 15 euros. Students pay 8."
+    if (
+      amount.unit === null &&
+      !amount.of &&
+      amounts.length === 1 &&
+      state.money &&
+      /\b(?:pays?|costs?)\s+(?:only\s+|just\s+)?[\d.,]+\s*[.!]?\s*$/i.test(text)
+    ) {
+      amount.unit = state.money;
+    }
+    if (MONEY_UNITS.has(amount.unit)) state.money = amount.unit;
     const surely =
-      sure.length > 0 && inherited.length > 0
-        ? unique([...sure, ...inherited])
+      (sure.length > 0 || bare) && inherited.length > 0
+        ? unique([...sure, ...from])
         : unique(sure);
     out.push({
       amount,
@@ -1151,7 +1631,7 @@ function sentenceStatements(sentence, headings, state) {
         maybe.length + possible.length > 0 || surely.length === 0
           ? unique([...surely, ...maybe, ...inherited, ...possible])
           : surely,
-      own: inherited.length > 0 ? unique(sure) : surely,
+      own: inherited.length > 0 && !bare ? unique(sure) : surely,
       negated: NEGATION.test(text),
       denies: false,
       holds: true,
@@ -1168,8 +1648,8 @@ function sentenceStatements(sentence, headings, state) {
       maybe: words,
       own,
       negated: NEGATION.test(clause),
-      denies: DENIAL.test(clause),
-      holds: COVERS.test(clause),
+      denies: DENIAL.test(clause) || (state.asked && ONLY_NO.test(text)),
+      holds: COVERS.test(clause) || (state.asked && /^\s*yes\b/i.test(clause)),
       text: sentence,
     });
   }
@@ -1220,25 +1700,41 @@ function sentenceStatements(sentence, headings, state) {
  *   `holds`: it says that something is
  */
 function readStatements(text, titles = []) {
-  const lines = String(text || '').split(/\r?\n/);
+  const lines = readable(String(text || ''))
+    // "Q: What is the deposit? A: 50 euros."
+    .replace(/\?([*_]*)[ \t]+(?=[*_]*(?:A|Answer)[*_]*:)/g, '?$1\n')
+    .split(/\r?\n/);
   const out = [];
   let stack = titles.map((t) => ({ level: 0, text: t }));
   let paragraph = [];
-  let state = { topic: null, previous: [], object: [] };
+  let state = { topic: null, previous: [], object: [], subject: [] };
   const headings = () => stack.map((h) => h.text);
   const open = (heading) => {
     stack = [...stack.filter((h) => h.level < heading.level), heading];
-    state = { topic: null, previous: [], object: [] };
+    state = { topic: null, previous: [], object: [], subject: [] };
   };
   const flush = () => {
     if (paragraph.length === 0) return;
     const block = paragraph;
     paragraph = [];
-    const keyed = block.filter((l) => /^[^:.!?]{1,60}:\s+\S/.test(l)).length;
-    const units = keyed === block.length ? block : [block.join('\n')];
+    // "Theft: 500 euros" on one line, "**Fire:** 700 euros" on the next
+    const keyed = block.filter((l) => KEYED.test(l)).length;
+    const units = [];
+    for (const line of block) {
+      if (units.length === 0 || (keyed > 1 && KEYED.test(line)))
+        units.push(line);
+      else units[units.length - 1] += `\n${line}`;
+    }
     let title = null;
     for (const unit of units) {
       splitSentences(unit).forEach((sentence, i, all) => {
+        // "How long is the warranty? Two years."
+        const asked = all.length > 1 ? questionOf(sentence) : null;
+        if (asked) {
+          title = asked;
+          state.asked = true;
+          return;
+        }
         if (i === 0 && all.length > 1 && isTitle(sentence)) {
           title = sentence.replace(/[.!?:]+$/, '');
           return;
@@ -1255,10 +1751,28 @@ function readStatements(text, titles = []) {
   };
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+    let line = lines[i];
     if (line.trim() === '') {
       flush();
       continue;
+    }
+    const question =
+      paragraph.length === 0 || ASKED.test(line.replace(/^[\s*_]+/, ''))
+        ? questionOf(line)
+        : null;
+    if (question) {
+      flush();
+      const marked = HEADING_MARK.exec(line);
+      open({
+        level: marked ? marked[0].trim().length : 10,
+        text: question,
+      });
+      state.asked = true;
+      continue;
+    }
+    if (state.asked && paragraph.length === 0) {
+      const bare = line.replace(/[*_]{2,}/g, '');
+      if (ANSWERED.test(bare)) line = bare.replace(ANSWERED, '');
     }
     if (paragraph.length === 0) {
       // A table: two or more lines with as many cells
@@ -1335,6 +1849,7 @@ module.exports = {
   comparable,
   plain,
   wordsOf,
+  clashes,
   GENERIC,
   NEGATION,
   DENIAL,

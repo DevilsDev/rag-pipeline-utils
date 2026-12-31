@@ -18,11 +18,12 @@ const {
   numberOf,
   subjectOf,
   stem,
+  root,
   sourceText,
 } = require('./claim-words');
 const { borrowedNumber } = require('./borrowed-number');
-const { sourcesAnswer } = require('./covered-topic');
-const { saysGap, SOURCE } = require('./gap-sentence');
+const { sourcesAnswer, topicOf } = require('./covered-topic');
+const { saysGap, maybeClaim, SOURCE } = require('./gap-sentence');
 const { compareStatements } = require('./compare-statements');
 
 // What the answer refers to when it abstains.
@@ -47,8 +48,8 @@ const ABSTENTION_PATTERNS = [
   /^\s*i['’]?m\s+not\s+sure\b/i,
   /^\s*i\s+am\s+not\s+sure\b/i,
   /\bi\s+(?:could\s+not|couldn['’]t|cannot|can['’]t|was\s+unable\s+to|am\s+unable\s+to|did\s+not|didn['’]t)\s+(?:find|locate|see|determine|answer)\b/i,
-  /\b(?:i\s+(?:do\s+not|don['’]t)\s+have|there\s+is\s+no|there['’]s\s+no|there\s+are\s+no)\s+(?:information|details?|mention|answer)\s+(?:about|on|regarding|for|of|in|to)\b/i,
-  /^\s*no\s+(?:information|details?|mention)\b.*\b(?:was|were|is|are|could\s+be)\s+(?:found|available|provided|given)\b/i,
+  /\b(?:i\s+(?:do\s+not|don['’]t)\s+have|there\s+is\s+no|there['’]s\s+no|there\s+are\s+no)\s+(?:information|details?|mention|answer)\s+(?:about|on|regarding|for|of|to)\b/i,
+  /^\s*no\s+(?:information|details?|mention)\s+(?:about|on|of|regarding|for|here|in|(?:is|are|was|were|could))\b.*\b(?:was|were|is|are|could\s+be)\s+(?:found|available|provided|given)\b/i,
   new RegExp(
     `\\b${SOURCE_NOUNS}\\s+(?:provided\\s+|given\\s+|available\\s+)?${NEGATED_VERB}\\s+(?:\\w+\\s+){0,2}${REPORT_VERB}\\b`,
     'i',
@@ -332,14 +333,35 @@ function isNotMentioned(sentence, sources) {
 }
 
 /**
+ * Whether a sentence that may as well be a claim ("The menu leaves out
+ * pork.", "The terrace isn't covered.") is about something else than the
+ * question.
+ */
+function offTopic(sentence, question) {
+  if (!maybeClaim(sentence) && !NOT_MENTIONED.test(sentence)) return false;
+  if (BY_SOURCE.test(sentence)) return false;
+  const topic = topicOf(sentence);
+  const named = subjectOf((topic && topic.topic) || sentence).map(root);
+  const asked = new Set(subjectOf(question).map(root));
+  return named.length > 0 && !named.some((word) => asked.has(word));
+}
+const BY_SOURCE = new RegExp(
+  `\\b(?:in|from|by|within)\\s+(?:any\\s+of\\s+)?${SOURCE}\\b`,
+  'i',
+);
+
+/**
  * Whether one sentence abstains.
  * @param {string} sentence
  * @param {Array<string|Object>} [sources] - Needed for a sentence that
  *   doesn't name the sources ("A canteen isn't mentioned.")
+ * @param {string} [question] - What a sentence that may as well be a claim
+ *   ("The terrace isn't covered.") must be about
  * @returns {boolean}
  */
-function isAbstention(sentence, sources) {
+function isAbstention(sentence, sources, question) {
   const text = String(sentence || '');
+  if (question && offTopic(text, question)) return false;
   return (
     ABSTENTION_PATTERNS.some((pattern) => pattern.test(text)) ||
     saysGap(text) ||
@@ -498,17 +520,18 @@ function checkAbstention({ answer, sources, question, minCoverage = 0.5 }) {
     throw new TypeError('answer must be a string');
   }
   const all = answer.trim() ? splitSentences(answer) : [];
-  const abstained = all.some((s) => isAbstention(s, sources));
+  const abstained = all.some((s) => isAbstention(s, sources, question));
   // "The rules don't mention fire drills", when they do
   const contradicted = all.filter(
     (s) =>
-      isAbstention(s, sources) && sourcesAnswer(s, sources, question) !== null,
+      isAbstention(s, sources, question) &&
+      sourcesAnswer(s, sources, question) !== null,
   );
   // "They cover only remote work and leave." explains an abstention
   const sentences = !abstained
     ? []
     : all.filter((s) =>
-        isAbstention(s, sources)
+        isAbstention(s, sources, question)
           ? !contradicted.includes(s) && !hasWrongNumber(s, sources)
           : isScope(s, sources),
       );

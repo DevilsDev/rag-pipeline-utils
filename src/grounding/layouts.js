@@ -1,0 +1,124 @@
+'use strict';
+
+/**
+ * Rewrites text that a loader or a tool result left as JSON or HTML into
+ * headings, tables and "label: value" lines, which statements.js reads.
+ */
+
+const MAX_DEPTH = 12;
+
+/** "joining_fee" and "joiningFee" as "joining fee". */
+const label = (key) =>
+  String(key)
+    .replace(/[_-]+/g, ' ')
+    .replace(/(\p{Ll})(\p{Lu})/gu, (_, a, b) => `${a} ${b.toLowerCase()}`);
+
+const isPlain = (value) => value === null || typeof value !== 'object';
+// A value that names its object: "Gold", not "30 euros" or "yes"
+const isName = (value) =>
+  typeof value === 'string' &&
+  value.length > 0 &&
+  value.length <= 60 &&
+  !/^\s*(?:[$€£¥₹]\s*)?\d/.test(value) &&
+  !/^(?:yes|no|none|true|false|n\/a)$/i.test(value.trim()) &&
+  !/[.!?]\s*$/.test(value);
+const NAME_KEY = /(?:^|[_\s-])(?:name|title|label|id|plan|type|item|product)$/i;
+
+/** The lines of a JSON value, each object under a heading that names it. */
+function jsonLines(value, path, out, depth) {
+  if (depth > MAX_DEPTH) return;
+  if (Array.isArray(value)) {
+    if (value.every(isPlain)) {
+      if (value.length > 0) out.push(value.join(', '), '');
+      return;
+    }
+    for (const item of value) jsonLines(item, path, out, depth + 1);
+    return;
+  }
+  if (isPlain(value)) {
+    out.push(String(value), '');
+    return;
+  }
+  const entries = Object.entries(value);
+  const names = entries.filter(([, v]) => isPlain(v) && isName(v));
+  const name =
+    names.find(([key]) => NAME_KEY.test(key)) ||
+    (names.length === 1 && entries.length > 1 ? names[0] : null);
+  const here = name ? [...path, name[1]] : path;
+  if (here.length > 0) {
+    const heading = here.map(
+      (h, i) => `${'#'.repeat(Math.min(i + 1, 6))} ${h}`,
+    );
+    out.push(...heading.slice(0, 6).flatMap((h) => [h, '']));
+  }
+  const own = entries.filter(([, v]) => isPlain(v));
+  for (const entry of own) {
+    if (entry === name || entry[1] === null || entry[1] === '') continue;
+    out.push(`- ${label(entry[0])}: ${entry[1]}`);
+  }
+  if (own.length > 0) out.push('');
+  for (const [key, v] of entries) {
+    if (isPlain(v)) continue;
+    if (Array.isArray(v) && v.every(isPlain)) {
+      out.push(`- ${label(key)}: ${v.join(', ')}`, '');
+    } else jsonLines(v, [...here, label(key)], out, depth + 1);
+  }
+}
+
+/** The lines of a text that is JSON, or null. */
+function fromJson(text) {
+  const trimmed = text.trim();
+  if (!/^[[{][\s\S]*[\]}]$/.test(trimmed) || !/[{:]/.test(trimmed)) return null;
+  let value;
+  try {
+    value = JSON.parse(trimmed);
+  } catch {
+    return null;
+  }
+  const out = [];
+  jsonLines(value, [], out, 0);
+  return out.join('\n');
+}
+
+const ENTITIES = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  euro: '€',
+  pound: '£',
+  ndash: '–',
+  mdash: '—',
+};
+
+/** A text with HTML tables, headings and lists, as Markdown. */
+function fromHtml(text) {
+  return text
+    .replace(/<t[dh]\b[^<>]*>/gi, ' | ')
+    .replace(/<\/tr\s*>/gi, ' |\n')
+    .replace(/<\/?table\b[^<>]*>/gi, '\n\n')
+    .replace(/<caption\b[^<>]*>/gi, '\n\n## ')
+    .replace(/<h([1-6])\b[^<>]*>/gi, (_, n) => `\n\n${'#'.repeat(Number(n))} `)
+    .replace(/<dt\b[^<>]*>/gi, '\n\n')
+    .replace(/<dd\b[^<>]*>/gi, ': ')
+    .replace(/<li\b[^<>]*>/gi, '\n- ')
+    .replace(/<\/(?:h[1-6]|caption|p|div|ul|ol|dl|dd|section)\s*>/gi, '\n\n')
+    .replace(/<br\b[^<>]*>/gi, '\n')
+    .replace(/<\/?[a-z][^<>]*>/gi, ' ')
+    .replace(/&(nbsp|amp|lt|gt|quot|euro|pound|ndash|mdash);/gi, (_, name) => {
+      return ENTITIES[name.toLowerCase()];
+    })
+    .replace(/^[ \t]+(?=\||#|- )/gm, '');
+}
+
+const HTML = /<(?:table|tr|h[1-6]|li|dt|p|div)\b[^<>]*>/i;
+
+/** A text in a layout that statements.js reads. */
+function readable(text) {
+  const json = fromJson(text);
+  if (json !== null) return json;
+  return HTML.test(text) ? fromHtml(text) : text;
+}
+
+module.exports = { readable };

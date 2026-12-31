@@ -26,6 +26,14 @@ const REPORT =
 // What the sentence says is missing: its last group. Before it, the subject
 // of "The Standard policy doesn't cover…"
 const TOPICS = [
+  // "Dogs: not mentioned in the guide." "You won't find dogs in the guide."
+  new RegExp(`^()([^:.;]{1,60}):\\s+not\\s+(?:\\w+ly\\s+)?${TOLD}\\b`, 'i'),
+  /^\s*(?:unfortunately,?\s+)?you\s+(?:won['’]t|will\s+not|can['’]t|cannot)\s+find()\s+(.*)$/i,
+  // "The guide leaves dogs out."
+  new RegExp(
+    `^(.*?\\b${NOUN})\\s+leaves?\\s+(?!out\\b)(.*?)\\s+(?:out|unmentioned|unanswered|unaddressed)\\s*[.!]?$`,
+    'i',
+  ),
   // "It isn't stated how much…", "It's unclear whether…"
   new RegExp(
     `^(?:unfortunately,?\\s+)?(?:it|this)()\\s*(?:(?:is|was|['’]s|remains)\\s+(?:unclear|unknown|unstated|unspecified|uncertain|impossible\\s+to\\s+${SEEK})|${BE_NOT}\\s+(?:\\w+ly\\s+)?(?:clear|known|possible\\s+to\\s+${SEEK}|${TOLD}))\\s+(.*)$`,
@@ -140,6 +148,11 @@ function topicOf(sentence) {
     // "nothing about …" inside "I couldn't find any information about …"
     topic = topic.replace(
       /^(?:anything|any\s+(?:\w+\s+)?(?:information|details?|mention|rules?|reference)|details?|information)\s+(?:about|on|regarding|concerning|of|for|to)\s+/i,
+      '',
+    );
+    // "…what applies to dogs", "what the rules on dogs are"
+    topic = topic.replace(
+      /^(?:what|which\s+rules?|how)\s+(?:(?:applies|apply|happens?|goes)|(?:the\s+)?(?:rules?|policy)(?:\s+(?:is|are))?)\s+(?:to|for|on|about|with)\s+/i,
       '',
     );
     // "I can't say if tablets can be crushed, as the guide doesn't cover this."
