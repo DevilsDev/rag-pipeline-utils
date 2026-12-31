@@ -731,6 +731,95 @@ function stacked(table) {
   };
 }
 
+// About how wide a character is, against the others
+const wideOf = (char) => {
+  if (/[\sfijlrtI.,:;'|()-]/.test(char)) return 0.3;
+  if (/[mwMW]/.test(char)) return 0.85;
+  return /\p{Lu}/u.test(char) ? 0.7 : 0.53;
+};
+
+/** The words of a drawn text, with about where each starts and ends. */
+function wordsOf({ x, end, str }) {
+  const text = str.trim();
+  const widths = [...text].map(wideOf);
+  const scale = (end - x) / widths.reduce((sum, wide) => sum + wide, 0);
+  let at = x;
+  const found = text.split(/\s+/).map((word) => {
+    const from = at;
+    for (const char of word) at += wideOf(char) * scale;
+    const to = at;
+    at += wideOf(' ') * scale;
+    return { x: from, end: to, text: word };
+  });
+  found[0].isFirst = true;
+  found[found.length - 1].isLast = true;
+  found[found.length - 1].end = end;
+  return found;
+}
+
+/**
+ * The lines of a part with the cells that most of its rows have: a long name
+ * can nearly touch the next column, and names of columns can be too close.
+ * A cell is split only where a column of the other rows starts or ends, and
+ * only when the line then has as many cells as they have.
+ */
+function withUsualCells(lines) {
+  const counts = lines.map(({ cells }) => cells.length);
+  const usual = median(counts);
+  const full = lines.filter(({ cells }) => cells.length === usual);
+  if (usual < 3 || full.length < 4 || full.length < lines.length * 0.6) {
+    return lines;
+  }
+  const columns = full[0].cells.map((_, c) => {
+    const places = (side) => {
+      const all = full.map(({ cells }) => cells[c][side]);
+      const place = median(all);
+      const near = all.filter((x) => Math.abs(x - place) < 1).length;
+      return near >= all.length * 0.8 ? place : NaN;
+    };
+    const from = Math.min(...full.map(({ cells }) => cells[c].x));
+    return { from, x: places('x'), end: places('end') };
+  });
+  return lines.map((line, i) => {
+    const { cells, pieces, size } = line;
+    if (cells.length < 2 || cells.length >= usual) return line;
+    // "Limit" over two columns, with other names on the line above or below
+    const next = lines[i + 1];
+    const isNames = (row) => !row.cells.some(({ text }) => isAmount(text));
+    const hasNames = (row) => row?.cells.length === usual && isNames(row);
+    if (isNames(line) && (hasNames(lines[i - 1]) || hasNames(next)))
+      return line;
+    const split = cells.flatMap((cell) => {
+      const own = pieces.filter(({ x }) => x >= cell.x && x <= cell.end);
+      const all = own.flatMap(wordsOf);
+      const starts = new Set();
+      for (const { from, x, end } of columns) {
+        if (from < cell.x + 1) continue; // the column of the cell itself
+        const isStart = (word) =>
+          Math.abs(word.x - x) < (word.isFirst ? 1 : 0.5 * size);
+        const isEnd = (word) => word.isLast && Math.abs(word.end - end) < 1;
+        const near = all
+          .filter((word, w) => w > 0 && (isStart(word) || isEnd(word)))
+          .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
+        if (near.length > 0) starts.add(near[0]);
+      }
+      if (starts.size === 0) return [cell];
+      const parts = [];
+      for (const word of all) {
+        if (parts.length === 0 || starts.has(word)) parts.push([]);
+        parts.at(-1).push(word);
+      }
+      return parts.map((part) => ({
+        x: part[0].x,
+        end: part.at(-1).end,
+        text: part.map(({ text }) => text).join(' '),
+      }));
+    });
+    const isLong = split.some(({ text }) => words(text) > 8); // a sentence
+    return split.length === usual && !isLong ? { ...line, cells: split } : line;
+  });
+}
+
 /**
  * The names of lists side by side, in as many cells for each list: "code |
  * area unit | code | area | unit" has two names too close for two cells.
@@ -818,7 +907,9 @@ function withNumbers(parts) {
  *   `repeated` says whether the page has the column names
  */
 function readTable(run) {
-  const parts = withNumbers(run.map((lines) => lines.map(withEvenNames)));
+  const parts = withNumbers(
+    run.map((lines) => withUsualCells(lines).map(withEvenNames)),
+  );
   const bands = parts.map(inBands);
   const isSame = bands.every((lines, i) => lines === parts[i]);
   const banded = isSame ? null : readTitled(bands);
@@ -1678,7 +1769,18 @@ function readLines(parts, columns, own, known, spaced) {
   // Nor are lists side by side with the same names: "code | name | code | name"
   const isLists =
     widthOfOne(header) && body.every(([first]) => !first || isValue(first));
-  if (!isLists && values.filter(isValue).length < values.length * least) {
+  // Or one such list, with a number for each row: "41026 | Aldmoor | QA"
+  const isList =
+    columns.length > 2 &&
+    body.length > 4 &&
+    header.every((name) => /\p{L}/u.test(name)) &&
+    body.every((row) => /^\d{3,}$/.test(row[0]) && row.every(Boolean)) &&
+    median(values.map(words)) === 1;
+  if (
+    !isLists &&
+    !isList &&
+    values.filter(isValue).length < values.length * least
+  ) {
     return null;
   }
   return { header, pages, groups, repeated };

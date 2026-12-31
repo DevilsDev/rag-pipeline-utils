@@ -1282,6 +1282,40 @@ describe("column names in PDF tables", () => {
     expect(text).toContain("| 42015 | Ilverton | QC | QILV |");
   });
 
+  test("a long name in a list that nearly touches the next column", () => {
+    const item = (str, x, y, width) => ({
+      str,
+      width,
+      height: 12,
+      transform: [12, 0, 0, 12, x, y],
+    });
+    const names = ["Aldmoor", "Brinford", "Cape Lorn", "Dunmere", "Eastwick"];
+    const codes = ["QALD", "QBRI", "QCAP", "QDUN", "QEAS"];
+    const page = (long) => [
+      item("code", 72, 700, 23),
+      item("name", 117, 700, 26),
+      item("area unit", 207, 700, 46),
+      ...names.flatMap((name, i) => {
+        const y = 686 - 14 * i;
+        const isLong = long && i === 3;
+        return [
+          item(`4102${i}`, 72, y, 30),
+          ...(isLong
+            ? [item("Upper Dale Beck QA", 117, y, 107)]
+            : [item(name, 117, y, 6 * name.length), item("QA", 207, y, 17)]),
+          item(codes[i], 234, y, 32),
+        ];
+      }),
+    ];
+    for (const long of [false, true]) {
+      const [{ markdown }] = pagesAsMarkdown([page(long)]);
+      expect(markdown).toContain("| code | name | area | unit |");
+      expect(markdown).toContain("| 41022 | Cape Lorn | QA | QCAP |");
+      const name = long ? "Upper Dale Beck" : "Dunmere";
+      expect(markdown).toContain(`| 41023 | ${name} | QA | QDUN |`);
+    }
+  });
+
   test("numbers of rows in a column without a name are part of the row's name", () => {
     const amounts = (...texts) =>
       texts.map((text, i) => [text, 190 + i * 80, 230 + i * 80]);
