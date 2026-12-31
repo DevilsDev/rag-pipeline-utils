@@ -210,6 +210,9 @@ function timeKind(whole, before = '', prior = '', unit, noun) {
     UNIT_WORDS.has(name) ||
     PREPOSITION_WORDS.has(name) ||
     name.endsWith('ly') ||
+    // "Hiring it for half a day costs…"
+    /^(?:costs?|lasts?|takes?|comes)$/.test(name) ||
+    earlier === 'half' ||
     /^(?:per|each|every|next|same|last|first|\d.*)$/.test(last) ||
     numberOf(last) !== null ||
     (/^an?$/.test(last) &&
@@ -227,17 +230,20 @@ const PREPOSITION_WORDS = new Set(
 );
 
 // "the Plus policy", "Max costs…": a name, not "and" or "at most"
+// "the Plan Start Plus 40 euros"
 const NAMED_LIKE_WORDS =
-  /(?<=\S\s?)\b(Plus|Max)\b(?!\s*(?:\d|[$€£:])|\.\s*\d)|\b(plus|max)\b(?=\s(?:policy|plan|tariff|package|members?|customers?)\b)|^\s?(Plus|Max)\b(?=\s*(?::|$)|\s(?:policy|plan|tariff|package|members?|customers?|limit|pays?|covers?|includes?|reimburses?|offers?|costs?|comes|is|has|gets?)\b)/g;
+  /(?<=\p{Lu}[\p{L}\d]*\s)(?<!^\s*\S+\s)(Plus|Max)\b(?=\s*[\d$€£])|(?<=\S\s?)\b(Plus|Max)\b(?!\s*(?:\d|[$€£:])|\.\s*\d)|\b(plus|max)\b(?=\s(?:policy|plan|tariff|package|members?|customers?)\b)|^\s?(Plus|Max)\b(?=\s*(?::|$)|\s(?:policy|plan|tariff|package|members?|customers?|limit|pays?|covers?|includes?|reimburses?|offers?|costs?|comes|is|has|gets?)\b)/gu;
 
 // "twice a day": an amount of its own
 const FREQUENCY = new RegExp(
-  `\\b(?:(once|twice|thrice)|(\\d{1,3}|${NUMBER_WORD})\\s+times)\\s+(?:a|per|each|every|an)\\s+(hour|day|night|week|month|year)\\b`,
+  `\\b(?:(once|twice|thrice)|(\\d{1,3}|${NUMBER_WORD})\\s+times)\\s+(?:(?:a|per|each|every|an)\\s+(hour|day|night|week|month|year)|(dai|week|month|year)ly)\\b`,
   'gi',
 );
 const TIMES = { once: 1, twice: 2, thrice: 3 };
-const frequency = (_, word, number, unit) =>
-  `${word ? TIMES[word.toLowerCase()] : number} timesper${unit.toLowerCase()}`;
+const frequency = (_, word, number, unit, often) =>
+  `${word ? TIMES[word.toLowerCase()] : number} timesper${(
+    unit || often.replace(/^dai$/i, 'day')
+  ).toLowerCase()}`;
 
 /** A text with its amounts and group numbers written one way. */
 function plain(text) {
@@ -260,7 +266,7 @@ function plain(text) {
       .replace(/\b(?:no|not)\s+(?:less|fewer)\s+than(?=\s)/gi, 'at least')
       .replace(DOTTED, '$1')
       .replace(/\s=\s/g, ': ')
-      .replace(NAMED_LIKE_WORDS, (_, a, b, c) => `${a || b || c}name`)
+      .replace(NAMED_LIKE_WORDS, (_, a, b, c, d) => `${a || b || c || d}name`)
       // "AR_9" is "AR-9"
       .replace(/(?<=[\p{L}\p{N}])_(?=\p{N})|(?<=\p{N})_(?=[\p{L}\p{N}])/gu, '-')
       .replace(/[*_`]{1,3}(?=\S)|(?<=\S)[*_`]{1,3}/g, ' ')
@@ -563,7 +569,7 @@ const PREPOSITION =
   /\b(for|in|under|with|on|at|during|against|by|from|within|outside|after|before)\b/i;
 const PREPOSITIONS = new RegExp(`(?=${PREPOSITION.source})`, 'gi');
 const PRONOUN =
-  /^\s*(?:it|its|they|their|this|that|these|those|here|there|both|such|the\s+same)\b/i;
+  /^\s*(?:it|its|they|their|this|that|these|those|here|there|both|such|the\s+same|each(?=\s+(?:is|are|has|closes|opens|costs|gets|includes|covers|lasts|takes|comes)\b))\b/i;
 
 // "an upper limit of", "the overage charge is": a noun, though it could be a
 // verb ("the policy limits theft to…")
@@ -1359,10 +1365,19 @@ function unitOf(title) {
 // "Week", "Per month", "Yearly price": a column whose name is only a time
 const PERIOD_TITLE =
   /^\s*(?:(?:per|an?|1|one)\s+)?(hour|day|night|week|month|quarter|year)s?\s*$/i;
+const PERIOD_LABEL =
+  /^\s*(?:(?:per|an?|1|one)\s+)?(hour|day|night|week|month|quarter|year)\s*:\s*/i;
+// "Monthly", "Yearly price"
+const PERIOD_ADVERB =
+  /^\s*(?:(dai)|(hour|week|month|quarter|year)|annual)(?:ly)?\s*(?:prices?|rates?|fees?|costs?|rent|charges?|payments?)?\s*$/i;
 /** The word for the time a column or row is named after: "weekno". */
 function periodOf(title) {
   const match = PERIOD_TITLE.exec(title || '');
-  return match ? [`${match[1].toLowerCase()}no`] : [];
+  if (match) return [`${match[1].toLowerCase()}no`];
+  const often = PERIOD_ADVERB.exec(title || '');
+  return often
+    ? [`${often[1] ? 'day' : (often[2] || 'year').toLowerCase()}no`]
+    : [];
 }
 
 /**
@@ -1681,7 +1696,12 @@ function clashes(words, others) {
 
 /** The statements of one sentence of running text. */
 function sentenceStatements(sentence, headings, state) {
-  const text = plain(sentence.replace(LIST_MARK, ''));
+  const written = plain(sentence.replace(LIST_MARK, ''));
+  // "- Week: 120 euros"
+  const period = PERIOD_LABEL.exec(written);
+  const text = period
+    ? `${period[1].toLowerCase()}no: ${written.slice(period[0].length)}`
+    : written;
   const first = phrases(text);
   const kept = headings.filter((h) => !namesAnother(text, h));
   const heading = kept.flatMap((h) => wordsOf(plain(h)));
@@ -1776,6 +1796,7 @@ function sentenceStatements(sentence, headings, state) {
       negated: NEGATION.test(text),
       denies: false,
       holds: true,
+      ...(period && { period: true }),
       text: sentence,
     });
   }

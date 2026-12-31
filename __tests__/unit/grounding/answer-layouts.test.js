@@ -497,3 +497,102 @@ test("a note in italics under a table isn't what the table is about", async () =
   expect(await grounded(say(12), source)).toBe(true);
   expect(await grounded(say(9), source)).toBe(false);
 });
+
+describe("one dose and the day's total", () => {
+  test.each([
+    ["a sentence", "Take 250 mg of Penoril three times a day."],
+    [
+      "two sentences",
+      "Penoril is for adults. Take 250 mg three times daily for 7 days.",
+    ],
+    [
+      "cells of a row",
+      "| Medicine | Single dose | Frequency |\n| --- | --- | --- |\n| Penoril | 250 mg | three times a day |\n| Vexil | 600 mg | once a day |",
+    ],
+  ])("%s", async (_, source) => {
+    const say = (n) => `The total daily dose of Penoril is ${n} mg.`;
+    expect(await grounded(say(750), source)).toBe(true);
+    expect(await grounded(say(250), source)).toBe(false);
+  });
+
+  test("an amount beside another number of times isn't a dose", async () => {
+    const source = "The ferry costs 3 euros and runs four times a day.";
+    expect(await grounded("The ferry costs 3 euros.", source)).toBe(true);
+    expect(
+      await grounded("The ferry costs 3 euros and runs every day.", source),
+    ).toBe(true);
+    expect(await grounded("The ferry costs 12 euros a day.", source)).toBe(
+      false,
+    );
+  });
+});
+
+describe("the most and the least of a group", () => {
+  const MENU =
+    "## Starters\n\n- Soup: 6 euros\n- Salad: 8 euros\n\n## Mains\n\n- Pasta: 14 euros\n- Fish: 22 euros";
+  const ROOMS =
+    "The attic room costs 70 euros, the garden room 95 euros and the tower room 130 euros.";
+  const CABLES = "The power cable is 8 metres. The audio cable is 5 metres.";
+  test.each([
+    ["The most expensive starter is the salad, at 8 euros.", true, MENU],
+    ["The most expensive starter is the soup, at 6 euros.", false, MENU],
+    ["The cheapest main is the pasta, at 14 euros.", true, MENU],
+    ["The cheapest main is the fish, at 22 euros.", false, MENU],
+    ["The tower room is the most expensive, at 130 euros.", true, ROOMS],
+    ["The garden room is the most expensive, at 95 euros.", false, ROOMS],
+    ["The power cable is the longest, at 8 metres.", true, CABLES],
+    ["The audio cable is the longest, at 5 metres.", false, CABLES],
+  ])("%s", async (answer, expected, source) => {
+    expect(await grounded(answer, source)).toBe(expected);
+  });
+});
+
+describe("half a day, and other names for a time", () => {
+  const BOATS =
+    "| | Hour | Half day | Day |\n| --- | --- | --- | --- |\n| Canoe | 9 euros | 24 euros | 38 euros |\n| Pedal boat | 12 euros | 30 euros | 46 euros |";
+  const LICENCES =
+    "| Licence | Monthly | Yearly |\n| --- | --- | --- |\n| Solo | $12 | $120 |\n| Team | $30 | $300 |";
+  const LIST =
+    "## Canoe\n\n- Per day: 38 euros\n- Week: 150 euros\n\n## Pedal boat\n\n- Per day: 46 euros\n- Week: 175 euros";
+  test.each([
+    [(n) => `Hiring a canoe for half a day costs ${n} euros.`, 24, 38, BOATS],
+    [(n) => `The Team licence costs $${n} a month.`, 30, 300, LICENCES],
+    [(n) => `Hiring a canoe for a week costs ${n} euros.`, 150, 38, LIST],
+  ])("%s", async (say, right, wrong, source) => {
+    expect(await grounded(say(right), source)).toBe(true);
+    expect(await grounded(say(wrong), source)).toBe(false);
+  });
+});
+
+test.each([
+  [
+    "The Plan Start Plus Team costs 65 euros, the Plan Start Plus 40 euros and the Plan Start 30 euros.",
+    "Plan Start Plus",
+    40,
+    30,
+  ],
+  [
+    "The Route 9 and the Route 9 Night both cost 40 euros, the Route 9 Night Express 65 euros.",
+    "Route 9",
+    40,
+    65,
+  ],
+  [
+    "The Pro and the Pro Max both cost 50 euros, the Pro Max Ultra 90 euros.",
+    "Pro",
+    50,
+    90,
+  ],
+])("names that start alike: %s", async (source, name, right, wrong) => {
+  const say = (n) => `The price of the ${name} is ${n} euros.`;
+  expect(await grounded(say(right), source)).toBe(true);
+  expect(await grounded(say(wrong), source)).toBe(false);
+});
+
+test("each of the things in the sentence before", async () => {
+  const source =
+    "Our Lisbon and Porto offices follow the same calendar. Each closes on 24 December.\n\nThe Madrid office is different. It closes on 5 January.";
+  const say = (day) => `The Porto office closes on ${day}.`;
+  expect(await grounded(say("24 December"), source)).toBe(true);
+  expect(await grounded(say("5 January"), source)).toBe(false);
+});

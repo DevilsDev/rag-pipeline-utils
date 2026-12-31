@@ -72,9 +72,9 @@ page.
   columns "Day" and "Week", "30 euros a week" is unsupported when 30 euros is
   the price for a day.
 - **"The most expensive" and "the cheapest" are checked** against the other
-  amounts of the same table column or list label.
-- **A daily total is grounded:** "10 mg a day in total" when the source says
-  "5 mg twice a day".
+  amounts of the same table column, list or sentence.
+- **One dose is told from the day's total.** With "5 mg twice a day" in the
+  source, "10 mg a day in total" is grounded and "5 mg a day" isn't.
 - **Something the sources rule out can't be granted.** "Electricity is
   included in the rent" is unsupported when a source says it isn't.
 - **The MCP server keeps headings.** Passages from Markdown and Word files
