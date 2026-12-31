@@ -4,7 +4,7 @@
  * worse, and publish the error rates. See README.md beside this file.
  *
  *   node benchmarks/answer-check/run.js score [--errors] [--held-out <dir>]
- *   node benchmarks/answer-check/run.js record [--held-out <dir>]
+ *   node benchmarks/answer-check/run.js record [--held-out <dir>] [--released]
  *   node benchmarks/answer-check/run.js gate [--release]
  *   node benchmarks/answer-check/run.js report
  *
@@ -29,11 +29,13 @@ const KINDS = {
   "reversed-amounts": "Two policies with the same amounts, reversed",
   "swapped-amounts": "Two amounts in one answer, swapped",
   "made-up-amount": "Amount in no document",
+  "wrong-fact": "Wrong name, day or detail",
   "wrong-in-scope": 'Wrong amount beside "the documents don\'t say"',
   "false-not-covered": '"Not covered", when it is',
   "false-gap": '"The documents don\'t say", when they do',
   "right-amount": "Right amount",
   "right-pair": "Two right amounts",
+  "right-fact": "Right name, day or detail",
   "right-not-covered": '"Not covered", and it isn\'t',
   "right-gap": "\"The documents don't say\", and they don't",
   "right-scope": "The same, with a right amount beside it",
@@ -53,6 +55,7 @@ const LAYOUTS = {
   "table-long": "Table, one row per amount",
   "near-identical-rules": "Rules that differ in a small word or number",
   reported: "Reported by users and earlier checks",
+  prose: "Ordinary paragraphs",
   "free-text": "Free text",
 };
 
@@ -196,6 +199,10 @@ function report(dir = resultsDir) {
  */
 function problems({ version, now, own, last, srcSha256, release }) {
   const out = [];
+  // Once a version is out, code after it is compared with that version alone.
+  // New cases can show it was worse than the one before; that is published,
+  // and too late to block. A release never takes this path.
+  if (own?.released && !release) last = null;
   const describe = (part, against) => (w) =>
     `${part}: ${w.layout} / ${w.kind} (abstention ${w.mode}) went from ${w.before[0]} to ${w.now[0]} errors of ${w.now[1]} since ${against}`;
   for (const base of [last, own]) {
@@ -315,6 +322,7 @@ async function main() {
     }
     // Without --held-out, keep the held-out score already there.
     const heldOut = results.heldOut ?? read(version)?.heldOut;
+    if (process.argv.includes("--released")) results.released = true;
     return save(version, { ...results, ...(heldOut ? { heldOut } : {}) });
   }
 
@@ -322,13 +330,15 @@ async function main() {
   const previous = versions()
     .filter((v) => compare(v, version) < 0)
     .at(-1);
+  const own = read(version);
+  const release = process.argv.includes("--release");
   const found = problems({
     version,
     now,
-    own: read(version),
+    own,
     last: previous ? read(previous) : null,
     srcSha256: sourceHash(),
-    release: process.argv.includes("--release"),
+    release,
   });
   printTotals("Open set", now.cells);
   if (found.length) {
@@ -342,7 +352,7 @@ async function main() {
     return;
   }
   console.log(
-    `\nNo score is worse than ${previous ? `${previous} or ` : ""}the results of ${version}.`,
+    `\nNo score is worse than ${previous && (release || !own.released) ? `${previous} or ` : ""}the results of ${version}.`,
   );
 }
 

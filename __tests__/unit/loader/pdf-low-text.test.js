@@ -615,6 +615,9 @@ describe("keepPages", () => {
       "  If a page is short but complete, list it under ingest.keepPages in the config to index it.",
       "ℹ️  Short PDF pages indexed because ingest.keepPages lists them:",
       "  docs/handbook.pdf: page 2 (p.2 35 chars)",
+      "ℹ️  ingest.keepPages approves these pages by number only, so another page in the same place would be approved too. If this is the text you checked, use these entries:",
+      "  docs/handbook.pdf:",
+      '    { "page": 2, "text": "This page is left blank on purpose." }',
       "⚠️  ingest.keepPages lists pages that these files don't have. Check their page numbers again:",
       "  docs/handbook.pdf: page 9 (the file has 5)",
     ]);
@@ -631,7 +634,7 @@ describe("keepPages", () => {
     await expect(
       ingest({ config, configDir: keepDir, inputPath: file, rebuild: true }),
     ).rejects.toThrow(
-      'keepPages["docs/handbook.pdf"] must be a list of page numbers, counted from 1, or of { "page": 2, "reason": "..." } (got [0])',
+      'keepPages["docs/handbook.pdf"] must be a list of page numbers, counted from 1, or of { "page": 2, "reason": "...", "text": "..." } (got [0])',
     );
     expect(clear).not.toHaveBeenCalled();
   });

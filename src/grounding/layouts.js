@@ -183,11 +183,44 @@ function fromOneLine(line) {
   );
 }
 
+const PERIOD =
+  /^(?:(?:per|a|an|one|each|half\s+an?|\d+)\s+)?(?:hour|day|night|week|month|quarter|year)s?$|^(?:dai|hour|week|month|quarter|year)ly$/i;
+/**
+ * "Student. Per day: 6 euros, Monthly: 25 euros, Yearly: 240 euros.": a name
+ * and its prices by time, as a name and its list.
+ */
+function fromPrices(line) {
+  if (line.length > 400) return line;
+  const lead = /^\s*([^.:,;|]{1,60})[.:]\s+(?=\S)/.exec(line);
+  if (!lead) return line;
+  const items = line
+    .slice(lead[0].length)
+    .replace(/[.\s]+$/, '')
+    .split(/[,;]\s+/);
+  const timed = items.filter((item) => PERIOD.test(item.split(':')[0].trim()));
+  if (
+    timed.length < 2 ||
+    !items.every((item) => /^[^:.|]{1,30}:\s*[^:|]*\d[^:|]*$/.test(item))
+  ) {
+    return line;
+  }
+  return [
+    '',
+    `**${lead[1].trim()}**`,
+    '',
+    ...items.map((i) => `- ${i}`),
+    '',
+  ].join('\n');
+}
+
 /** A text in a layout that statements.js reads. */
 function readable(text) {
   const json = fromJson(text);
   if (json !== null) return json;
-  const plain = HTML.test(text) ? fromHtml(text) : text;
+  let plain = HTML.test(text) ? fromHtml(text) : text;
+  if (/\b(?:day|week|month|year|hour)s?(?:ly)?:|\bdaily:/i.test(plain)) {
+    plain = plain.split('\n').map(fromPrices).join('\n');
+  }
   return /\s[·•|]\s|\*\*[ \t]+\*\*|\S[ \t]+\*\*[^*\n]+:\*\*/.test(plain)
     ? plain.split('\n').map(fromOneLine).join('\n')
     : plain;

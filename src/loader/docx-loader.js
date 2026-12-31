@@ -5,6 +5,7 @@
 const fs = require("fs/promises");
 const path = require("path");
 const { missingPeer } = require("../utils/optional-peer");
+const { tableMarkdown } = require("./tables");
 
 const MAMMOTH_HINT =
   "DOCXLoader: loading .docx files needs mammoth, an optional peer " +
@@ -37,17 +38,52 @@ function headingLevel(paragraph) {
   return match ? Number(match[1]) : 0;
 }
 
+/** The elements of one type under an element, not looking inside them. */
+function childrenOfType(element, type) {
+  return (element.children || []).flatMap((child) =>
+    child.type === type ? [child] : childrenOfType(child, type),
+  );
+}
+
 /**
- * A document's headings and paragraphs as Markdown, from mammoth's
- * document tree (paragraphs in tables included), or null when it has no
- * headings (Word styles Heading 1 to 6).
- * @param {object} document - The tree mammoth passes to transformDocument
- * @returns {string|null}
+ * A Word table as Markdown, or null when it lays out text: it holds a
+ * table or a heading, or has fewer than two rows or columns.
  */
-function headingsMarkdown(document) {
+function wordTable(table) {
+  if (childrenOfType(table, "table").length > 0) return null;
+  if (childrenOfType(table, "paragraph").some(headingLevel)) return null;
+  return tableMarkdown(
+    childrenOfType(table, "tableRow").map((row) =>
+      childrenOfType(row, "tableCell").map((cell) => ({
+        text: childrenOfType(cell, "paragraph").map(elementText).join(" "),
+        header: row.isHeader === true,
+        colSpan: cell.colSpan,
+        rowSpan: cell.rowSpan,
+      })),
+    ),
+  );
+}
+
+/**
+ * A document's headings, paragraphs and tables as Markdown, from mammoth's
+ * document tree, or null when it has no headings (Word styles Heading 1 to
+ * 6) and no tables of data.
+ * @param {object} document - The tree mammoth passes to transformDocument
+ * @returns {{markdown: string, headings: number}|null}
+ */
+function readDocument(document) {
   const blocks = [];
   let headings = 0;
+  let tables = 0;
   const visit = (element) => {
+    if (element.type === "table") {
+      const table = wordTable(element);
+      if (table) {
+        tables += 1;
+        blocks.push(table);
+        return;
+      }
+    }
     if (element.type === "paragraph") {
       const text = elementText(element).replace(/\s+/g, " ").trim();
       if (!text) return;
@@ -59,14 +95,17 @@ function headingsMarkdown(document) {
     (element.children || []).forEach(visit);
   };
   visit(document);
-  return headings > 0 ? blocks.join("\n\n") : null;
+  return headings + tables > 0
+    ? { markdown: blocks.join("\n\n"), headings }
+    : null;
 }
 
 /**
  * DOCXLoader reads the text of a Word document. A document with headings
  * (Word's Heading 1 to 6 styles) is chunked along them like Markdown: each
  * chunk holds one section and starts with the headings above it. Without
- * headings, its paragraphs are chunked by sentence.
+ * headings, its paragraphs are chunked by sentence. Tables become Markdown
+ * tables.
  * Older .doc files are not supported: save them as .docx first.
  * Implements the Loader interface.
  */
@@ -84,19 +123,20 @@ class DOCXLoader {
     const mammoth = loadMammoth();
 
     // Read the paragraphs and their styles from mammoth's document tree
-    let markdown = null;
+    let read = null;
     await mammoth.convertToHtml(
       { buffer },
       {
         transformDocument: (document) => {
-          markdown = headingsMarkdown(document);
+          read = readDocument(document);
           return document;
         },
       },
     );
-    if (markdown) {
-      const text = markdown.slice(0, MAX_LEN);
-      return [{ chunk: () => this._chunkSections(text) }];
+    if (read) {
+      const text = read.markdown.slice(0, MAX_LEN);
+      const maxLen = read.headings > 0 ? 1000 : 500;
+      return [{ chunk: () => this._chunkSections(text, maxLen) }];
     }
 
     const { value } = await mammoth.extractRawText({ buffer });
@@ -143,5 +183,5 @@ class DOCXLoader {
 
 module.exports = {
   DOCXLoader,
-  headingsMarkdown,
+  readDocument,
 };

@@ -16,6 +16,100 @@ page.
 
 ## [Unreleased]
 
+## [4.7.2] - 2026-12-31
+
+A patch release. No API is removed and no config needs to change. Some verdicts
+of `checkAnswer` differ from 4.7.1.
+
+- **Ingest CSV, HTML, Word and PDF files with tables again** after upgrading.
+  An index built by an earlier version keeps the old chunks, so the fix below
+  doesn't reach it. Markdown and text files, and files without tables, give
+  the same chunks as before. The MCP server reads its folder at each start and
+  needs nothing.
+- **Add the page's text to your `keepPages` entries.** Without it, an entry
+  still approves whatever page has that number.
+- **4.7.1 was worse than 4.7.0 on ordinary paragraphs** with
+  `allowAbstention`, and 4.7.2 only partly makes up for it: in our hidden test,
+  wrong answers that pass went from 89 of 240 on 4.7.0 to 121, and are now 114. Right answers flagged there went from 206 of 304 to 12, and stay at 12.
+- **How often `checkAnswer` is still wrong** in the whole hidden test, 4.7.1 →
+  4.7.2, with `allowAbstention`: wrong answers that pass 16.6% → 14.9% (798 of
+  5,344), right answers flagged 11.4% → 10.4% (518 of 4,959). Without it: 7.4%
+  → 6.5% and 15.4% → 14.0%. The set is written to be hard, so your rates will
+  differ.
+
+### Added
+
+- **A kept PDF page can be tied to its text.** Give the page's text with its
+  number, `"docs/handbook.pdf": [{ "page": 2, "reason": "Section divider",
+"text": "Part Two: Travel" }]`, and `keepPages` holds only while page 2 still
+  says that. When it doesn't, the approval and its reason are not used, and
+  `ingest` prints the old and the new text together, and the page that has the
+  approved text now. `loadDocuments` gives a `RAG_KEEP_PAGES_CHANGED` warning.
+  Until now the approval followed the number: after a page was inserted, the
+  new page was indexed as `kept`, with the old page's reason. Found by
+  [Kent Bodrov](https://dev.to/innokentyb).
+
+### Changed
+
+- **An approval by page number only is pointed out.** `keepPages` entries
+  without `text` keep working, but they still follow the number. `ingest` now
+  prints the entry to use in their place, with the page's current text, and
+  `loadDocuments` gives a `RAG_KEEP_PAGES_NO_TEXT` warning. Check that the
+  text is what you approved, then paste the entry.
+
+### Fixed
+
+- **A wrong number with a hyphen is unsupported again, a bug in 4.7.1.** It
+  compared only the part before the hyphen, so "The phone number of Repairs is
+  555-0187" passed for "555-0142". 4.7.0 flagged it. The fix covers phone,
+  policy, order and account numbers, and ranges such as "10-12 weeks".
+- **`checkAnswer` lets fewer wrong "the documents don't say" answers pass**,
+  most of all for ordinary paragraphs. "The rules don't say who chairs the
+  committee" is unsupported when a sentence names the chair.
+- **"Not covered" answers are read in more wordings**, in the answer and in the
+  sources: "comes without phone support", "isn't part of the Starter plan",
+  "No car allowance", "none", "n/a" or "excluded" in a list or table. Right
+  ones are flagged less often and wrong ones pass less often.
+- **A wrong day, name, place or "with" for "without" in a short plain sentence
+  is unsupported** when a source sentence says the same with another one:
+  "Lessons run on Fridays" when it is Tuesdays.
+- **Tables:** an amount from another column is caught when the columns have
+  different units or one column's name is part of another's ("Sound level",
+  "Night sound level"). Rows named after a percentage, cells with `\|` and
+  table rows that arrive as separate sources are read correctly.
+- **Two names wrongly said to share an amount** ("A and B both cost 12 euros"),
+  and swapped prices in a one-line list ("Per day: 6 euros, Monthly: 25
+  euros"), are unsupported.
+- **Tables from CSV, HTML, Word and PDF files keep their rows and column
+  names.** They are loaded as Markdown tables, so `checkAnswer` can tell which
+  row and column an amount is from: with a weekday price of 15 euros and a
+  weekend price of 19, "The weekend price of a student ticket is 15 euros" no
+  longer passes. The MCP server reads these files the same way. **Behaviour
+  change:** the chunks of these files have other text than before, so search
+  scores and verdicts can change.
+  - CSV: still one chunk per row, now with the column names. Columns keep the
+    file's order, also when their names are numbers such as years, and two
+    columns with one name are both kept. Files separated by semicolons or
+    tabs are read too.
+  - HTML and Word: merged cells, several header rows and HTML captions are
+    read. A table that only lays out a page, or holds only sentences, is still
+    read as text.
+  - PDF: a PDF has no real tables, so they are found by how the text lines up.
+    Tables with a clear header row and clear columns are read, also with cells
+    on several lines and when they go on over the page.
+
+### Known gaps
+
+- **A wrong "the documents don't say" about an ordinary paragraph is the
+  weakest spot** with `allowAbstention`: 70 of 160 in the hidden test still
+  pass (71 on 4.7.1). Six that 4.7.1 caught now pass, and seven others are
+  newly caught.
+- **`checkAnswer` is slower again:** about 20% on average, more for long prose.
+- **Some PDF tables are still read as plain text**, and swapped amounts from
+  them can pass as before: tables with merged header cells, with cells centred
+  in height next to cells of several lines, with rotated text, or with fewer
+  than three rows. Scanned tables need OCR first.
+
 ## [4.7.1] - 2026-12-31
 
 A patch release. No API is removed and no config needs to change.

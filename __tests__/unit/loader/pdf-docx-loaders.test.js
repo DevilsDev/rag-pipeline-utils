@@ -85,8 +85,8 @@ describe("DOCXLoader", () => {
     ).toBe(true);
   });
 
-  test("headingsMarkdown maps headings and paragraphs, tables included; null without headings", () => {
-    const { headingsMarkdown } = require("../../../src/loader/docx-loader");
+  test("readDocument maps headings and paragraphs; null without headings or tables of data", () => {
+    const { readDocument } = require("../../../src/loader/docx-loader");
     const text = (value) => ({ type: "text", value });
     const run = (...children) => ({ type: "run", children });
     const para = (styleName, ...words) => ({
@@ -107,11 +107,11 @@ describe("DOCXLoader", () => {
         para(null, "  "),
       ],
     };
-    expect(headingsMarkdown(doc)).toBe(
+    expect(readDocument(doc).markdown).toBe(
       "# Leave\n\nAsk HR & your manager.\n\n## Sick\n\n<Call in>",
     );
     expect(
-      headingsMarkdown({
+      readDocument({
         type: "document",
         children: [para(null, "No headings.")],
       }),

@@ -64,5 +64,12 @@ fails if one is higher, or if a reported case that worked is wrong now.
 The release workflow runs the gate with `--release` on the built package. It
 also refuses a version whose `src/` changed after its held-out part was scored.
 
+After a release, add new held-out answers for what the next one targets, before
+anyone scores a build of it. Score the last two releases again on the new set,
+the latest with `--released`: from then on, pull requests are compared with
+that release only. New answers can show that it was worse than the one before.
+The Benchmarks page says so, but it no longer blocks work on the next version.
+The release workflow ignores `--released`.
+
 To add cases, edit the files above, run `generate.js`, and score the previous
 release again with `--package`, so both versions are measured on the same set.

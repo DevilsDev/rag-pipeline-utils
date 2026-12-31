@@ -195,8 +195,9 @@ rag-pipeline ingest ./docs --rebuild
 - Supported files: `.md`, `.markdown`, `.html`, `.htm`, `.csv`, `.txt`, and, new in 4.1.0, `.pdf` and `.docx`.
 - **New in 4.1.0:** PDF files are read with unpdf and Word files with mammoth, both optional peer dependencies: run `npm install unpdf mammoth` in your project. A PDF is read page by page, and each chunk keeps its page in `metadata.page`, which `query` shows next to the file (`docs/handbook.pdf, page 2`). Reading a folder without these packages skips its PDF or Word files with one warning per file type (`RAG_SKIPPED_MISSING_PEER`); ingesting one such file on its own fails with `MISSING_DEPENDENCY`. Scanned pages with no text layer give no text, so run OCR on them first (for example with [OCRmyPDF](https://ocrmypdf.readthedocs.io/)); the library does not run OCR. Since 4.3.3, `ingest` and `ingest --dry-run` end with a line for each PDF with pages that gave no text (`docs/scan.pdf: no text on pages 2-3`, or `no text on any page`). Older `.doc` files are not read; save them as `.docx`.
 - HTML files are read with jsdom, an optional peer dependency since 4.0: run `npm install jsdom` in your project to ingest `.html` and `.htm` files. Without it, `ingest` stops at the first HTML file with an error that says so (code `MISSING_DEPENDENCY`). With `npx`, add it with `npx -p jsdom -p @devilsdev/rag-pipeline-utils rag-pipeline ingest ./docs`.
-- Word files with headings (Word's Heading 1 to 6 styles) are chunked by section like Markdown, new in 4.3.0; a Word file without headings, and HTML files, are chunked as plain text by sentence.
+- Word files with headings (Word's Heading 1 to 6 styles) are chunked by section like Markdown, new in 4.3.0; a Word file without headings is chunked as plain text by sentence. HTML files are chunked the same two ways.
 - Markdown files are chunked along their headings: each chunk holds one section, starts with the headings above it, and keeps code blocks and tables whole when they fit ([Chunking Markdown](./Concepts-Core#chunking-markdown-along-its-headings), new in 4.1.0). Ingest Markdown again after upgrading to get the new chunks.
+- Tables in CSV, HTML, Word and PDF files become Markdown tables, new in 4.7.2, so each amount keeps its row and column name; a CSV file gives one chunk per row, each with the column names. PDF tables are found by how their text lines up: one with merged header cells, for example, stays plain text. Ingest these files again after upgrading to get the new chunks.
 - Chunks are stored as `<source path>#<chunk number>`; ingesting a file again replaces its previous chunks.
 - A file that can't be read stops the ingest before anything is stored, with an error that names it, and the page for a PDF page that failed: `Ingestion failed: Could not read docs/handbook.pdf, page 3: …` (new in 4.3.3).
 - **PDF pages with too little text** are left out of the index (new in 4.4.0). A scanned page that gives only a folio, a stamp or a header line has a few characters of text; a page with fewer than 50 characters (whitespace collapsed) is flagged low-text, like a page with no text, and `ingest` ends with a line for each such file (`docs/scan.pdf: pages 2, 4 (p.2 2, p.4 21 chars)`). Run OCR on the file, then ingest it again. Set the floor with `--min-page-chars <n>` or `ingest.minPageChars` in `.ragrc.json`; `0` flags only pages with no text, as before. The floor is the core check of [pdf-slice](https://github.com/kamalmosadegh/pdf-slice) by Kamal Mosadegh.
@@ -212,7 +213,37 @@ rag-pipeline ingest ./docs --rebuild
 
   To record why, give the page as an object (new in 4.6.0): `{ "page": 2, "reason": "Section divider, checked" }`. Each chunk of a kept page has `kept: true` in its metadata, next to its `page`, and the reason as `keptReason`, so a later reviewer can tell it from a page that passed the length check. `query --json` shows both. A chunk indexed by 4.5.0 gets them when its file is ingested again.
 
-  Files are named as `ingest` prints them, relative to the config file, and pages are the PDF's own page numbers, counted from 1. Other short pages stay flagged. The dry run shows a kept page as `indexed: kept by ingest.keepPages (under 50)`, and `ingest` ends with a line for each file with kept pages. A page with no text can't be kept: it needs OCR. When a file changes, check its page numbers again; `ingest` warns when `keepPages` lists a page the file doesn't have.
+  Files are named as `ingest` prints them, relative to the config file, and pages are the PDF's own page numbers, counted from 1. Other short pages stay flagged. The dry run shows a kept page as `indexed: kept by ingest.keepPages (under 50)`, and `ingest` ends with a line for each file with kept pages. A page with no text can't be kept: it needs OCR. `ingest` warns when `keepPages` lists a page the file doesn't have.
+
+  **Tie the approval to the page's text** (new in 4.7.2). A page number points at another page once someone inserts a cover sheet, so give the text you checked too:
+
+  ```json
+  {
+    "ingest": {
+      "keepPages": {
+        "docs/handbook.pdf": [
+          {
+            "page": 2,
+            "reason": "Section divider, checked",
+            "text": "Part Two: Travel"
+          }
+        ]
+      }
+    }
+  }
+  ```
+
+  You don't have to type it: for an entry without `text`, `ingest` and `--dry-run` print the entry to paste. Make sure the text is what you checked first. The page is then kept only while its text is the same, whitespace aside. When it isn't, the page is judged like any other, the reason is not stored, and `ingest` shows both texts:
+
+  ```text
+  ⚠️  Some PDF pages changed since ingest.keepPages approved them, so those approvals were not used. Check each page, then update its number and text in the config, or remove the entry:
+    docs/handbook.pdf:
+      p.2 approved: "Part Two: Travel" ("Section divider, checked")
+      p.2 now:      "2"
+      The approved text is on page 3 now.
+  ```
+
+  An entry without `text` still goes by its number alone, so check it again when the file changes. Only the text is compared: a page whose image changed under the same text is not noticed.
 
 - **A blank page is not a scan** (new in 4.6.0). A PDF page with no text, image or drawing, such as an empty separator page, is reported as `blank: no text, image or drawing`, without OCR advice. A page with no text but with something on it still needs OCR. When in doubt a page counts as a scan: a scan of an empty sheet has an image, so it is not called blank.
 

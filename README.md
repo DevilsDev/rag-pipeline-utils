@@ -24,10 +24,10 @@ Node.js 22+. CommonJS, ESM and TypeScript types out of the box. To ingest PDF or
 
 ## New in 4.7
 
-- **Each amount is tied to its policy and coverage** (4.7.1). If the Standard policy covers theft up to 500 euros and water damage up to 900 euros, "The Standard policy covers water damage up to 500 euros" is unsupported, also when a heading or a Markdown table names the policy. An answer that passed on 4.7.0 can fail.
-- **A wrong "not covered" is flagged, and more correct ones pass** with `allowAbstention`. Some wrong ones still pass: the [error rates](https://devilsdev.github.io/rag-pipeline-utils/docs/Benchmarks) are published with each release.
-- **A scan hidden by its header is reported.** `ingest` lists a page when an image covers much of it and its only text is in the header or footer. The text is still indexed.
-- **4.6** marks PDF pages you kept (`kept: true`), tells blank pages from scans, and makes `dag.resume()` skip finished nodes and reject when a node fails. **4.5** added `keepPages`, and **4.4** the 50-character page floor: see the [changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#471---2026-12-31).
+- **Tables from CSV, Word, PDF and HTML files keep their columns** (4.7.2), so an amount from the wrong column is unsupported. Ingest these files again after upgrading.
+- **A kept PDF page can be tied to its text** (4.7.2): `keepPages` stops approving a page that has changed. See the [CLI reference](https://devilsdev.github.io/rag-pipeline-utils/docs/CLI).
+- **Each amount is tied to its policy and coverage** (4.7.1). If the Standard policy covers theft up to 500 euros and water damage up to 900 euros, "The Standard policy covers water damage up to 500 euros" is unsupported, also when a heading or a Markdown table names the policy. A wrong "not covered" is flagged too. Some wrong answers still pass: the [error rates](https://devilsdev.github.io/rag-pipeline-utils/docs/Benchmarks) are published with each release.
+- **4.7.0** reports a scan hidden by its header. **4.6** marks PDF pages you kept (`kept: true`), tells blank pages from scans, and makes `dag.resume()` skip finished nodes and reject when a node fails. **4.5** added `keepPages`, and **4.4** the 50-character page floor: see the [changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#472---2026-12-31).
 
 Upgrading from 3.x? 4.0 removed only what 3.x deprecated: [Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
 

@@ -53,6 +53,11 @@
                       "type": "string",
                       "pattern": "\\S",
                       "description": "Why the page is kept; stored with its chunks as metadata.keptReason."
+                    },
+                    "text": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "description": "The page's text when it was checked. The page is kept only while it still has this text (whitespace aside); ingest prints the entry to use."
                     }
                   },
                   "required": ["page"],
@@ -61,7 +66,7 @@
               ]
             }
           },
-          "description": "PDF pages to index although they are under minPageChars, by file: reviewed pages that are short but complete. Paths are relative to the configuration file, as ingest prints them, and pages count from 1: { \"docs/handbook.pdf\": [2] }. Use { \"page\": 2, \"reason\": \"...\" } in place of a number to say why."
+          "description": "PDF pages to index although they are under minPageChars, by file: reviewed pages that are short but complete. Paths are relative to the configuration file, as ingest prints them, and pages count from 1: { \"docs/handbook.pdf\": [2] }. Use { \"page\": 2, \"reason\": \"...\" } in place of a number to say why, and add \"text\" so that the page is kept only while its text is the same."
         }
       },
       "additionalProperties": false
