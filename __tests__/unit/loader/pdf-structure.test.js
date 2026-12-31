@@ -1316,6 +1316,41 @@ describe("column names in PDF tables", () => {
     }
   });
 
+  test("a total whose first word ends where the next column starts", () => {
+    const item = (str, x, y, width) => ({
+      str,
+      width,
+      height: 10,
+      transform: [10, 0, 0, 10, x, y],
+    });
+    const amounts = (y, texts) =>
+      texts.map((text, i) => item(text, 240 + 80 * i, y, 40));
+    const names = ["Timber", "Paper", "Glass", "Tools", "Bricks"];
+    const page = (left) => [
+      item("Product", left, 700, 35),
+      ...amounts(700, ["Imports", "Exports", "Balance"]),
+      // "Total" is about 24 wide
+      item("Total Craft and Building Trade", 72, 686, 135),
+      ...amounts(686, ["135,504", "120,553", "76,748"]),
+      ...names.flatMap((name, i) => {
+        const y = 672 - 14 * i;
+        return [
+          item(`0${i + 1}`, 72, y, 10),
+          item(name, left, y, 5 * name.length),
+          ...amounts(y, [`2${i},866`, `3${i},095`, `1${i},248`]),
+        ];
+      }),
+    ];
+    for (const left of [92, 95, 97, 99, 101, 105]) {
+      const [{ markdown }] = pagesAsMarkdown([page(left)]);
+      expect(markdown).toContain("| Product | Imports | Exports | Balance |");
+      expect(markdown).toContain(
+        "| Total Craft and Building Trade | 135,504 |",
+      );
+      expect(markdown).toContain("| 02 Paper | 21,866 | 31,095 | 11,248 |");
+    }
+  });
+
   test("numbers of rows in a column without a name are part of the row's name", () => {
     const amounts = (...texts) =>
       texts.map((text, i) => [text, 190 + i * 80, 230 + i * 80]);

@@ -778,7 +778,10 @@ function withUsualCells(lines) {
       return near >= all.length * 0.8 ? place : NaN;
     };
     const from = Math.min(...full.map(({ cells }) => cells[c].x));
-    return { from, x: places('x'), end: places('end') };
+    const isNumbers =
+      full.filter(({ cells }) => isValue(cells[c].text)).length >=
+      full.length * 0.7;
+    return { from, isNumbers, x: places('x'), end: places('end') };
   });
   return lines.map((line, i) => {
     const { cells, pieces, size } = line;
@@ -815,8 +818,20 @@ function withUsualCells(lines) {
         text: part.map(({ text }) => text).join(' '),
       }));
     });
-    const isLong = split.some(({ text }) => words(text) > 8); // a sentence
-    return split.length === usual && !isLong ? { ...line, cells: split } : line;
+    if (split.length !== usual) return line;
+    if (split.some(({ text }) => words(text) > 8)) return line; // a sentence
+    // "Total Craft Trade" over "01 | Sawn Timber" or "Ohio | Lima" is one name
+    const isOther = ({ text }, c) => columns[c].isNumbers !== isValue(text);
+    const isName =
+      split[0].end < cells[0].end &&
+      (isOther(split[0], 0) ||
+        (!columns[0].isNumbers && !columns[1].isNumbers));
+    const isTorn = split.some(
+      (cell, c) =>
+        !cells.includes(cell) && isValue(cell.text) && isOther(cell, c),
+    );
+    const isRow = !isNames(line);
+    return isRow && (isName || isTorn) ? line : { ...line, cells: split };
   });
 }
 
