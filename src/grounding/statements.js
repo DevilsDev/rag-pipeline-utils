@@ -1478,29 +1478,56 @@ function lastCounted(title) {
 }
 
 // "(in thousands)", "millions of dollars", "$ thousands". Not "thousands of visitors"
-const SCALE =
-  /\b(?:in|expressed\s+in|figures\s+in)\s+(?:(?:us|u\.s\.|constant|current|\d{4})\s+)*(?:(?:dollars?|euros?|pounds?)\s+in\s+)?(thousand|million|billion)s?\b|\b(thousand|million|billion)s?\s+of\s+(?:(?:us|u\.s\.|constant|current|\d{4})\s+)*(?:(?:dollars?|euros?|pounds?)\b|[$€£])|[$€£]\s?(thousand|million|billion)s?\b|[$€£]\s?['’]?000(?:['’]?s)?(?![\d,.])/i;
-const SCALES = { thousand: 3, million: 6, billion: 9 };
+const SCALE_MONEY =
+  '(?:(?:us|u\\.s\\.|constant|current|\\d{4})\\s+)*(?:(?:dollars?|euros?|pounds?)\\b|[$€£])';
+const SCALE = new RegExp(
+  [
+    '\\b(?:in|expressed\\s+in|figures\\s+in)\\s+(?:(?:us|u\\.s\\.|constant|current|\\d{4})\\s+)*(?:(?:dollars?|euros?|pounds?)\\s+in\\s+)?(thousand|million|billion)s?\\b',
+    `\\b(thousand|million|billion)s?\\s+of\\s+${SCALE_MONEY}`,
+    '[$€£]\\s?(thousand|million|billion)s?\\b',
+    // "(Millions)", "(USD million)", "(thousands of metric tons)"
+    '[([]\\s*(?:[\\p{L}$€£.]+\\s+){0,2}(thousand|million|billion)s?(?:\\s+(?:of\\s+)?\\p{L}+(?:\\s+\\p{L}+)?)?\\s*\\*?[)\\]]',
+    // "($M)", "€ bn"
+    '[$€£]\\s?(m|mn|mln|bn|k)(?![\\p{L}\\d])',
+    // "($000)", "US$ 000s", "(000 omitted)", "($1,000)", "(1,000 tons)"
+    "([$€£]\\s?['’]?000(?:['’]?s)?(?![\\d,.])|[([]\\s*(?:us|usd|eur)?\\s?[$€£]?\\s?['’]?(?:1,?)?000(?:['’]?s)?(?:\\s+\\p{L}+){0,2}\\s*\\*?[)\\]])",
+  ].join('|'),
+  'iu',
+);
+const SCALES = {
+  thousand: 3,
+  k: 3,
+  million: 6,
+  m: 6,
+  mn: 6,
+  mln: 6,
+  billion: 9,
+  bn: 9,
+};
 /** The power of ten that a title gives the numbers of its table, or null. */
 function scaleOf(title) {
   const match = SCALE.exec(title);
   if (!match) return null;
-  // "(US$ 000s)"
-  const word = match[1] || match[2] || match[3] || 'thousand';
+  const word = match.slice(1, 6).find(Boolean) || 'thousand';
   return SCALES[word.toLowerCase()];
 }
 /** The money that a title with a scale counts in: "(Dollars in Thousands)". */
 function moneyOf(title) {
   if (scaleOf(title) === null) return null;
-  if (/\bdollars?\b|\$/i.test(title)) return 'dollar';
-  if (/\beuros?\b|€/i.test(title)) return 'euro';
+  if (/\b(?:dollars?|usd)\b|\$/i.test(title)) return 'dollar';
+  if (/\beur(?:os?)?\b|€/i.test(title)) return 'euro';
   return /\bpounds?\b|£/i.test(title) ? 'pound' : null;
 }
-const SCALED_UNITS = new Set([null, 'dollar', 'euro', 'pound']);
+// "(1,000 tons)" doesn't count the percents and years of its table
+const NOT_SCALED = new Set(
+  'percent year month week day night hour minute second degree celsius fahrenheit'.split(
+    ' ',
+  ),
+);
 /** An amount of a table "in thousands" written out, or null. */
 function scaledUp(amount, scale, cell) {
   if (
-    !SCALED_UNITS.has(amount.unit) ||
+    NOT_SCALED.has(amount.unit) ||
     amount.of ||
     !/^-?\d+(?:\.\d+)?$/.test(amount.value) ||
     /\b(?:thousand|million|billion)\b|%/i.test(cell)
@@ -1509,6 +1536,38 @@ function scaledUp(amount, scale, cell) {
   }
   const value = Number(amount.value) * 10 ** scale;
   return value === 0 ? null : { ...amount, value: String(Math.round(value)) };
+}
+
+/**
+ * The names in the sentence above a table: "What the Basic policy pays". Its
+ * other words would make this table fit a claim better than the rest of it
+ * on the next page. A list ("Basic, Plus and Premium") names no owner.
+ */
+function namesIn(lead) {
+  const text = plain(lead);
+  // "Budget by agency (dollars in thousands)": a title, not a sentence
+  if (scaleOf(lead) !== null && !VERB.test(text)) return wordsOf(text);
+  const isName = (w) => /^\p{Lu}[\p{L}\d]+$/u.test(w);
+  const words = text.match(/[\p{L}\d]+|[,;:.]/gu) || [];
+  const long = words.filter((w) => /^\p{L}{4,}$/u.test(w));
+  // "Prices And Deposits For City Bikes"
+  if (long.filter(isName).length > long.length / 2) return [];
+  const joins = (w) => /^(?:,|and|or|&)$/i.test(w || '');
+  const names = [];
+  for (let i = 1; i < words.length; i++) {
+    if (!isName(words[i]) || /^[.:]$/.test(words[i - 1])) continue;
+    let end = i;
+    while (isName(words[end + 1] || '')) end++;
+    // "the Basic and Plus policies", "the Basic policy and the Plus policy"
+    const listed =
+      [words[i - 1], words[i - 2], words[end + 1], words[end + 2]].some(
+        joins,
+      ) &&
+      words.some((w, k) => (k < i - 1 || k > end + 1) && k > 0 && isName(w));
+    if (!listed) names.push(...words.slice(i, end + 1));
+    i = end;
+  }
+  return wordsOf(names.join(' '));
 }
 
 /**
@@ -1548,7 +1607,7 @@ function tableStatements(rows, headings, lead = '') {
   );
   const inherited = [
     ...headings.flatMap((h) => wordsOf(plain(h))),
-    ...wordsOf(plain(lead)).filter((word) => !inside.has(word)),
+    ...namesIn(lead).filter((word) => !inside.has(word)),
   ];
   // "(in US$ 000s) Country" can stand over the names too
   const caption = [header[0] || '', lead, ...headings].join('\n');
@@ -1733,7 +1792,7 @@ function leadOf(block) {
   return wordCount(text) <= 45 &&
     !LIST_MARK.test(block[0]) &&
     splitSentences(text).length === 1 &&
-    amountsIn(plain(text.replace(DATE, ' '))).length === 0
+    amountsIn(plain(text.replace(DATE, ' ').replace(SCALE, ' '))).length === 0
     ? text
     : '';
 }

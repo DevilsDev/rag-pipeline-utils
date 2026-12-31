@@ -63,7 +63,7 @@ test.each([
   // On 4.7.2: 280 and 36 of 624 each
   ["a row per thing", asRows, 28, 36],
   // On 4.7.2: 268 and 42 of 624 each
-  ["a column per thing", onItsSide, 56, 42],
+  ["a column per thing", onItsSide, 28, 42],
 ])("%s", async (_, layout, passes, flagged) => {
   const found = await errors(layout);
   expect(found.passes).toBeLessThanOrEqual(passes);

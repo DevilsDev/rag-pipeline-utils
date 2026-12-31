@@ -51,6 +51,13 @@ const KINDS = [
     /\b(?:premiums?|(?:insuring|insurance\s+for)\b[^.;]*\bcosts?)\b/i,
   ],
   // Prices and what comes with them
+  [/\binsurance\b/i, /\binsur(?:e[sd]?|ing|ance)\b/i],
+  [
+    /\b(?:bags?|baggage|luggage)\b/i,
+    /\b(?:bags?|baggage|luggage|suitcases?)\b/i,
+  ],
+  [/\bparking\b/i, /\bpark(?:s|ed|ing)?\b/i],
+  [/\bbreakfast\b/i, /\bbreakfast\b/i],
   [
     /\b(?:deposit|bond|security|caution)\b/i,
     /\b(?:deposits?|bond|as\s+(?:a\s+)?security|refundable|gets?\b[^.;]*\bback\b[^.;]*\b(?:return|bring|hand)|(?:returned|refunded)\s+(?:when|once|after|at))\b/i,
@@ -76,7 +83,7 @@ const KINDS = [
   ],
   [
     /\b(?:price|cost|rate|fee|fare|rent|charge|tuition|hire|rental)s?\b/i,
-    /\b(?:costs?|priced?|fees?|fares?|rents?|tuition|charges?|lets\s+for|pays?|(?:hiring|renting|hired|rented)|set(?:s)?\s+you\s+back)\b/i,
+    /\b(?:costs?|priced?|fees?|fares?|rents?|tuition|charges?|lets\s+for|pays?|(?:hiring|renting|hired|rented)|(?:sold|sells?|goes?)\s+for|buys?|bought|set(?:s)?\s+you\s+back)\b/i,
     true,
   ],
   ...PERIODS,
@@ -327,21 +334,29 @@ function kindsOf(header) {
   return cache.get(header);
 }
 
+const MAIN_PRICE =
+  /^(?:(?:the|full|regular|normal|standard|basic|base|list|total|our|unit|sales?|purchase|ticket|room|entry|entrance|course|hire|rental|hourly|daily|nightly|weekly|monthly|yearly|annual|per|an?|one|hour|day|night|week|month|year|person|piece|item|unit|each|in|euros?|dollars?|pounds?|usd|eur|gbp)\s+)*(?:prices?|costs?|rates?|fees?|fares?|rents?|tuition)(?:\s+(?:per|an?|in|for|each|one|hour|day|night|week|month|year|person|piece|item|unit|euros?|dollars?|pounds?|usd|eur|gbp))*$/i;
+/** "Price", "Monthly rent", "Rate per night (EUR)". Not "Booking fee". */
+const isMainPrice = (header) =>
+  MAIN_PRICE.test(header.replace(/[^\p{L}\p{N}]+/gu, ' ').trim());
+
 /**
  * How well what a claim says fits a header: 3 for its own words, 2 for a
  * kind of amount, 1 for a kind that is said of others too, 0 for nothing.
  * `common` are the words that don't tell this header from the others.
  */
-function fit(header, claim, claimWords, common) {
+function fit(header, claim, claimWords, common, shared) {
   const own = wordsOf(header).filter((w) => !common.has(w));
   if (own.length > 0 && own.every((w) => claimWords.has(w))) return 3;
-  const kinds = kindsOf(header);
+  const kinds = kindsOf(header).filter((k) => !shared.includes(k));
   // "Joining fee" is no answer to what something costs, "Monthly price" is
   const special = kinds.some((k) => !k[2] && !PERIODS.includes(k));
   let best = 0;
   for (const [, said, loose] of kinds) {
     if (loose && special) continue;
-    if (best < (loose ? 1 : 2) && said.test(claim)) best = loose ? 1 : 2;
+    // "Booking fee" fits "costs" less than "Ticket price" does
+    const most = !loose ? 2 : isMainPrice(header) ? 1 : 0.5;
+    if (best < most && said.test(claim)) best = most;
   }
   return best;
 }
@@ -372,6 +387,30 @@ function without(text, name) {
 // A longer row or column is of things, not of kinds of amounts
 const MAX_CELLS = 60;
 
+const PRICE_WORDS = new Set(
+  'cost price pay charge buy sell sold hire rent book get want person hour day night week month year euro dollar pound cent'
+    .split(' ')
+    .map(root),
+);
+/** Whether a claim names nothing but a cell's row and that it has a price. */
+const onlyPrice = (text, { sure }) =>
+  wordsOf(text).every(
+    (w) => /^#?\d/.test(w) || PRICE_WORDS.has(w) || sure.includes(w),
+  );
+
+/** What all these headers say, which tells none from the others. */
+function sharedBy(headers) {
+  const lists = headers.map((h) => new Set(wordsOf(h)));
+  const kinds = headers.map(kindsOf);
+  return {
+    common: new Set(
+      [...lists[0]].filter((w) => lists.every((list) => list.has(w))),
+    ),
+    // "Hire per day" and "Insurance per day"
+    shared: PERIODS.filter((k) => kinds.every((l) => l.includes(k))),
+  };
+}
+
 /**
  * The cell that a claim is about by what it says of its amount, when the
  * amount is that of another column in the row (or, in a table on its side,
@@ -395,17 +434,14 @@ function cellSaid(claim, from, amount, differs) {
       const words = new Set(wordsOf(text));
       const names = [...new Set(others.map((s) => s[name]))];
       if (names.length < 2) continue;
-      const lists = names.map((n) => new Set(wordsOf(n)));
-      const common = new Set(
-        [...lists[0]].filter((w) => lists.every((list) => list.has(w))),
-      );
-      const own = fit(statement[name], text, words, common);
+      const { common, shared } = sharedBy(names);
+      const own = fit(statement[name], text, words, common, shared);
       // Said in part: "the night rate", of the "Night sound level"
       const partly = wordsOf(statement[name]).some(
         (w) => !common.has(w) && words.has(w),
       );
       const isKind = kindsOf(statement[name]).length > 0;
-      const least = Math.max(own, partly ? 2 : 0, isKind ? 0 : 1);
+      const least = Math.max(own, partly ? 2 : 0);
       const other =
         own < 2 &&
         others.find(
@@ -415,10 +451,13 @@ function cellSaid(claim, from, amount, differs) {
             // The names of the rows are of things, if not of kinds
             (name === 'header' || kindsOf(s[name]).length > 0) &&
             differs(s.amount, statement.amount) &&
-            fit(s[name], text, words, common) > least,
+            fit(s[name], text, words, common, shared) > least &&
+            // "Checked bag" is no price of its own beside "Fare"
+            (isKind ||
+              (isMainPrice(s[name]) && onlyPrice(text, statement)) ||
+              fit(s[name], text, words, common, shared) > 1),
         );
       if (other) better = { statement: other, index };
-      else if (own > 1 && isKind) return undefined;
     }
     if (!better) return undefined;
     found = found || better;
@@ -438,12 +477,9 @@ function saysHeader(claim, cell, other) {
   }
   const text = without(plain(claim).replace(WITHOUT, ' '), label);
   const words = new Set(wordsOf(text));
-  const lists = across.map((s) => new Set(wordsOf(s.header)));
-  const common = new Set(
-    [...lists[0]].filter((w) => lists.every((list) => list.has(w))),
-  );
-  const own = fit(header, text, words, common);
-  return own > 1 || own > fit(other.header, text, words, common);
+  const { common, shared } = sharedBy(across.map((s) => s.header));
+  const own = fit(header, text, words, common, shared);
+  return own > fit(other.header, text, words, common, shared);
 }
 
 module.exports = { cellSaid, saysHeader };

@@ -123,6 +123,11 @@ describe("a table in thousands", () => {
     "Table 3: Budget by agency, dollars in thousands",
     "Budget by agency (in thousands of dollars)",
     "Budget by agency (US$ 000s)",
+    "Budget by agency ($'000)",
+    "Budget by agency ($1,000)",
+    "Budget by agency (000 omitted)",
+    "Budget by agency (USD thousand)",
+    "Budget by agency (Thousands)",
   ])("%s", (title) => {
     test.each([
       ["Parks spent $1.2 million on salaries.", true],
@@ -289,4 +294,59 @@ describe("rows that a code, a group or a sign tells apart", () => {
     expect(await grounded(source, say(229))).toBe(true);
     expect(await grounded(source, say(410))).toBe(false);
   });
+});
+
+describe("an extra charge is no price", () => {
+  const table = (extra, amount) =>
+    `| Room | Room rate | ${extra} |\n| --- | --- | --- |\n| Double room | $140 | ${amount} |\n| Suite | $260 | $40 |`;
+
+  test.each([
+    ["Resort fee", "The resort fee for the double room is $25."],
+    ["Linen", "Linen for the double room costs $25."],
+    ["Parking per night", "Parking with the double room costs $25 a night."],
+    ["Deposit", "You pay a deposit of $25 for the double room."],
+  ])("%s", async (extra, right) => {
+    const source = table(extra, "$25");
+    expect(await grounded(source, right)).toBe(true);
+    expect(await grounded(source, "The double room costs $140.")).toBe(true);
+    expect(await grounded(source, "The double room costs $25.")).toBe(false);
+    expect(await grounded(source, "You pay $25 for the double room.")).toBe(
+      false,
+    );
+  });
+});
+
+describe("a table over two pages", () => {
+  const head = "| Item | Basic | Plus |\n| --- | --- | --- |\n";
+  const pages = (lead) => [
+    `${lead}\n\n${head}| Theft | €500 | €900 |\n| Storm | €900 | €1,400 |`,
+    `${head}| Fire | €3,000 | €500 |`,
+  ];
+  const check = async (sources, answer) =>
+    (
+      await checkAnswer({
+        answer,
+        sources: sources.map((content, i) => ({ id: `page-${i}`, content })),
+        evaluate: false,
+      })
+    ).grounded;
+
+  test.each([
+    "The table shows the most we pay under each policy.",
+    "The most we pay for theft, storm and fire under the Basic and Plus policies.",
+  ])("a sentence above the first part: %s", async (lead) => {
+    const say = (amount) =>
+      `The limit for fire is ${amount} under the Basic policy.`;
+    expect(await check(pages(lead), say("€3,000"))).toBe(true);
+    expect(await check(pages(lead), say("€500"))).toBe(false);
+  });
+});
+
+test("a table that counts things in thousands", async () => {
+  const source =
+    "Grain exports (1,000 metric tons)\n\n| Country | Grain |\n| --- | --- |\n| France | 4,300 |\n| Canada | 1,410 |";
+  const say = (n) => `France exported ${n} metric tons of grain.`;
+  expect(await grounded(source, say("4.3 million"))).toBe(true);
+  expect(await grounded(source, say("4,300,000"))).toBe(true);
+  expect(await grounded(source, say("1.41 million"))).toBe(false);
 });
