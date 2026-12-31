@@ -34,6 +34,12 @@ function codeOf(label, header) {
     : null;
 }
 
+/** Whether a claim gives an amount with a minus: "-65". */
+const saysMinus = (claim, amount) =>
+  [
+    ...claim.matchAll(/(?<![\p{L}\d]|\d\s)[-−]\s?[$€£]?(\d[\d,]*(?:\.\d+)?)/gu),
+  ].some(([, n]) => Number(n.replace(/,/g, '')) === Number(amount.value));
+
 const known = new WeakMap();
 /** The cells of the sources by the code of their row, and the groups. */
 function rowsOf(all) {
@@ -105,9 +111,7 @@ function exactCell(claim, words, amount, giving, all, differs) {
     if (own) return own;
   }
 
-  const minus = [
-    ...claim.matchAll(/(?<![\p{L}\d]|\d\s)[-−]\s?[$€£]?(\d[\d,]*(?:\.\d+)?)/gu),
-  ].some(([, n]) => Number(n.replace(/,/g, '')) === Number(amount.value));
+  const minus = saysMinus(claim, amount);
   if (!minus && DOWN.test(claim)) return undefined;
   // The cells closest to what the claim names
   const shared = giving.map(
@@ -120,4 +124,4 @@ function exactCell(claim, words, amount, giving, all, differs) {
     : undefined;
 }
 
-module.exports = { codeOf, exactCell, flat, isNegative };
+module.exports = { codeOf, exactCell, flat, isNegative, saysMinus };

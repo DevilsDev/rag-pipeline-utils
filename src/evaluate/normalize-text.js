@@ -6,26 +6,33 @@
  * same as typed text: format characters (zero-width spaces and joiners, soft
  * hyphens, byte-order marks, direction marks) are removed, and NFKC folds
  * full-width digits and letters to ASCII and every kind of space, such as
- * the no-break space, to a plain space.
+ * the no-break space, to a plain space. "14kg" reads the same as "14 kg".
  */
 
 const FORMAT_CHAR = /\p{Cf}/u;
 const FORMAT_CHARS = /\p{Cf}/gu;
 // ASCII text has no format characters and is already NFKC
 const NON_ASCII = /[^\x00-\x7F]/;
+// Between a number and its unit: "14kg", "2.5m", "10-12cm". Case matters, so
+// not in "5G" or "4K"; nor in a name such as "B12m", nor in "$14m"
+const GLUED_UNIT =
+  /(?<=(?<![\p{L}\p{N}.,$€£-]|[$€£]\s)-?\d[\d.,-]{0,14})(?<=\d)(?=(?:k?g|m[gl]|mcg|[µμ]g|[ckm]?m[23]?|[cd]?[lL]|oz|lbs?|ft|k?Wh|[kM]?W|[GM]Wh|[km]?V|[kMG]?Hz|[KkMGT]B|[MG]bps|mAh|mph|rpm|psi|kcal|dB|ha|kmh|days?|weeks?|months?|years?|hours?|minutes?|seconds?|h(?:ou)?rs?|mins?|secs?|miles?|met(?:er|re)s?|(?:lit|kilomet|centimet|millimet)(?:er|re)s?|(?:kilo|milli)?grams?|kilos?)(?![\p{L}\p{N}]))/gu;
 
 /**
  * @param {string} text
- * @returns {string} The text with format characters removed, in NFKC
+ * @returns {string} The text with format characters removed, in NFKC, and a
+ *   space between a number and its unit
  */
 function normalizeText(text) {
-  const source = String(text);
-  if (!NON_ASCII.test(source)) return source;
-  return source.replace(FORMAT_CHARS, '').normalize('NFKC');
+  let source = String(text);
+  if (NON_ASCII.test(source)) {
+    source = source.replace(FORMAT_CHARS, '').normalize('NFKC');
+  }
+  return source.replace(GLUED_UNIT, ' ');
 }
 
 /**
- * normalizeText one character at a time, keeping where each character of
+ * normalizeText one character at a time, without that space, keeping where each character of
  * the result came from, so positions found in the normalised text can be
  * mapped back to the original (sentence splitting returns the original
  * text). Per character, NFKC doesn't compose combining marks with the

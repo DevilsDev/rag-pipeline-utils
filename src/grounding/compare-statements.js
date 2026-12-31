@@ -34,8 +34,13 @@ const {
   DENIAL,
 } = require('./statements');
 const { whenOf, isOtherTime, isThen } = require('./when');
+const {
+  siblingCell,
+  withoutTitleDay,
+  numbersInTitles,
+} = require('./sibling-tables');
 const { swappedCode } = require('./swapped-code');
-const { exactCell } = require('./exact-rows');
+const { exactCell, flat, saysMinus } = require('./exact-rows');
 const { cellSaid, saysHeader } = require('./cell-kinds');
 
 // Metadata that says what a whole chunk is about
@@ -579,6 +584,61 @@ const NOTHING_SAID = {
   supportedBy: null,
 };
 
+/**
+ * The amounts of a claim, without the numbers in the title of a table that it
+ * names, and with "27-28" as one amount where a table has that.
+ */
+function ownAmounts(text, read, { all, byValue }) {
+  const amounts = read.filter((s) => s.amount !== null);
+  if (amounts.length < 2) return amounts;
+  const named = numbersInTitles(text, all);
+  const own = amounts.filter(
+    ({ amount }) => !named.includes(flat(amount.value).trim()),
+  );
+  const [, low, high] =
+    /(\d+(?:\.\d+)?) to (\d+(?:\.\d+)?)/.exec(plain(text)) || [];
+  const range = `${low} to ${high}`;
+  if (low === undefined || !byValue.has(range)) {
+    return own.length > 0 ? own : amounts;
+  }
+  const last = own.find(({ amount }) => amount.value === high);
+  return own.flatMap((s) => {
+    if (s.amount.value === high) return [];
+    if (s.amount.value !== low) return [s];
+    const ends = (w) => w === `#${low}` || w === `#${high}`;
+    return [
+      {
+        ...s,
+        amount: { ...(last || s).amount, value: range },
+        sure: s.sure.filter((w) => !ends(w)),
+        maybe: s.maybe.filter((w) => !ends(w)),
+      },
+    ];
+  });
+}
+
+/**
+ * The cell at the time that a claim names, when its amount was measured at
+ * another. `then` are all cells of that time.
+ */
+function atOtherTime(when, then, words, giving) {
+  if (giving.length === 0) return undefined;
+  const held = ({ statement: s }) =>
+    words.filter((w) => s.sure.includes(w)).length;
+  const isOther = ({ statement: s }) => s.when && isOtherTime(when, s.when);
+  const inColumn = (cells) =>
+    then.find((s) =>
+      cells.some((g) => g.statement.header === s.statement.header),
+    );
+  if (giving.every(isOther)) return inColumn(giving) || then[0];
+  // 11.8 of calcium in July, and of sulfate at the time of the claim
+  const most = Math.max(...giving.map(held));
+  const closest = giving.filter((s) => held(s) === most);
+  return closest.every(isOther)
+    ? inColumn(closest.filter((s) => most > 0 && s.statement.header))
+    : undefined;
+}
+
 /** compareStatements for a claim as it is written. */
 function compareClaim(
   claim,
@@ -588,6 +648,7 @@ function compareClaim(
   const none = NOTHING_SAID;
   const index = indexOf(sources);
   let text = saidPlainly(withoutMarkers(String(claim || '')));
+  text = withoutTitleDay(text, index.all);
   // The rows of "August 14 at 0830": its numbers are no amounts there
   const when = index.dated.length > 0 ? whenOf(text) : null;
   const then = when
@@ -599,7 +660,7 @@ function compareClaim(
     withRows(withPeriods(text, index.periods), index.rows),
     before,
   );
-  const amounts = read.filter((s) => s.amount !== null);
+  const amounts = ownAmounts(text, read, index);
   if (index.all.length === 0) return none;
   const swap = denies ? null : swappedCode(text, sources);
   if (swap) {
@@ -671,6 +732,10 @@ function compareClaim(
       ),
       ...totalsPer.filter((s) => same(s.statement.amount, amount)),
     ];
+    // "-55" isn't the 55 of another row
+    const signed = given.filter((s) => s.statement.minus);
+    const minus = signed.length > 0 && saysMinus(text, amount);
+    if (minus) given.splice(0, given.length, ...signed);
     // An amount of the "Nova 8 Max" isn't one of the "Nova 8", when the
     // sources have both
     const another = ({ statement }) =>
@@ -733,16 +798,9 @@ function compareClaim(
     // A number without a unit ("open from 9 to 5") says little: only when
     // enough else is named
     const swapped =
-      (then.length > 0 &&
-        giving.length > 0 &&
-        giving.every(
-          ({ statement: s }) => s.when && isOtherTime(when, s.when),
-        ) &&
-        (then.find((s) =>
-          giving.some((g) => g.statement.header === s.statement.header),
-        ) ||
-          then[0])) ||
+      (then.length > 0 && atOtherTime(when, then, words, giving)) ||
       exactCell(text, words, amount, giving, index.all, differs) ||
+      siblingCell(text, words, giving, index.all, differs) ||
       (words.length > 0 &&
         (otherCode(words, amount, giving, byWord) ||
           unknownTier(text, giving, sources)));
@@ -757,7 +815,12 @@ function compareClaim(
       };
     }
     if (words.length === 0) continue;
-    if (amount.unit === null && (words.length < 2 || !amount.stated)) continue;
+    if (
+      amount.unit === null &&
+      (words.length < 2 || !(amount.stated || minus))
+    ) {
+      continue;
+    }
     const most = Math.ceil(words.length * MOSTLY);
     const about = aboutMost(words, most, byWord);
     const held = giving.map((s) =>

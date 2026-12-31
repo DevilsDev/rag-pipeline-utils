@@ -45,7 +45,10 @@ const DATES = [
 // "8/14", which can be a fraction: in a table, or after "on"
 const SHORT_DATE = '(?<![\\d/.-])(\\d{1,2})/(\\d{1,2})(?![\\d/])';
 const SHORT_IN_ROW = new RegExp(SHORT_DATE, 'g');
-const SHORT_SAID = new RegExp(`\\b[Oo]n\\s+${SHORT_DATE}`, 'g');
+const SHORT_SAID = new RegExp(
+  `\\b(?:[Oo]n|[Ee]nd(?:ing|ed)|[Oo]f)\\s+${SHORT_DATE}`,
+  'g',
+);
 
 const AT =
   '(?:\\b(?:at|At|around|about|taken\\s+at|by)\\s+(?:about\\s+|around\\s+)?)?';

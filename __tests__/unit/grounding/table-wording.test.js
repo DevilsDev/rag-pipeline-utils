@@ -556,3 +556,106 @@ describe("how many people something is for, without the word", () => {
     expect(passes).toBe(right);
   });
 });
+
+describe("tables that only their titles tell apart", () => {
+  const FRUIT =
+    "## Norway: all apples\n\n| | 2004 | 2005 |\n| --- | --- | --- |\n| Harvest | 410 | 455 |\n| Dom. Use | 350 | 362 |\n\n" +
+    "## Norway: cider apples\n\n| | 2004 | 2005 |\n| --- | --- | --- |\n| Harvest | 38 | 41 |\n| Dom. Use | 22 | 27 |";
+  const ROOMS =
+    "## Readings in the morning\n\n| | temperature | humidity |\n| --- | --- | --- |\n| Room 1 | 20.1 | 41 |\n| Room 2 | 21.4 | 44 |\n\n" +
+    "## Readings in the afternoon\n\n| | temperature | humidity |\n| --- | --- | --- |\n| Room 1 | 21.4 | 47 |\n| Room 2 | 23.8 | 49 |";
+  test.each([
+    [FRUIT, "The harvest of cider apples in Norway was 41 in 2005.", true],
+    [FRUIT, "The harvest of cider apples in Norway was 455 in 2005.", false],
+    [FRUIT, "For all apples in Norway, Dom. Use in 2004 was 350.", true],
+    [FRUIT, "For all apples in Norway, Dom. Use in 2004 was 22.", false],
+    [ROOMS, "In the afternoon, the temperature in Room 2 was 23.8 °C.", true],
+    [ROOMS, "In the afternoon, the temperature in Room 2 was 21.4 °C.", false],
+    [ROOMS, "In the morning, the temperature in Room 2 was 21.4 °C.", true],
+  ])("%j %s", async (source, answer, right) => {
+    expect(await grounded(source, answer)).toBe(right);
+  });
+});
+
+describe("a day in the title, with years as columns", () => {
+  const FUND =
+    "## Harbour Fund: position on March 31\n\nDollars in millions\n\n| | 2003 | 2002 |\n| --- | --- | --- |\n| Total assets | 512 | 498 |\n| Total debts | 61 | 74 |";
+  test.each([
+    ["On March 31, 2003, the fund had total assets of $512 million.", true],
+    ["On March 31, 2003, the fund had total assets of $498 million.", false],
+    ["On March 31, 2002, the fund had total debts of $74 million.", true],
+    ["On March 31, 2002, the fund had total debts of $61 million.", false],
+  ])("%s", async (answer, right) => {
+    expect(await grounded(FUND, answer)).toBe(right);
+  });
+});
+
+describe("ranges, signs, units of a sample and numbers in a title", () => {
+  const DEPTHS =
+    "| Haul | Depth (metres) | Catch (kg) |\n| --- | --- | --- |\n| 1 | 27-28 | 14 |\n| 2 | 31-35 | 9 |";
+  const STOCKS =
+    "| | change in 2008 | change in 2009 |\n| --- | --- | --- |\n| Trade balance | -55 | -71 |\n| Other imports | -65 | -40 |";
+  const RIVER =
+    "## Elm River 2.5 kilometers above mouth\n\n| Date | Time | Calcium, mg/L | Sulfate, mg/L |\n| --- | --- | --- | --- |\n| 6/8/2004 | 1530 | 12.4 | 11.8 |\n| 7/13/2004 | 1500 | 11.8 | 9.6 |";
+  test.each([
+    [DEPTHS, "Haul 1 was made at a depth of 27-28 metres.", true],
+    [DEPTHS, "Haul 1 was made at a depth of 31-35 metres.", false],
+    [STOCKS, "The trade balance changed by -71 in 2009.", true],
+    [STOCKS, "The trade balance changed by -55 in 2009.", false],
+    [
+      RIVER,
+      "On June 8, 2004 at 15:30, Elm River 2.5 kilometers above mouth had 12.4 mg/L of calcium.",
+      true,
+    ],
+    [
+      RIVER,
+      "On June 8, 2004 at 15:30, Elm River 2.5 kilometers above mouth had 12.4 milligrams per liter of calcium.",
+      true,
+    ],
+    [
+      RIVER,
+      "On June 8, 2004 at 15:30, Elm River 2.5 kilometers above mouth had 11.8 mg/L of calcium.",
+      false,
+    ],
+  ])("%j %s", async (source, answer, right) => {
+    expect(await grounded(source, answer)).toBe(right);
+  });
+});
+
+describe("a unit written against its number, or in the header", () => {
+  const units = ["kg", "m", "cm", "ml", "GB", "W"];
+  const prose = (a, b) =>
+    `The North kit is rated ${a}. The South kit is rated ${b}.`;
+  const table = (a, b) =>
+    `| Kit | Rating |\n| --- | --- |\n| North | ${a} |\n| South | ${b} |`;
+  test.each(
+    units.flatMap((unit) =>
+      [prose, table].flatMap((source) =>
+        [" ", ""].flatMap((there) =>
+          [" ", ""].map((here) => [
+            source(`14${there}${unit}`, `9${there}${unit}`),
+            `${here}${unit}`,
+          ]),
+        ),
+      ),
+    ),
+  )("%j, answered with %j", async (source, unit) => {
+    expect(await grounded(source, `The North kit is rated 14${unit}.`)).toBe(
+      true,
+    );
+    expect(await grounded(source, `The North kit is rated 9${unit}.`)).toBe(
+      false,
+    );
+  });
+
+  test.each(["metres", "kilometers", "litres", "grams", "volts", "hectares"])(
+    "a column in %s",
+    async (unit) => {
+      const source = `| Site | Reach (${unit}) | Width (${unit}) |\n| --- | --- | --- |\n| North | 14 | 30 |\n| South | 9 | 22 |`;
+      const say = (n) => `The reach at the North site is ${n} ${unit}.`;
+      expect(await grounded(source, say(14))).toBe(true);
+      expect(await grounded(source, say(9))).toBe(false);
+      expect(await grounded(source, say(30))).toBe(false);
+    },
+  );
+});

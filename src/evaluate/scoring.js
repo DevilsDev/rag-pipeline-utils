@@ -131,6 +131,13 @@ const ABBREVIATIONS = new Set([
   'i.e',
   'cf',
 ]);
+/** After an abbreviation of a name, these still start a sentence. */
+const STARTS_SENTENCE =
+  /^(?:The|A|An|It|Its|In|On|At|For|From|By|To|Of|As|If|This|That|These|Those|There|They|Their|He|She|His|Her|We|Our|You|Your|I|But|And|Or|So|Not|No|All|Both|Some|Many|Most|However|When|While|What|Who|How|Where|Why|After|Before|Since|With|Each|Other|One|Two|Is|Are|Do|Does)\b/;
+/** Those of reports, only when capitalised: "TOTAL Dom. Consumption". */
+const NAME_ABBREVIATIONS = new Set(
+  'Dom Mkt Yr Dept Govt Natl Intl Assn Avg Qty Misc Consum'.split(' '),
+);
 
 /**
  * Where each sentence of a normalised text starts, after the first.
@@ -153,6 +160,13 @@ function sentenceStarts(text) {
       if (listNumber.test(before)) continue;
       const word = /[\p{L}.]*$/u.exec(before)[0];
       if (ABBREVIATIONS.has(word.toLowerCase())) continue;
+      // "U.S. Treasury", but not "in the U.S. The bank"
+      if (
+        (word === 'U.S' || NAME_ABBREVIATIONS.has(word)) &&
+        !STARTS_SENTENCE.test(text.slice(end, end + 12))
+      ) {
+        continue;
+      }
       // "form No. 7": a capitalised "No." before a number is an abbreviation
       if (word === 'No' && /\p{N}/u.test(text[end])) continue;
     }

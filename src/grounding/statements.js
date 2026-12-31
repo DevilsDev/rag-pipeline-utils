@@ -20,6 +20,7 @@ const { normalizeText } = require('../evaluate/normalize-text');
 const { readable } = require('./layouts');
 const { UNIT_WORDS, numberOf, root, stem } = require('./claim-words');
 const { whenOf } = require('./when');
+const { placeOf } = require('./sibling-tables');
 const { codeOf, flat, isNegative } = require('./exact-rows');
 
 const NUMBER_WORD =
@@ -34,6 +35,30 @@ const UNIT =
 // "40 l/min", "120 kWh/m²": one unit, written as one word
 const RATE =
   /(\d\s?)([\p{L}]{1,4}[23]?)\s?\/\s?(min|h|hr|s|sec|l|ml|dl|g|kg|m2|m3|m|ha|cm2)(?![\p{L}\p{N}])/giu;
+const RATE_WORDS = [
+  ['milligrams?|mg', 'mg'],
+  ['micrograms?|[µμu]g|mcg', 'mcg'],
+  ['kilograms?|kg', 'kg'],
+  ['grams?|g', 'g'],
+];
+const PER_WORDS = [
+  ['lit(?:er|re)|l', 'l'],
+  ['cubic\\s+met(?:er|re)|m3|m³', 'm3'],
+  ['kilograms?|kg', 'kg'],
+  ['square\\s+met(?:er|re)|m2|m²', 'm2'],
+  ['hectare|ha', 'ha'],
+];
+const PER = new RegExp(
+  `(?<![\\p{L}])(?:${RATE_WORDS.map(([w]) => `(${w})`).join('|')})\\s*(?:/|per\\s)\\s*(?:${PER_WORDS.map(([w]) => `(${w})`).join('|')})(?![\\p{L}\\d])`,
+  'giu',
+);
+const asRate = (match) => {
+  const at = match.slice(1).findIndex((m) => m !== undefined);
+  const by = match
+    .slice(1 + RATE_WORDS.length)
+    .findIndex((m) => m !== undefined);
+  return `${RATE_WORDS[at][1]}per${PER_WORDS[by][1]}`;
+};
 const IS_UNIT = new RegExp(`^${UNIT}$`, 'iu');
 const NUMBER = `(?:\\d+(?:[.,]\\d+)*(?:\\s+(?:thousand|million|billion)\\b)?|${NUMBER_WORD}(?:[\\s-]+(?:and\\s+)?${NUMBER_WORD})*)`;
 // A number, then its unit, with at most one word between ("ten working
@@ -374,6 +399,8 @@ function plain(text) {
       )
       // "25 euros/night", "5 mg/kg", "50 km/h"
       .replace(/\bkm\s?\/\s?h\b/gi, 'kmh')
+      // "12.4 milligrams per liter"
+      .replace(PER, (...match) => asRate(match))
       .replace(RATE, '$1$2per$3')
       .replace(/\b(mg|ml)\s?\/\s?kg\b/gi, '$1perkg')
       .replace(/\b(m?g)\s?\/\s?l\b/gi, '$1perl')
@@ -1285,10 +1312,12 @@ function respectively(text, all) {
 function comparable(a, b) {
   return (
     a.unit === b.unit ||
-    (a.unit === null && (!a.of || a.of === b.unit || b.unit === null)) ||
-    (b.unit === null && (!b.of || b.of === a.unit))
+    (a.unit === null && (!a.of || isUnit(a.of, b.unit) || b.unit === null)) ||
+    (b.unit === null && (!b.of || isUnit(b.of, a.unit)))
   );
 }
+/** "metre", from a column "Depth (metres)", is the unit of "14 m". */
+const isUnit = (of, unit) => of === unit || UNIT_NAMES[of] === unit;
 
 const NO_VALUE =
   '(?:[-–—✗✘✕✖❌×x]|no|none|nothing|closed|n\\/?a|nil|un(?:available|insured|paid)|excluded|(?:is\\s+|are\\s+)?not\\s+(?:part\\s+of\\s+(?:this|it|the\\s+(?:plan|policy|package))|(?:\\p{L}+ly\\s+)?(?:covered|included|insured|available|offered|provided|reimbursed|refunded|refundable|paid|applicable|allowed|eligible|entitled|possible|granted|given|permitted|supported|reimbursable))|no\\s+(?:cover|coverage|entitlement|allowance|reimbursement|refund|support|access|benefit|protection))';
@@ -1519,6 +1548,11 @@ function moneyOf(title) {
   if (/\beur(?:os?)?\b|€/i.test(title)) return 'euro';
   return /\bpounds?\b|£/i.test(title) ? 'pound' : null;
 }
+/** "mgperl" for "milligrams per liter" or "(mg/L)". */
+function rateOf(title) {
+  const [match] = title.matchAll(PER);
+  return match ? asRate(match) : null;
+}
 // "(1,000 tons)" doesn't count the percents and years of its table
 const NOT_SCALED = new Set(
   'percent year month week day night hour minute second degree celsius fahrenheit'.split(
@@ -1604,6 +1638,16 @@ function spreadHeader(header, columns) {
     : null;
 }
 
+/** "station" for "Stations, fathoms": what the title's rows are. */
+function kindIn(titles) {
+  const [, name] =
+    titles
+      .map((t) => /^[\s#*]*(\p{Lu}\p{Ll}{2,}s)(?=\s*(?:$|[,:(]))/u.exec(t))
+      .find(Boolean) || [];
+  return name ? name.toLowerCase().replace(/ies$/, 'y').replace(/s$/, '') : '';
+}
+
+const RANGE = /^\s*(\d+(?:\.\d+)?)\s*(?:[-–—]|to)\s*(\d+(?:\.\d+)?)\s*$/i;
 const TIMED = /\b(?:times?|hours?|clock)\b/i;
 /** "1201 Soybeans": a name behind its code, not an amount of anything. */
 const isCodedName = (cell) =>
@@ -1693,6 +1737,7 @@ function tableStatements(rows, headings, lead = '') {
     unitOf(header[0] || '') ||
     // Not the year in "For the year 2004 (dollars in thousands)"
     moneyOf(caption) ||
+    rateOf(caption) ||
     headings.map(unitOf).filter(Boolean).pop() ||
     null;
   const out = [];
@@ -1704,6 +1749,12 @@ function tableStatements(rows, headings, lead = '') {
   let group = [];
   let groupName;
   let groupText = '';
+  const place = placeOf([...headings, ...lead.split('\n')]);
+  // "14" in a table called "Stations, fathoms"
+  const kind =
+    !header[0] && body.length > 1 && body.every((r) => /^\s*\d+\s*$/.test(r[0]))
+      ? kindIn([...lead.split('\n'), ...headings.slice().reverse()])
+      : '';
   const bare = (cell) => cell.replace(/[*_`]+/g, ' ').trim();
   // The first columns, as long as they hold only dates and times of day
   const isTimed = (c) => TIMED.test(header[c] || '');
@@ -1757,7 +1808,7 @@ function tableStatements(rows, headings, lead = '') {
     }
     const across = [];
     const code = names[0]
-      ? codeOf(plain(row[0] || ''), plain(header[0] || ''))
+      ? codeOf(plain(row[0] || ''), plain(header[0] || kind))
       : null;
     const label = row
       .filter((_, c) => names[c])
@@ -1787,6 +1838,7 @@ function tableStatements(rows, headings, lead = '') {
       ];
       const unit =
         moneyOf(header[c] || '') ||
+        rateOf(header[c] || '') ||
         unitOf(header[c] || '') ||
         unitOf(row[0] || '') ||
         tableUnit;
@@ -1794,6 +1846,11 @@ function tableStatements(rows, headings, lead = '') {
         .filter(Boolean)
         .join(' | ');
       const amounts = amountsIn(cell, { bareUnit: unit });
+      // "27-28", as one amount too
+      const [, low, high] = RANGE.exec(cell) || [];
+      if (low && amounts.length > 0) {
+        amounts.push({ ...amounts.at(-1), value: `${low} to ${high}` });
+      }
       // "Books: 5" in a "Books" column is five books
       const counted = unit ? null : lastCounted(title);
       if (counted) {
@@ -1821,6 +1878,7 @@ function tableStatements(rows, headings, lead = '') {
         ...(code && { code }),
         ...(groupName && { group: groupName }),
         ...(when && { when }),
+        place,
         ...(isNegative(row[c]) && { minus: true }),
         across,
         down: columnCells[c],

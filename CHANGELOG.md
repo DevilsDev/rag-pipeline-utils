@@ -56,6 +56,20 @@ page.
   unsupported.
 - **Two numbers with a hyphen can't be swapped**: the night desk's phone number
   given for reception, or order 4471-A given the contents of 4471-B.
+- **"9kg" is read like "9 kg"**, with and without the space, in answers and
+  sources, and so are other units such as m, cm, ml, GB and W. Another product's
+  "9kg" passed for one of "14 kg", and the right "14kg" was flagged when the
+  source had a space.
+- **Columns in metres, litres, grams and other units written out**: with
+  "Depth (metres)", another row's or column's number passed.
+- **Tables that only their titles tell apart**: an amount from "Total tobacco"
+  given for "Flue-cured tobacco", or a morning reading for the afternoon, is
+  unsupported.
+- **A date in a title with years as columns**: "On March 31, 2003, total assets
+  were $512 million" is no longer flagged when the title says "March 31" and
+  the column "2003".
+- **Ranges and concentrations**: "27-28 metres" is one amount, and "milligrams
+  per liter" is the same unit as "mg/L".
 - **"The documents don't mention how many people the tent sleeps" is
   unsupported** when they say that it "sleeps two".
 
