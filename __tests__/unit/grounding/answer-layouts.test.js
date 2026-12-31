@@ -321,3 +321,179 @@ describe("every way to say it is missing is checked against the sources", () => 
     expect(await grounded(say("dogs"), GUIDE)).toBe(false);
   });
 });
+
+describe("a sentence on what the documents do cover", () => {
+  const PASSES = [
+    "# Full pass\n\nYou get 6 guest visits per month.\n\nYou get 3 massages per month.",
+    "# Student pass\n\nYou get 1 guest visits per month.\n\nYou get 8 massages per month.",
+  ];
+  const GRANTS = [
+    "# Single parents\n\nThey receive 120 euros for school supplies.\n\nThey receive 80 euros for clothing.",
+    "# Foster carers\n\nThey receive 200 euros for school supplies.\n\nThey receive 150 euros for clothing.\n\nThere is no grant for trips.",
+  ];
+  test.each([
+    [
+      "an example of a kind",
+      PASSES,
+      (n) =>
+        `The documents don't mention towels. They only cover the memberships, such as ${n} guest visits per month with the Student pass.`,
+      1,
+      6,
+    ],
+    [
+      "in the same sentence",
+      PASSES,
+      (n) =>
+        `The documents don't mention towels, but for the Student pass, they give ${n} guest visits per month.`,
+      1,
+      6,
+    ],
+    [
+      "in brackets",
+      PASSES,
+      (n) =>
+        `The documents don't mention towels; they discuss the Student pass (guest visits: ${n} per month).`,
+      1,
+      8,
+    ],
+    [
+      "in the next sentence",
+      PASSES,
+      (n) =>
+        `The documents don't mention towels. These documents only cover the Student pass. You get ${n} massages per month.`,
+      8,
+      3,
+    ],
+    [
+      "sentences that all start with the same pronoun",
+      GRANTS,
+      (n) =>
+        `The documents don't mention twins. They describe grants for foster carers, who receive ${n} euros for school supplies.`,
+      200,
+      150,
+    ],
+    [
+      "a kind that another rule names",
+      GRANTS,
+      (n) =>
+        `The documents don't mention twins. They only cover grants, such as ${n} euros for clothing for foster carers.`,
+      150,
+      80,
+    ],
+    [
+      "a missing topic that looks like a rule",
+      "# Domestic parcels\n\nThe compensation for damage is 30 euros. The compensation for late delivery is 5 euros.",
+      (n) =>
+        `There is nothing in the documents about weekend delivery. They only talk about compensation (${n} euros for damage with domestic parcels).`,
+      30,
+      5,
+    ],
+  ])("%s", async (_, sources, say, right, wrong) => {
+    expect(await grounded(say(right), sources)).toBe(true);
+    expect(await grounded(say(wrong), sources)).toBe(false);
+  });
+
+  test("keeps the condition of the source", async () => {
+    const source =
+      "Remote work Employees may work from home up to two days per week with their manager’s approval. Working from another country is allowed for up to ten days per year and must be registered with the People team before travel.";
+    const say = (what) =>
+      `The handbook doesn't mention pets. It only covers remote work (working from home ${what}) and travel.`;
+    expect(
+      await grounded(
+        say("up to two days per week with manager approval"),
+        source,
+      ),
+    ).toBe(true);
+    for (const what of [
+      "for up to two days per week",
+      "for up to ten days per year",
+      "for up to eleven days per year",
+    ]) {
+      expect(await grounded(say(what), source)).toBe(false);
+    }
+  });
+});
+
+describe("columns named after a time", () => {
+  const PRICES =
+    "| Boat | Half day | Day | Week |\n| --- | --- | --- | --- |\n| Kayak | free | 30 euros | 120 euros |\n| Canoe | 20 euros | 42 euros | 150 euros |";
+  test.each([
+    (n) => `Hiring a kayak for a week costs ${n} euros.`,
+    (n) => `The kayak costs ${n} euros per week.`,
+    (n) => `The kayak is ${n} euros a week.`,
+    (n) => `The kayak costs ${n} euros for one week.`,
+  ])("%s", async (say) => {
+    expect(await grounded(say(120), PRICES)).toBe(true);
+    expect(await grounded(say(30), PRICES)).toBe(false);
+    expect(await grounded(say(150), PRICES)).toBe(false);
+  });
+
+  test("two of them in one sentence", async () => {
+    const say = (a, b) =>
+      `The canoe costs ${a} euros per day and ${b} euros per week.`;
+    expect(await grounded(say(42, 150), PRICES)).toBe(true);
+    expect(await grounded(say(150, 42), PRICES)).toBe(false);
+  });
+});
+
+describe("the most and the least", () => {
+  const TABLE =
+    "| Model | Full day | Deposit |\n| --- | --- | --- |\n| City bike | €18 | €100 |\n| Gravel bike | €35 | €300 |\n| E-bike | €45 | €250 |\n| Child seat | €3 | none |";
+  const LISTS =
+    "## Kayak\n\n- Rental: 30 euros\n- Deposit: 100 euros\n\n## Canoe\n\n- Rental: 42 euros\n- Deposit: 80 euros";
+  test.each([
+    ["The e-bike is the most expensive bike for a full day, at €45.", true],
+    ["The city bike is the most expensive bike for a full day, at €18.", false],
+    ["The city bike is the cheapest bike for a full day, at €18.", true],
+    ["The cheapest bike for a full day is the gravel bike, at €35.", false],
+    ["The canoe has the highest rental, at 42 euros.", true, LISTS],
+    ["The kayak has the highest rental, at 30 euros.", false, LISTS],
+    ["The kayak has the highest deposit, at 100 euros.", true, LISTS],
+  ])("%s", async (answer, expected, source = TABLE) => {
+    expect(await grounded(answer, source)).toBe(expected);
+  });
+});
+
+describe("a dose and its daily total", () => {
+  const LEAFLET =
+    "Adults: the usual dose is 20 mg once a day. Children aged 6 to 12 take 5 mg twice a day. Patients with kidney disease start with 10 mg once a day.";
+  test.each([
+    ["Children aged 6 to 12 take 10 mg a day in total.", true],
+    [
+      "Children aged 6 to 12 take 5 mg twice a day, 10 mg a day in total.",
+      true,
+    ],
+    ["Children aged 6 to 12 take 20 mg a day in total.", false],
+    ["Children aged 6 to 12 take 10 mg once a day.", false],
+    ["Children aged 6 to 12 take 10 mg twice a day.", false],
+  ])("%s", async (answer, expected) => {
+    expect(await grounded(answer, LEAFLET)).toBe(expected);
+  });
+});
+
+describe("names that start a longer name, in one sentence", () => {
+  test.each([
+    ["Plan Start", "Plan Start Plus", "Plan Start Plus Team"],
+    ["Route 7", "Route 7 Express", "Route 7 Night"],
+    ["TK-40", "TK-40-S", "TK-40-SX"],
+  ])("%s", async (short, longer, other) => {
+    const source = `The ${short} and the ${longer} both cost $320, and the ${other} costs $410. The ${longer} and the ${other} have a warranty of 36 months, the ${short} 24 months.`;
+    const warranty = (name, n) => `The warranty of the ${name} is ${n} months.`;
+    expect(await grounded(warranty(short, 24), source)).toBe(true);
+    expect(await grounded(warranty(short, 36), source)).toBe(false);
+    expect(await grounded(warranty(other, 36), source)).toBe(true);
+    expect(await grounded(warranty(other, 24), source)).toBe(false);
+    expect(await grounded(`The price of the ${short} is $320.`, source)).toBe(
+      true,
+    );
+  });
+});
+
+test("a note in italics under a table isn't what the table is about", async () => {
+  const table = (height, cost) =>
+    `| Property | Value |\n| --- | --- |\n| Height | ${height} metres |\n| Repair cost | £${cost} |`;
+  const source = `The mill:\n\n${table(12, "18,000")}\n\n*Measured in dry weather*\n\nThe granary:\n\n${table(9, "7,500")}\n\n*All figures are rounded*`;
+  const say = (n) => `The height of the mill is ${n} metres.`;
+  expect(await grounded(say(12), source)).toBe(true);
+  expect(await grounded(say(9), source)).toBe(false);
+});

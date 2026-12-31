@@ -251,10 +251,14 @@ function isScope(sentence, sources) {
   const clauses = numberedClauses(text);
   if (clauses.length === 0) return !/\d/.test(text);
   if (!sources || sources.length === 0) return false;
-  const { misplaced, confirmed } = compareStatements(text, sources);
+  const { misplaced, confirmed, dropsCondition } = compareStatements(
+    text,
+    sources,
+  );
   if (misplaced) return false;
-  // Also with the policy in a heading or a table's column
-  if (confirmed) return true;
+  // Also with the policy in a heading or a table's column, but not without
+  // the source's condition ("two days per week" with a manager's approval)
+  if (confirmed && !dropsCondition) return true;
   const sentences = sourceSentences(sources);
   return (
     clauses.every((clause) => stated(clause, sentences)) &&
@@ -266,6 +270,29 @@ function isScope(sentence, sources) {
 // "…doesn't mention pets, only remote work", "…; it covers travel"
 const TURN =
   /[;:–—]|\s-\s|,?\s\b(?:but|though|although|however|whereas|while)\b|,\s*(?=(?:only|just|it|they|which)\b)|\((?=(?:only|just|it|they|the)\b)|,\s*and\b|\sand\s(?=(?:it|they|the|only|just|you|your|there|sets?|says?|states?|gives?|allows?|limits?|caps?|covers?)\b)|\.\s/i;
+
+/**
+ * The runs of an abstaining sentence that don't abstain, each in one piece:
+ * "for the Mill branch, a locker is 15 euros" of "The guide doesn't mention
+ * dogs, but for the Mill branch, a locker is 15 euros."
+ */
+function claimsBeside(text, sources) {
+  const runs = [];
+  let run = '';
+  for (const part of text.split(new RegExp(`(${TURN.source})`, 'i'))) {
+    if (part && isAbstention(part, sources)) {
+      runs.push(run);
+      run = '';
+    } else {
+      run += part || '';
+    }
+  }
+  return [...runs, run]
+    .map((r) => r.replace(new RegExp(`^(?:${TURN.source})\\s*`, 'i'), ''))
+    .filter((r) => extractNumbers(r).values.length > 0);
+}
+const misplacedIn = (claim, sources) =>
+  compareStatements(claim, sources).misplaced !== null;
 
 /**
  * Whether an abstaining sentence also gives a number the sources don't
@@ -280,8 +307,11 @@ const TURN =
  */
 function hasWrongNumber(sentence, sources) {
   if (!sources || sources.length === 0) return false;
-  const claims = String(sentence)
-    .replace(/\s+/g, ' ')
+  const text = String(sentence).replace(/\s+/g, ' ');
+  if (claimsBeside(text, sources).some((c) => misplacedIn(c, sources))) {
+    return true;
+  }
+  const claims = text
     .split(TURN)
     .filter((part) => part && !isAbstention(part, sources))
     .filter((part) => extractNumbers(part).values.length > 0);

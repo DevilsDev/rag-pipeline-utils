@@ -64,6 +64,17 @@ page.
   wasn't able to find anything on…", "… is outside the scope of the handbook",
   "It isn't stated whether…". A claim about something else, such as "There is
   no information desk" or "The menu leaves out pork", no longer counts as one.
+- **A wrong amount beside "the documents don't say" is flagged** in more
+  cases: "They only cover grants, such as 80 euros for clothing for foster
+  carers" when 80 euros is for single parents, also in the same sentence as
+  the abstention, and when the names are in headings.
+- **Table columns named after a time are read.** In a price table with the
+  columns "Day" and "Week", "30 euros a week" is unsupported when 30 euros is
+  the price for a day.
+- **"The most expensive" and "the cheapest" are checked** against the other
+  amounts of the same table column or list label.
+- **A daily total is grounded:** "10 mg a day in total" when the source says
+  "5 mg twice a day".
 - **Something the sources rule out can't be granted.** "Electricity is
   included in the rent" is unsupported when a source says it isn't.
 - **The MCP server keeps headings.** Passages from Markdown and Word files
