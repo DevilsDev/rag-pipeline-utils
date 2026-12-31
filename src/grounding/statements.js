@@ -1366,7 +1366,12 @@ function unitOf(title) {
 const PERIOD_TITLE =
   /^\s*(?:(?:per|an?|1|one)\s+)?(hour|day|night|week|month|quarter|year)s?\s*$/i;
 const PERIOD_LABEL =
-  /^\s*(?:(?:per|an?|1|one)\s+)?(hour|day|night|week|month|quarter|year)\s*:\s*/i;
+  /^\s*(?:(?:(?:per|an?|1|one)\s+)?(hour|day|night|week|month|quarter|year)|(dai|week|month|quarter|year|hour)ly)\s*:\s*/i;
+/** "weekno" for "Week", "weekno weekly" for "Weekly". */
+const periodWord = ([, unit, often]) =>
+  unit
+    ? `${unit.toLowerCase()}no`
+    : `${often.toLowerCase().replace(/^dai$/, 'day')}no ${often.toLowerCase()}ly`;
 // "Monthly", "Yearly price"
 const PERIOD_ADVERB =
   /^\s*(?:(dai)|(hour|week|month|quarter|year)|annual)(?:ly)?\s*(?:prices?|rates?|fees?|costs?|rent|charges?|payments?)?\s*$/i;
@@ -1700,7 +1705,7 @@ function sentenceStatements(sentence, headings, state) {
   // "- Week: 120 euros"
   const period = PERIOD_LABEL.exec(written);
   const text = period
-    ? `${period[1].toLowerCase()}no: ${written.slice(period[0].length)}`
+    ? `${periodWord(period)}: ${written.slice(period[0].length)}`
     : written;
   const first = phrases(text);
   const kept = headings.filter((h) => !namesAnother(text, h));

@@ -71,6 +71,8 @@ const PERIODS = 'hourno dayno nightno weekno monthno quarterno yearno'.split(
   ' ',
 );
 
+const HOW_OFTEN =
+  /^[\s*•_-]*(?:how\s+often|frequency|times|intake|schedule|taken)\b[^:]{0,30}:/i;
 /**
  * Whether a number of times goes with the amount before it: "250 mg three
  * times a day", also in the next cell of a row. Not "costs 3 euros and runs
@@ -82,7 +84,13 @@ function isTaken(dose, times) {
   if (a.cell || b.cell) {
     return Boolean(a.cell && b.cell) && a.own.join() === b.own.join();
   }
-  if (a.text !== b.text) return false;
+  if (a.text !== b.text) {
+    // "Single dose: 30 mg", and "How often: three times daily" under it
+    const [above, over] = [a, b].map((s) =>
+      s.sure.filter((w) => !s.own.includes(w)).join(),
+    );
+    return above !== '' && above === over && HOW_OFTEN.test(b.text);
+  }
   // "3,000 mg" is written "3000" in an amount
   const text = plain(a.text).replace(/(\d),(?=\d{3}\b)/g, '$1');
   const from = text.search(new RegExp(`(?<![\\d.])${a.amount.value}(?![\\d])`));
@@ -130,9 +138,11 @@ function indexOf(sources) {
   // "5 mg twice a day" is 10 mg a day
   const totals = [];
   const doses = new Map();
-  all.forEach((item, i) => {
+  let before = null;
+  all.forEach((item) => {
     const { amount: times, sure } = item.statement;
-    const dose = i > 0 && all[i - 1];
+    const dose = before;
+    if (times) before = item;
     if (!times || !/^timesper/.test(times.unit || '') || !dose) return;
     const { amount } = dose.statement;
     const total = amount && Number(amount.value) * Number(times.value);
@@ -598,7 +608,8 @@ function compareClaim(
       longerName(text, words, amount, holding, giving, about) ||
       shorterName(text, words, maybe, amount, given, index, sources) ||
       rival(words, giving, index) ||
-      (amounts.length === 1 && outdone(text, amount, holding, index)) ||
+      (amounts.length === 1 &&
+        outdone(text, words, amount, holding, index, sources)) ||
       byKind(words, sure, amount, giving, byWord);
     if (mistaken) {
       return {
@@ -637,72 +648,82 @@ const namedTexts = (sources) =>
 const DAILY = new Set(
   'total daily weekly monthly overall dose amount'.split(' ').map(root),
 );
+const TAKE = root('take');
 const ADVERB = { day: 'daily', week: 'weekly', month: 'monthly' };
 
 // "the most expensive", but not "the second highest" or "one of the longest"
 const SUPERLATIVE =
   /(?<!\b(?:second|third|among|of|next)(?:\s+the|\s+our)?[\s-]+)\b(?:(most\s+expensive|dearest|priciest|costliest|highest|largest|biggest|greatest|longest|heaviest|tallest)|(cheapest|least\s+expensive|lowest|smallest|shortest|lightest))\b/i;
-const LINKS =
-  /\b(?:is|are|was|were|has|have|had|costs?|gets?|gives?|offers?|comes?|pays?|lasts?|receives?|includes?)\b/i;
 
 /**
  * The amount that shows another thing is the most or the least: "The city
  * bike is the most expensive for a day, at 18 euros", when the same column
- * says 45 euros for the e-bike. Only between cells of a column, or entries
- * with the same label under other headings.
+ * says 45 euros for the e-bike. Only between cells of a column, entries of
+ * a list, entries with the same label under other headings, and sentences
+ * built alike.
  */
-function outdone(text, amount, holding, { vocabulary, all: peers }) {
+function outdone(text, words, amount, holding, index, sources) {
+  const { all: peers, vocabulary } = index;
   const extreme = SUPERLATIVE.exec(text);
-  const link = LINKS.exec(text);
-  if (!extreme || !link || amount.unit === null || NEGATION.test(plain(text)))
+  if (!extreme || amount.unit === null || NEGATION.test(plain(text))) {
     return undefined;
-  const known = (part) =>
-    specific(wordsOf(plain(part).replace(/\d[\d.,]*\s+\p{L}+/gu, ' '))).filter(
-      (w) => vocabulary.has(w),
-    );
-  const first = text.slice(0, link.index).replace(extreme[0], ' ');
-  const last = text.slice(link.index + link[0].length).replace(extreme[0], ' ');
-  const [subject, rest] =
-    extreme.index > link.index
-      ? [known(first), known(last)]
-      : [known(last), known(first)];
+  }
+  // All the claim names, also away from the amount: "The Birk is 18 km, which
+  // makes it the longest of the Northern routes"
+  const named = specific(wordsOf(plain(text)));
+  const said = named.filter((w) => vocabulary.has(w));
+  // A heading that names the group, but that no statement took up
+  const unread = named.filter((w) => !vocabulary.has(w));
+  if (
+    unread.length > 0 &&
+    namedTexts(sources).some((source) => {
+      const written = new Set(wordsOf(plain(source)));
+      return unread.some((w) => written.has(w));
+    })
+  ) {
+    return undefined;
+  }
   const more = extreme[1] ? 1 : -1;
+  const inherited = (s) => s.sure.filter((w) => !s.own.includes(w));
+  const sameWords = (a, b) =>
+    a.every((w) => b.includes(w)) && b.every((w) => a.includes(w));
   let better;
   for (const { statement } of holding) {
-    const { own, sure } = statement;
-    // A cell or an entry named by its own label ("Soup" under "Starters"),
-    // or by its heading ("Rental" under "Kayak")
-    const byLabel = statement.cell || subject.some((w) => own.includes(w));
-    const inherits = sure.some((w) => !own.includes(w));
-    const label = (s) =>
-      byLabel && inherits ? s.sure.filter((w) => !s.own.includes(w)) : s.own;
-    // "The attic room costs 70 euros, the garden room 95 euros"
-    const together = !statement.cell && !inherits;
-    const mine = together
-      ? sure.filter((w) => !subject.includes(w) || rest.includes(w))
-      : label(statement);
-    // "The Basic plan", in a table with the header "Plan"
-    const named = subject.filter((w) => !mine.includes(w));
-    if ((mine.length === 0 && !together) || named.length === 0) {
-      return undefined;
-    }
-    const about = rest.filter((w) => sure.includes(w));
-    if (about.length < rest.length) return undefined;
-    better = peers.find(
+    const { own, sure, cell, text: sentence } = statement;
+    // A "Highest" column: "The highest temperature in Oslo was 29 °C."
+    if (wordsOf(extreme[0]).some((w) => sure.includes(w))) return undefined;
+    const others = peers.filter(
       ({ statement: s }) =>
         s.amount &&
         s.amount.unit === amount.unit &&
-        Boolean(s.cell) === Boolean(statement.cell) &&
-        !named.every((w) => s.sure.includes(w)) &&
-        // Not a name that ends in the header: "Two-room flat" under "Flat"
-        mine.every((w) => s.sure.includes(w)) &&
-        (together
-          ? s.text === statement.text ||
+        Boolean(s.cell) === Boolean(cell) &&
+        !words.every((w) => s.sure.includes(w)),
+    );
+    const above = inherited(statement);
+    // "Rental" under "Kayak" and under "Canoe"
+    const byHeading = others.filter(
+      ({ statement: s }) => !cell && above.length > 0 && sameWords(s.own, own),
+    );
+    let alike = byHeading;
+    if (byHeading.length === 0) {
+      alike = others.filter(({ statement: s }) =>
+        cell || above.length > 0
+          ? // Not a name that ends in the header: "Two-room flat" under "Flat"
+            above.every((w) => s.sure.includes(w)) &&
+            inherited(s).every((w) => sure.includes(w))
+          : s.text === sentence ||
             (s.sure.length === sure.length &&
-              (mine.length > 0 || named.some((w) => s.sure.includes(w))))
-          : label(s).every((w) => sure.includes(w))) &&
-        about.every((w) => s.sure.includes(w)) &&
-        (Number(s.amount.value) - Number(amount.value)) * more > 0,
+              s.sure.some((w) => sure.includes(w))),
+      );
+    }
+    // "The city bike" is compared with the other bikes, if there are any
+    const shared = ({ statement: s }) =>
+      said.filter((w) => s.sure.includes(w)).length;
+    const closest = Math.max(0, ...alike.map(shared));
+    better = alike.find(
+      (s) =>
+        shared(s) === closest &&
+        (Number(s.statement.amount.value) - Number(amount.value)) * more > 0,
     );
     if (!better) return undefined;
   }
@@ -751,8 +772,12 @@ function shorterName(claim, words, maybe, amount, given, index, sources) {
   );
   if (others.length === 0) return undefined;
   const longer = longerBy(claim, sources);
+  // "Vela Plus 2" too, when "Vela Plus" is one
+  const makesLonger = (w) =>
+    longer.has(w) ||
+    (/no\d+$/.test(w) && [...longer].some((l) => w.startsWith(l)));
   const isLonger = ({ statement }) =>
-    statement.sure.some((w) => longer.has(w) && !maybe.includes(w));
+    statement.sure.some((w) => makesLonger(w) && !maybe.includes(w));
   // "The Route 9 and the Route 9 Night both cost…" is on both
   const alsoShort = ({ statement: { sure } }) =>
     words.some((w) => !longer.has(w) && sure.includes(`${w}twice`));
@@ -846,7 +871,9 @@ function supportOf(text, used, vocabulary, { conditionCheck, answerText }) {
   const read = used.map(
     (u) => `${u.statement.sure.join(' ')} ${u.statement.text}`,
   );
-  const all = [...new Set(wordsOf(plain(text)))];
+  const all = [...new Set(wordsOf(plain(text)))].filter(
+    (w) => !used.some((u) => u.per && (DAILY.has(w) || w === TAKE)),
+  );
   const score = Math.max(
     computeSupportScore(tokenize(text), new Set(tokenize(read.join(' ')))),
     // "Class II" is one word there

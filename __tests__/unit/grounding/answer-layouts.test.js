@@ -596,3 +596,89 @@ test("each of the things in the sentence before", async () => {
   expect(await grounded(say("24 December"), source)).toBe(true);
   expect(await grounded(say("5 January"), source)).toBe(false);
 });
+
+describe("the most of a group, in other words", () => {
+  const BAKERY =
+    "Breads: the rye costs 4 euros, the spelt 6 euros and the corn 3 euros. Cakes: the plum costs 19 euros, the nut 25 euros and the lemon 22 euros.";
+  const COLUMN =
+    "| Group | Name | Price |\n| --- | --- | --- |\n| Breads | Rye | 4 euros |\n| Breads | Spelt | 6 euros |\n| Cakes | Plum | 19 euros |\n| Cakes | Nut | 25 euros |";
+  const TOURS =
+    "## Weekday tours\n\n- Harbour tour: 45 minutes\n- Bridge tour: 90 minutes\n\n## Weekend tours\n\n- Castle tour: 120 minutes\n- River tour: 75 minutes";
+  test.each([
+    ["sentence", BAKERY],
+    ["column", COLUMN],
+  ])("%s", async (_, source) => {
+    for (const [answer, expected] of [
+      [
+        "Of the breads, the spelt is the most expensive: it costs 6 euros.",
+        true,
+      ],
+      [
+        "Of the breads, the rye is the most expensive: it costs 4 euros.",
+        false,
+      ],
+      [
+        "The spelt costs 6 euros, which makes it the most expensive of the breads.",
+        true,
+      ],
+      [
+        "If you want the cheapest cake, take the nut: it costs 25 euros.",
+        false,
+      ],
+    ]) {
+      expect([answer, await grounded(answer, source)]).toEqual([
+        answer,
+        expected,
+      ]);
+    }
+  });
+
+  test("undecided when the group's heading wasn't taken up", async () => {
+    expect(
+      await grounded(
+        "Of the weekday tours, the bridge tour is the longest: it lasts 90 minutes.",
+        TOURS,
+      ),
+    ).toBe(true);
+  });
+});
+
+test.each([
+  "Both the Vela and the Vela Plus cost 12 euros. The Vela Plus 2 costs 29 euros.",
+  "The Vela Plus 2 costs 29 euros; the Vela Plus and the Vela are both 12 euros.",
+])("a longer name that ends in a number: %s", async (source) => {
+  expect(await grounded("The Vela costs 12 euros.", source)).toBe(true);
+  expect(await grounded("The Vela costs 29 euros.", source)).toBe(false);
+});
+
+test("a dose with the number of times on the next line", async () => {
+  const source =
+    "## Cortalin\n\n- Single dose: 30 mg\n- How often: three times daily";
+  for (const say of [
+    (n) => `The total dose of Cortalin per day is ${n} mg.`,
+    (n) => `The daily total of Cortalin is ${n} mg.`,
+  ]) {
+    expect(await grounded(say(90), source)).toBe(true);
+    expect(await grounded(say(30), source)).toBe(false);
+  }
+  expect(await grounded("A single dose of Cortalin is 30 mg.", source)).toBe(
+    true,
+  );
+});
+
+test("labels named after a time", async () => {
+  const source =
+    "## Drill\n\n- Daily: 8 pounds\n- Weekly: 30 pounds\n- Monthly: 85 pounds";
+  expect(await grounded("The drill costs 8 pounds a day.", source)).toBe(true);
+  expect(await grounded("The drill costs 30 pounds a day.", source)).toBe(
+    false,
+  );
+});
+
+test("a column that is itself named Highest", async () => {
+  const source =
+    "| City | Highest | Lowest |\n| --- | --- | --- |\n| Oslo | 29 °C | -11 °C |\n| Bodø | 21 °C | -7 °C |";
+  const say = (n) => `The highest temperature in Bodø was ${n} °C.`;
+  expect(await grounded(say(21), source)).toBe(true);
+  expect(await grounded(say(29), source)).toBe(false);
+});
