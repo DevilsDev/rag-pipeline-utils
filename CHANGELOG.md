@@ -90,6 +90,8 @@ page.
   "43 mg/L" is compared with a column "Dissolved solids".
 - **"Pty. Ltd." and "Co. KG" no longer end a sentence**, so the amount after
   such a name is compared with the rest of its sentence.
+- **Columns such as "Market Year Begin: Jan 2007"**: their numbers were read as
+  years, so another column's number passed.
 - **Right answers flagged with their own cell**: in a table counted in
   thousands, and for "AHU#2" beside "AHU#1".
 - **Columns in metres, litres, grams and other units written out**: with

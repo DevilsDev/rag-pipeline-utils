@@ -1510,10 +1510,15 @@ function headingOf(line, before, after) {
   return null;
 }
 
+// "Marketing year 2003", "Week ending 05/18": when, not how many
+const OF_A_PERIOD =
+  /\b(?:market(?:ing)?|fiscal|financial|calendar|crop|tax|school|academic|current|previous|prior|last|this)\s+(?:year|month|week|quarter)\b|\b(?:year|month|week|day|quarter)s?\s+(?:end(?:ed|ing|s)?|begin(?:s|ning)?|to\s+date|ago)\b/gi;
 /** The unit a table's header or title gives its bare numbers. */
 function unitOf(title) {
   // "Walks per day" are no days
-  const text = title.replace(/\b(?:per|each|every)\s+\p{L}+/giu, ' ');
+  const text = title
+    .replace(/\b(?:per|each|every)\s+\p{L}+/giu, ' ')
+    .replace(OF_A_PERIOD, ' ');
   const match =
     /[$€£%]|\b(?:eur|usd|gbp|euros?|dollars?|pounds?|percent|days?|weeks?|months?|years?|hours?|minutes?|nights?|km|kg)\b/i.exec(
       text,

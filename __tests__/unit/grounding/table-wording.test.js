@@ -971,3 +971,37 @@ describe("the day of an amount in a sentence", () => {
     expect(await grounded(SOURCE, answer)).toBe(right);
   });
 });
+
+describe("rows and columns with names alike", () => {
+  test("several readings for one unit, and none of another", async () => {
+    const source =
+      "Table 1 Air readings\n\n| Area | CO2 (ppm) | Humidity (%) |\n| --- | --- | --- |\n| Morning |  |  |\n| AHU#1 | 530 | 42.8 |\n| AHU#2 | 459 | 41.2 |\n| AHU#2 | 496 | 41.5 |\n| AHU #7 | 656 | 40.3 |";
+    const say = (n) =>
+      `The first morning reading of humidity at AHU#2 was ${n}%.`;
+    expect(await grounded(source, say("41.2"))).toBe(true);
+    expect(await grounded(source, say("42.8"))).toBe(false);
+  });
+
+  test("a table that goes on under another heading", async () => {
+    const part = (heading, rows) =>
+      `# ${heading}\n\nTable 4. Export Data, Metric Tons\n\n| | Description | 2002 | 2003 |\n| --- | --- | --- | --- |\n${rows}`;
+    const source = `${part("Outlook", "| 1206 | SUNFLOWER SEEDS | 85,715 | 291,965 |\n| 1205 | RAPE SEEDS | 19,665 | 25,961 |")}\n\nPeru exported corn in 2002.\n\n${part("Oils and corn", "| 1108 | CORN STARCH | 1,174 | 3,743 |\n| 1005 | CORN (MAIZE) | 1,687 | 12,587 |")}`;
+    const say = (n) =>
+      `Peru exported ${n} metric tons of corn (maize) in 2002.`;
+    expect(await grounded(source, say("1,687"))).toBe(true);
+    expect(await grounded(source, say("85,715"))).toBe(false);
+  });
+
+  test("numbers under 'Market Year Begin' are no years", async () => {
+    const source =
+      "# Pork Table\n\n| Meat | 2007 Market Year Begin: Jan 2007 | 2008 Market Year Begin: Jan 2008 |\n| --- | --- | --- |\n| Production | 635 | 603 |\n| Production Change | 0 | 4 |\n| Total Imports | 11 | 55 |";
+    for (const [answer, right] of [
+      ["In the pork table, production was 635 in 2007.", true],
+      ["In the pork table, production was 603 in 2007.", false],
+      ["In the pork table, total imports were 55 in 2008.", true],
+      ["In the pork table, total imports were 11 in 2008.", false],
+    ]) {
+      expect([answer, await grounded(source, answer)]).toEqual([answer, right]);
+    }
+  });
+});

@@ -899,23 +899,24 @@ function compareClaim(
     const alone = amounts.every(
       (a) => a.amount === stated || !alike(a.amount, stated),
     );
-    // "3,337" in the column of the claim's "1,174 metric tons"
-    const inColumn = ({ statement: s, index: at }) =>
+    // "3,337" in the column of the claim's "1,174 metric tons", also in
+    // another part of the table
+    const columnsOf = (s) => s.across.map((c) => c.header).join('|');
+    const inColumn = ({ statement: s }) =>
       s.cell &&
       s.amount.unit === null &&
       !s.amount.of &&
       s.amount.value !== amount.value &&
       giving.length > 0 &&
       giving.every(
-        ({ statement: g, index: i }) =>
-          i === at &&
+        ({ statement: g }) =>
           g.cell &&
-          g.place === s.place &&
           g.header === s.header &&
-          g.amount.unit === null,
+          g.amount.unit === null &&
+          (g.place === s.place || columnsOf(g) === columnsOf(s)),
       );
     const other =
-      about.find(({ statement, index: at }) => {
+      about.find(({ statement }) => {
         const given = statement.amount;
         // "Guest visits: 8", and "1 guest visit"
         const counts =
@@ -928,11 +929,7 @@ function compareClaim(
           given.value !== amount.value;
         if (
           !given ||
-          !(
-            counts ||
-            differs(given, amount) ||
-            inColumn({ statement, index: at })
-          )
+          !(counts || differs(given, amount) || inColumn({ statement }))
         ) {
           return false;
         }
@@ -1230,6 +1227,8 @@ function shorterName(claim, words, maybe, amount, given, index, sources) {
   );
   if (holding.length === 0) return undefined;
   const text = flat(claim);
+  const rowIn = (s) =>
+    s.code || (s.cell && /\p{L}{3}/u.test(s.label) ? flat(s.label) : null);
   const others = aboutMost(words, words.length, index.byWord).filter(
     ({ statement }) =>
       statement.amount &&
@@ -1240,10 +1239,11 @@ function shorterName(claim, words, maybe, amount, given, index, sources) {
       !holding.some(
         ({ statement: own }) =>
           (own.cell && own.text === statement.text) ||
-          (own.code &&
-            own.code !== statement.code &&
-            text.includes(own.code) &&
-            !(statement.code && text.includes(statement.code))),
+          // Nor another reading of "AHU#2"
+          (rowIn(own) &&
+            text.includes(rowIn(own)) &&
+            (rowIn(own) === rowIn(statement) ||
+              !(rowIn(statement) && text.includes(rowIn(statement))))),
       ),
   );
   if (others.length === 0) return undefined;
