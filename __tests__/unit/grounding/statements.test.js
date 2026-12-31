@@ -8,6 +8,7 @@
  */
 const { readStatements } = require("../../../src/grounding/statements");
 const { checkAnswer } = require("../../../src/grounding/check-answer");
+const { isAbstention } = require("../../../src/grounding/abstention");
 const { computeFaithfulness } = require("../../../src/evaluate/faithfulness");
 
 const LAYOUTS = {
@@ -173,11 +174,157 @@ describe("a gap the sources don't have", () => {
   });
 });
 
-test("times, dates and identifiers are not amounts", () => {
-  const amounts = readStatements(
-    "Open from 9:00 to 17:00. Order A-1042 arrives on December 10, 2026. Founded in 1992.",
-  ).filter((s) => s.amount);
-  expect(amounts).toEqual([]);
+test("times and dates are compared, years and codes are names", () => {
+  const read = readStatements(
+    "Open from 9:00 to 5 pm. Order A-1042 arrives on December 10, 2026. Founded in 1992.",
+  );
+  expect(
+    read.filter((s) => s.amount).map(({ amount: a }) => `${a.value} ${a.unit}`),
+  ).toEqual(["900 clock", "1700 clock", "1210 dated"]);
+});
+
+// From the wider test on rag-test: right for one thing, wrong for the other
+describe("what an amount belongs to, beyond policies", () => {
+  test.each([
+    [
+      ["Revenue was 38 million euros in 2024 and 52 million euros in 2025."],
+      "Revenue was 38 million euros in 2024.",
+      "Revenue was 38 million euros in 2025.",
+    ],
+    [
+      [
+        "HX-200 Heat Pump\n\nWeight: 135 kg.",
+        "HX-300 Heat Pump\n\nWeight: 172 kg.",
+      ],
+      "The HX-200 has a weight of 135 kg.",
+      "The HX-200 weighs 172 kg.",
+    ],
+    [
+      [
+        "The Severity 1 has a response time of 15 minutes and a resolution time of 240 minutes. The Severity 2 has a response time of 60 minutes and a resolution time of 480 minutes.",
+      ],
+      "Severity 2 has a resolution time of 480 minutes.",
+      "Severity 2 has a resolution time of 240 minutes.",
+    ],
+    [
+      [
+        "Band A homes pay 1,100 pounds a year.",
+        "Band B homes pay 1,300 pounds a year.",
+      ],
+      "Band A's homes pay 1,100 pounds a year.",
+      "Band A homes pay 1,300 pounds a year.",
+    ],
+    [
+      [
+        "The Basic plan has a setup fee of 49 euros and an overage charge of 5 euros. The Team plan has a setup fee of 5 euros and an overage charge of 12 euros.",
+      ],
+      "The Basic plan has an overage charge of 5 euros.",
+      "The Team plan has an overage charge of 5 euros.",
+    ],
+    [
+      ["Item,Adults,Children\nIbuprofen,400 mg,200 mg\nCetirizine,10 mg,5 mg"],
+      "For adults, the dose of ibuprofen is 400 mg.",
+      "For adults, the dose of ibuprofen is 200 mg.",
+    ],
+    [
+      ["Check-in is at 3 pm. Check-out is at 11 am."],
+      "Check-out is at 11:00.",
+      "Check-out is at 15:00.",
+    ],
+    [
+      [
+        "The spring term starts on 15 January. The autumn term starts on 1 September.",
+      ],
+      "The spring term starts on January 15.",
+      "The spring term starts on 1 September.",
+    ],
+    [
+      [
+        "The Lisbon office has a score of 412. The Porto office has a score of 287.",
+      ],
+      "The score of the Lisbon office is 412.",
+      "The score of the Lisbon office is 287.",
+    ],
+  ])("%j", async (sources, right, wrong) => {
+    expect((await checkAnswer({ answer: right, sources })).unsupported).toEqual(
+      [],
+    );
+    expect((await checkAnswer({ answer: wrong, sources })).unsupported).toEqual(
+      [wrong],
+    );
+  });
+
+  test.each([
+    "mg",
+    "g",
+    "ml",
+    "mm",
+    "km/h",
+    "g/L",
+    "°C",
+    "kW",
+    "V",
+    "dB",
+    "mg/kg",
+  ])("in %s", async (unit) => {
+    const sources = [
+      `# Alpha plan\n\nThe limit is 5 ${unit}.`,
+      `# Beta plan\n\nThe limit is 9 ${unit}.`,
+    ];
+    const answer = (n) => `The limit for the Alpha plan is ${n} ${unit}.`;
+    expect((await checkAnswer({ answer: answer(5), sources })).grounded).toBe(
+      true,
+    );
+    expect((await checkAnswer({ answer: answer(9), sources })).grounded).toBe(
+      false,
+    );
+  });
+});
+
+describe("saying that the sources lack something", () => {
+  const sources = [
+    "| Item | Day pass | Annual pass |\n| --- | --- | --- |\n| Guest visits | 12 pounds | 4 pounds |",
+  ];
+  const wordings = [
+    (t) => `The membership rules never mention ${t}.`,
+    (t) => `The membership rules leave out ${t}.`,
+    (t) => `I wasn't able to find anything on ${t}.`,
+    (t) => `I have no information about ${t}.`,
+    (t) => `No mention is made of ${t}.`,
+    (t) => `Nowhere in the membership rules is ${t} mentioned.`,
+    (t) => `I looked for ${t}, but the membership rules don't list it.`,
+    (t) => `Details on ${t} are not provided.`,
+    (t) => `The question about ${t} is not answered by the membership rules.`,
+  ];
+  test.each(wordings.map((w) => [w("…"), w]))("%s", async (_, wording) => {
+    const check = (answer) =>
+      checkAnswer({ answer, sources, allowAbstention: true });
+    expect((await check(wording("a sauna"))).grounded).toBe(true);
+    const denied = wording("guest visits");
+    expect((await check(denied)).unsupported).toEqual([denied]);
+  });
+
+  test.each([
+    "Refunds are not available after 30 days.",
+    "Visitors cannot find parking on site.",
+    "No information is shared with third parties.",
+    "Sales data is missing from March.",
+    "Theft isn't covered by the Basic policy.",
+    "It is not covered.",
+    "None of the rooms have a balcony.",
+  ])("a claim, not an abstention: %s", (sentence) => {
+    expect(isAbstention(sentence)).toBe(false);
+  });
+
+  test("how to, when the sources say how", async () => {
+    const answer = "The leaflet doesn't say how to store the tablets.";
+    const check = await checkAnswer({
+      answer,
+      sources: ["Store the tablets below 25 °C."],
+      allowAbstention: true,
+    });
+    expect(check.unsupported).toEqual([answer]);
+  });
 });
 
 test.each(["( ", "* ", "- a\n", "a | b\n", "Theft: ", "5 kg ", "x, "])(

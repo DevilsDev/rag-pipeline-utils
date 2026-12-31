@@ -6,25 +6,33 @@
  */
 
 const { extractNumbers, tokenize, STOPWORDS } = require('../evaluate/scoring');
-const { root, UNIT_WORDS, numberOf } = require('./claim-words');
+const { root, stem, UNIT_WORDS, numberOf } = require('./claim-words');
 const { indexOf, unnamed } = require('./compare-statements');
 const { GENERIC, plain } = require('./statements');
+const {
+  saysGap,
+  FRAME,
+  NOUN,
+  NOT_DO,
+  BE_NOT,
+  TELLS,
+  TOLD,
+  SEEK,
+} = require('./gap-sentence');
 
-const NOUN =
-  '(?:context|contexts|documents?|documentation|docs|sources?|passages?|texts?|information|materials?|handbook|manual|polic(?:y|ies)|guides?|guidelines|rules?|sections?|records?|data|knowledge base|excerpts?|files?|articles?|pages?|results|leaflet|brochure|website|contract|terms|conditions)';
-const NEGATED =
-  "(?:doesn['’]t|does\\s+not|don['’]t|do\\s+not|didn['’]t|did\\s+not)";
 const REPORT =
   '(?:say|state|mention|specify|contain|cover|include|provide|address|describe|explain|discuss|list|give|tell|indicate|answer|have)';
-const BE_NOT = "(?:is|are|was|were)(?:n['’]t|\\s+not)";
-const TOLD =
-  '(?:mentioned|covered|specified|stated|included|addressed|described|found|available|provided|discussed|listed)';
 
 // What the sentence says is missing: its last group. Before it, the subject
 // of "The Standard policy doesn't cover…"
 const TOPICS = [
+  // "It isn't stated how much…", "It's unclear whether…"
   new RegExp(
-    `^(.*?\\b${NOUN}(?:\\s+(?:provided|given|available|here|i\\s+have|on\\s+\\S+))?)\\s+${NEGATED}\\s+(?:\\w+ly\\s+|actually\\s+|even\\s+)?${REPORT}\\b(.*)$`,
+    `^(?:unfortunately,?\\s+)?(?:it|this)()\\s*(?:(?:is|was|['’]s|remains)\\s+(?:unclear|unknown|unstated|unspecified|uncertain|impossible\\s+to\\s+${SEEK})|${BE_NOT}\\s+(?:\\w+ly\\s+)?(?:clear|known|possible\\s+to\\s+${SEEK}|${TOLD}))\\s+(.*)$`,
+    'i',
+  ),
+  new RegExp(
+    `^(.*?\\b${NOUN}(?:\\s+(?:provided|given|available|here|i\\s+have|on\\s+\\S+))?)\\s+${NOT_DO}\\s+(?:\\w+ly\\s+|actually\\s+|even\\s+)?${REPORT}\\b(.*)$`,
     'i',
   ),
   new RegExp(
@@ -50,7 +58,7 @@ const TOPICS = [
 
 // "…in the documents provided", "based on the context"
 const WHERE = new RegExp(
-  `[,\\s]+(?:based\\s+on|from|with|in|within|by|anywhere\\s+in|according\\s+to)\\s+(?:any\\s+of\\s+)?(?:(?:the|these|those|this|your|our|either|any)\\s+)?(?:\\w+\\s+){0,2}?${NOUN}(?:\\s+(?:provided|given|available|i\\s+(?:have|was\\s+given)))?(?=\\s*(?:[.,;!?]|$))`,
+  `[,\\s]+(?:based\\s+on|from|with|in|within|by|anywhere\\s+in|according\\s+to)\\s+(?:any\\s+of\\s+)?(?:(?:the|these|those|this|your|our|either|any)\\s+)?(?:\\w+\\s+){0,2}?${NOUN}(?:\\s+(?:provided|given|available|i\\s+(?:have|was\\s+given)))?(?=\\s*(?:[.,;!?]|$)|\\s+(?:how|what|whether|if|who|when|where|why|which)\\b)`,
   'gi',
 );
 // Where the sentence turns to what the sources do hold
@@ -74,7 +82,9 @@ const ASKS = [
 ];
 const TIME =
   /\b\d{1,2}[:.]\d{2}\b|\b\d{1,2}(?:st|nd|rd|th)\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b|\b(?:january|february|march|april|june|july|august|september|october|november|december)\b|\b(?:1[89]|20)\d{2}\b|\b(?:before|after|within|until)\s+\S+/i;
-const TIME_UNITS = new Set('day night week month year hour minute'.split(' '));
+const TIME_UNITS = new Set(
+  'day night week month year hour minute clock dated'.split(' '),
+);
 
 // Words that say what kind of answer is missing, not on what
 const ASKING = new Set(
@@ -83,7 +93,8 @@ const ASKING = new Set(
     'much many long often high whether what which who when where why if ' +
     'explicit further question answer regard concern regarding concerning ' +
     'about there someone people person anyone cost price fee number limit ' +
-    'happen rule know tell find see held hold place unfortunately sorry'
+    'happen rule know tell find see held hold place unfortunately sorry ' +
+    'given exist enough sufficient us determine outside beyond scope cant doesnt dont'
   )
     .split(' ')
     .map(root),
@@ -123,15 +134,57 @@ function topicOf(sentence) {
     // "The rules don't mention a canteen, only parking"
     const turn = TURN.exec(topic);
     if (turn) topic = topic.slice(0, turn.index);
+    // "Theft isn't mentioned in the Basic policy"
+    const [where] = ` ${topic}`.match(WHERE) || [];
     topic = ` ${topic}`.replace(WHERE, ' ').trim();
     // "nothing about …" inside "I couldn't find any information about …"
     topic = topic.replace(
       /^(?:anything|any\s+(?:\w+\s+)?(?:information|details?|mention|rules?|reference)|details?|information)\s+(?:about|on|regarding|concerning|of|for|to)\s+/i,
       '',
     );
-    return { topic, policy: match[1] || '' };
+    // "I can't say if tablets can be crushed, as the guide doesn't cover this."
+    if (/^(?:it|this|that|these|those|them)?$/i.test(topic) && match[1]) {
+      break;
+    }
+    return { topic, policy: match[1] || where || '' };
   }
-  return null;
+  return saysGap(text) ? restOf(text) : null;
+}
+
+// "The guide never", "the fee schedule leaves out": who lacks it, and how
+const LACKER = new RegExp(
+  `\\b(?:the|these|those|this|your|our)\\s+(?:[\\w-]+\\s+){0,3}?${NOUN}\\s+(?=(?:never|lacks?|omits?|leaves?|fails?|skips?|is|are|${NOT_DO}|${TELLS})\\b)`,
+  'gi',
+);
+
+// "…outside the scope of the fee schedule"
+const OF_SOURCE = new RegExp(
+  `\\b(?:scope\\s+of|absent\\s+from|missing\\s+(?:from|in)|omitted\\s+from)\\s+(?:[\\w-]+\\s+){0,4}?${NOUN}\\b`,
+  'gi',
+);
+
+/** What is left of a sentence without the words that say it is missing. */
+function restOf(text) {
+  const parts = text.split(new RegExp(TURN.source, 'gi'));
+  const last = parts.findIndex((part) => part && saysGap(part));
+  const upTo = parts.slice(0, last + 1).join(' ') || text;
+  const topic = ` ${upTo}`
+    .replace(/['’]s\b/g, ' ')
+    .replace(WHERE, ' ')
+    .replace(LACKER, ' ')
+    .replace(OF_SOURCE, ' ')
+    .replace(
+      /\b(?:it|i|you|this|that|these|those|what)\b(?!\s+(?:is|are|the)\b)/gi,
+      ' ',
+    )
+    .split(' ')
+    .filter((word) => {
+      const token = tokenize(word)[0];
+      return !token || !(FRAME.has(token) || FRAME.has(stem(token)));
+    })
+    .join(' ')
+    .trim();
+  return { topic, policy: '' };
 }
 
 /**
@@ -173,6 +226,9 @@ function sourcesAnswer(sentence, sources, question) {
   let { topic } = found;
   let named = contentOf(topic);
   if (named.length === 0) {
+    // "The data sheets don't mention the price", when nothing has one
+    const asked = /\b(?:prices?|costs?|fees?|numbers?|limits?)\b/i.exec(topic);
+    if (asked && !indexOf(sources).vocabulary.has(root(asked[0]))) return null;
     // "I don't know" says nothing about the sources
     if (!question || /^\s*(?:sorry,?\s*)?i\b/i.test(sentence)) return null;
     topic = question;
@@ -187,7 +243,9 @@ function sourcesAnswer(sentence, sources, question) {
   const main = words.filter((w) => !GENERIC.has(w) && !unnamed(w, vocabulary));
   if (main.length === 0) return null;
   const asks = (ASKS.find(([, pattern]) => pattern.test(topic)) || [null])[0];
-  if (asks === 'open') return null;
+  // "…how to store the tablets", when they say "Store the tablets…"
+  const howTo = /\bhow\s+to\s+(\p{L}+)/iu.exec(topic);
+  if (asks === 'open' && !howTo) return null;
   const whether = /\b(?:whether|if)\b/i.test(topic);
   if (whether && words.length < 2) return null;
 
@@ -195,12 +253,17 @@ function sourcesAnswer(sentence, sources, question) {
   for (const { statement } of all) {
     const held = new Set([...statement.sure].map(loose));
     if (!looseWords.every((w) => held.has(w))) continue;
-    // Its own words, not only its heading's
+    // Its own words, not only its heading's, unless a mention is denied
     const own = new Set([...statement.own].map(loose));
-    if (!looseWords.some((w) => own.has(w))) continue;
+    const mentioned = asks === null && !whether && statement.amount !== null;
+    if (!mentioned && !looseWords.some((w) => own.has(w))) continue;
     // "The Basic policy doesn't cover storm damage" is what they say
     if (policy.length > 0 && statement.negated) continue;
     if (!gives(statement, asks)) continue;
+    if (howTo) {
+      const [first] = tokenize(statement.text);
+      if (!first || root(first) !== root(howTo[1].toLowerCase())) continue;
+    }
     return statement.text;
   }
   return null;

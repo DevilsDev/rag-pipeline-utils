@@ -22,6 +22,7 @@ const {
 } = require('./claim-words');
 const { borrowedNumber } = require('./borrowed-number');
 const { sourcesAnswer } = require('./covered-topic');
+const { saysGap, SOURCE } = require('./gap-sentence');
 const { compareStatements } = require('./compare-statements');
 
 // What the answer refers to when it abstains.
@@ -110,7 +111,7 @@ const ABSTENTION_PATTERNS = [
  * so it counts as part of the abstention; on its own it does not.
  */
 const SCOPE_PATTERN = new RegExp(
-  `^\\s*(?:they|these|those|it|(?:the|these|those|your|our)\\s+(?:reference\\s+|provided\\s+|available\\s+|retrieved\\s+)?${SOURCE_NOUNS})\\s+(?:only\\s+|mainly\\s+|mostly\\s+)?(?:cover|covers|address|addresses|discuss|discusses|deal\\s+with|deals\\s+with|talk\\s+about|talks\\s+about|focus\\s+on|focuses\\s+on|are\\s+about|is\\s+about|are\\s+only\\s+about|is\\s+only\\s+about|describe|describes)\\b`,
+  `^\\s*(?:they|these|those|it|${SOURCE})\\s+(?:only\\s+|mainly\\s+|mostly\\s+)?(?:cover|covers|address|addresses|discuss|discusses|deal\\s+with|deals\\s+with|talk\\s+about|talks\\s+about|focus\\s+on|focuses\\s+on|are\\s+about|is\\s+about|are\\s+only\\s+about|is\\s+only\\s+about|describe|describes)\\b`,
   'i',
 );
 
@@ -341,6 +342,7 @@ function isAbstention(sentence, sources) {
   const text = String(sentence || '');
   return (
     ABSTENTION_PATTERNS.some((pattern) => pattern.test(text)) ||
+    saysGap(text) ||
     isNotMentioned(text, sources)
   );
 }

@@ -50,9 +50,14 @@ page.
   Sentences on who, why, where or how, and those that point back ("how this
   applies to…"), are still taken at their word when that can't be told from
   the words.
-- More correct "not covered" answers are grounded with `allowAbstention`:
-  "The rules make no reference to…", "Nothing is said about…", "… doesn't
-  come up in the documents" and "Based on the documents, I can't tell…".
+- **Amounts in more units are tied to what they belong to:** mg, ml, mm, km/h,
+  g/L, °C, kW, V, dB, yen and others, clock times, days of the year and plain
+  numbers. A year ("in 2024"), a code ("HX-200") or a letter ("Band A") is
+  part of what the amount belongs to.
+- **Correct "the documents don't say" answers are grounded** with
+  `allowAbstention` in many more wordings: "The rules never mention…", "I
+  wasn't able to find anything on…", "… is outside the scope of the handbook",
+  "It isn't stated whether…".
 
 ## [4.7.0] - 2026-12-31
 

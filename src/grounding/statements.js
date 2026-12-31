@@ -22,7 +22,11 @@ const { UNIT_WORDS, numberOf, root, stem } = require('./claim-words');
 const NUMBER_WORD =
   '(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)';
 const UNIT =
-  '(?:days?|nights?|weeks?|months?|years?|hours?|minutes?|euros?|eur|dollars?|usd|pounds?|gbp|percent|km|kilomet(?:er|re)s?|kg|kilograms?|[gmt]b|cents?|miles?|met(?:er|re)s?|lit(?:er|re)s?)';
+  '(?:days?|nights?|weeks?|months?|years?|hours?|hrs?|minutes?|mins?|seconds?|secs?|euros?|eur|dollars?|usd|pounds?|gbp|francs?|chf|yen|jpy|rupees?|inr|yuan|cny|kron(?:er|or|a|e)|sek|nok|dkk|zloty|pln|cad|aud|nzd|cents?|pence|percent|points?|' +
+  'mgperkg|mlperkg|gperl|mgperl|kmh|db|decibels?|mph|km|kilomet(?:er|re)s?|cm|centimet(?:er|re)s?|mm|millimet(?:er|re)s?|m|met(?:er|re)s?|miles?|yards?|feet|foot|ft|inch(?:es)?|' +
+  'kg|kilograms?|kilos?|mg|milligrams?|mcg|micrograms?|grams?|g|tonnes?|tons?|lbs?|ounces?|oz|' +
+  'ml|millilit(?:er|re)s?|cl|dl|lit(?:er|re)s?|l|gallons?|[kmgtp]b|[kmgt]bps|kwh|kw|watts?|w|volts?|v|amps?|hz|[kmg]hz|bar|psi|kcal|calories|degrees?|fahrenheit|clock|dated)';
+const IS_UNIT = new RegExp(`^${UNIT}$`, 'i');
 const NUMBER = `(?:\\d+(?:[.,]\\d+)*(?:\\s+(?:thousand|million|billion)\\b)?|${NUMBER_WORD}(?:[\\s-]+(?:and\\s+)?${NUMBER_WORD})*)`;
 // A number, then its unit, with at most one word between ("ten working
 // days"); or a number and the word after it ("six classes")
@@ -30,7 +34,14 @@ const AMOUNT = new RegExp(
   `(?<![\\p{L}\\p{N}.,])(${NUMBER})(?:[\\s-]+(?:(?!per\\b|a\\b|an\\b|and\\b|or\\b|to\\b|for\\b|in\\b|on\\b)\\p{L}+(?:-\\p{L}+)?[\\s-]+)?(${UNIT})\\b(?!/)|[\\s-]+(\\p{L}{3,})|(?![\\p{L}\\p{N}]))`,
   'giu',
 );
-const CURRENCY = { $: 'dollars', '€': 'euros', '£': 'pounds' };
+const CURRENCY = {
+  $: 'dollars',
+  '€': 'euros',
+  '£': 'pounds',
+  '¥': 'yen',
+  '₹': 'rupees',
+};
+const SIZES = { m: 'million', mn: 'million', bn: 'billion', k: 'thousand' };
 const UNIT_NAMES = {
   eur: 'euro',
   usd: 'dollar',
@@ -38,12 +49,83 @@ const UNIT_NAMES = {
   kilometer: 'km',
   kilometre: 'km',
   kilogram: 'kg',
+  kilo: 'kg',
+  milligram: 'mg',
+  microgram: 'mcg',
+  gram: 'g',
+  millilitre: 'ml',
+  milliliter: 'ml',
+  litre: 'l',
+  liter: 'l',
+  metre: 'm',
+  meter: 'm',
+  centimetre: 'cm',
+  centimeter: 'cm',
+  millimetre: 'mm',
+  millimeter: 'mm',
+  foot: 'ft',
+  feet: 'ft',
+  inche: 'inch',
+  ounce: 'oz',
+  lb: 'lb',
+  watt: 'w',
+  volt: 'v',
+  franc: 'chf',
+  jpy: 'yen',
+  inr: 'rupee',
+  hr: 'hour',
+  min: 'minute',
+  sec: 'second',
 };
-const MONEY = '(?:eur|usd|gbp|euros?|dollars?|pounds?)';
+const MONEY = '(?:eur|usd|gbp|chf|euros?|dollars?|pounds?)';
 
 // A number that names a group, not an amount: "years 7 and 8", "zone 2"
 const LABEL_NUMBER =
-  /\b(years?|grades?|class(?:es)?|levels?|tiers?|zones?|phases?|plans?|groups?|bands?|categor(?:y|ies)|types?|options?|stages?)\s+(\d{1,2})((?:\s*(?:,|and|or|to|-|–|&)\s*\d{1,2})*)(?![\d.,]*\d|\s*(?:%|€|percent\b|euros?\b|eur\b|days?\b|weeks?\b|months?\b|hours?\b|minutes?\b))/gi;
+  /\b(years?|severity|priority|steps?|chapters?|articles?|units?|rooms?|lines?|routes?|gates?|terminals?|models?|sizes?|buildings?|grades?|class(?:es)?|levels?|tiers?|zones?|phases?|plans?|groups?|bands?|categor(?:y|ies)|types?|options?|stages?)\s+(\d{1,2})((?:\s*(?:,|and|or|to|-|–|&)\s*\d{1,2})*)(?![\d.,]*\d|\s*(?:%|€|percent\b|euros?\b|eur\b|days?\b|weeks?\b|months?\b|hours?\b|minutes?\b))/gi;
+// "Zone A", "Class B and C": a letter that names a group
+const LABEL_LETTER =
+  /\b((?:[Zz]one|[Cc]lass(?:es)?|[Gg]rade|[Ll]evel|[Tt]ier|[Pp]hase|[Pp]lan|[Gg]roup|[Bb]and|[Cc]ategor(?:y|ies)|[Tt]ype|[Oo]ption|[Ss]tage|[Bb]uilding|[Bb]lock|[Ww]ing|[Ww]ard|[Tt]erminal|[Gg]ate|[Rr]oute|[Ll]ine|[Mm]odel|[Ss]ize|[Ss]eries|[Ss]chedule|[Vv]itamin|[Hh]epatitis|[Pp]ackage|[Pp]olicy|[Tt]ariff|[Pp]roduct|[Tt]eam|[Ss]ite|[Aa]rea|[Rr]egion)s?)\s+([A-HJ-Z])((?:\s*(?:,|and|or|&)\s*[A-HJ-Z](?![\p{L}\p{N}'’]))*)(?![\p{L}\p{N}'’])/gu;
+// "Severity 2 has…", "Tower 3 is…": a named thing, by what follows it
+const NAMED_NUMBER =
+  /\b(?!(?:Over|Under|About|Around|Only|Within|After|Before|Until|From|With|Than|Least|Most|These|Those|Some)\b)(\p{Lu}\p{Ll}{3,})\s+(\d{1,3})(?=\s+(?:is|are|was|were|has|have|had|can|must|gets?|costs?|covers?|includes?|pays?|allows?|takes?|lasts?|weighs?|runs?|opens?|closes?|holds?|needs?|requires?)\b|\s*(?:[.,;:)!?]|$))/gu;
+// "the Aero 15 reaches…"
+const THE_NAMED = new RegExp(
+  `\\b((?:[Tt]he|[Aa]n?|[Oo]ur|[Yy]our|[Tt]his|[Ee]ach)\\s+)(?!First\\b|Last\\b|Next\\b)(\\p{Lu}\\p{Ll}{2,})\\s+(\\d{1,3})(?![\\p{L}\\p{N}%€$£]|[.,]\\d|\\s*[%€$£°]|[\\s-]+${UNIT}\\b)`,
+  'gu',
+);
+// "HX-200", "A4": a code, not an amount
+const CODE =
+  /(?<![\p{L}\p{N}-])(?!(?:EUR|USD|GBP|CHF)\b)(?!(?:EUR|USD|GBP|CHF)\d)(\p{Lu}[\p{Lu}\p{N}]{0,7})-?(\d{1,6}\p{Lu}{0,3})(?![\p{L}\p{N}]|[.,:]\d)/gu;
+// "2024": what an amount is about ("in 2024"). Not "2000 units"
+const YEAR =
+  /(?<![\p{L}\p{N}.,:/$€£¥₹-])((?:19|20)\d\d)(?![\p{N}:/%€$£¥₹-]|[.,]\d)(\s+(\p{L}+))?/gu;
+const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+const MONTH_NAME =
+  '(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\b\\.?';
+const DAY_MONTH = new RegExp(
+  `\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH_NAME}(?:,?\\s+(?:19|20)\\d\\d\\b)?`,
+  'g',
+);
+const MONTH_DAY = new RegExp(
+  `\\b${MONTH_NAME}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?!\\s*[%€$£:]|[.,]\\d|\\s+${UNIT}\\b)(?:,?\\s+(?:19|20)\\d\\d\\b)?`,
+  'g',
+);
+/** A day as an amount to compare: "10 December" is "1210 dated". */
+const dated = (whole, month, day) => {
+  const m = MONTHS.indexOf(month.slice(0, 3).toLowerCase()) + 1;
+  return m === 0 || Number(day) < 1 || Number(day) > 31
+    ? whole
+    : `${m}${String(day).padStart(2, '0')} dated`;
+};
+/** A time of day as an amount to compare: "3 pm" is "1500 clock". */
+const clock = (whole, hour, minute, half) => {
+  let h = Number(hour);
+  if (h > 23 || (half && h > 12)) return whole;
+  if (half) h = (h % 12) + (/p/i.test(half) ? 12 : 0);
+  // Not 0: midnight is 2400
+  return `${h || 24}${minute || '00'} clock`;
+};
+
 // "Employees over 55 receive…"
 const AGE =
   /\b(over|under|aged|above|below)\s+(\d{1,2})(?=\s+(?:receives?|gets?|pays?|are|is|have|has|can|may|must|needs?)\b|\s*[,;]|\s*\.?\s*$)/gi;
@@ -88,41 +170,101 @@ const NAMED_LIKE_WORDS =
 
 /** A text with its amounts and group numbers written one way. */
 function plain(text) {
-  return normalizeText(String(text))
-    .replace(/\s+/g, ' ')
-    .replace(NAMED_LIKE_WORDS, (_, a, b, c) => `${a || b || c}name`)
-    .replace(/[*_`]{1,3}(?=\S)|(?<=\S)[*_`]{1,3}/g, ' ')
-    .replace(
-      /([$€£])\s?(\d+(?:[.,]\d+)*(?:\s+(?:thousand|million|billion)\b)?)/gi,
-      (_, sign, number) => `${number} ${CURRENCY[sign]}`,
-    )
-    .replace(
-      /(\d)\s?([$€£])/g,
-      (_, digit, sign) => `${digit} ${CURRENCY[sign]}`,
-    )
-    .replace(
-      new RegExp(
-        `\\b(eur|usd|gbp)\\s+(\\d+(?:[.,]\\d+)*)(?!\\s*${MONEY}\\b)`,
-        'gi',
-      ),
-      '$2 $1',
-    )
-    .replace(/(\d)\s?%/g, '$1 percent')
-    .replace(LABEL_NUMBER, (_, word, first, rest) => {
-      const name = stem(word.toLowerCase());
-      const numbers = [first, ...(rest.match(/\d+/g) || [])].map(Number);
-      if (numbers.length === 2 && /to|-|–/.test(rest)) {
-        for (let n = numbers[0] + 1; n < numbers[1]; n++) numbers.push(n);
-      }
-      return numbers.map((n) => `${name}no${n}`).join(' ');
-    })
-    .replace(
-      AGE_AFTER,
-      (_, n, word) =>
-        `${SIDE[word.toLowerCase()] || (/under/i.test(word) ? 'under' : 'over')}no${n}`,
-    )
-    .replace(AGE, (_, word, n) => `${word.toLowerCase()}no${n}`)
-    .replace(TIME_KIND, timeKind);
+  return (
+    normalizeText(String(text))
+      .replace(/\s+/g, ' ')
+      // "Band A's rate" is Band A's, and "€52m" is 52 million euros
+      .replace(/(?<=[\p{L}\p{N}])['’]s(?=\s)/gu, '')
+      .replace(
+        /([$€£]\s?\d+(?:[.,]\d+)*)\s?(m|mn|bn|k)\b/gi,
+        (_, number, size) => `${number} ${SIZES[size.toLowerCase()]}`,
+      )
+      // A bound, not a denial: "must not exceed 120 mg"
+      .replace(
+        /\b(?:(?:must|may|can|should|do|does|shall)\s*not\s+(?:exceed|be\s+(?:more|longer|higher)\s+than)|(?:no|not)\s+more\s+than)(?=\s)/gi,
+        'up to',
+      )
+      .replace(/\b(?:no|not)\s+(?:less|fewer)\s+than(?=\s)/gi, 'at least')
+      .replace(NAMED_LIKE_WORDS, (_, a, b, c) => `${a || b || c}name`)
+      .replace(/[*_`]{1,3}(?=\S)|(?<=\S)[*_`]{1,3}/g, ' ')
+      .replace(
+        /([$€£¥₹])\s?(\d+(?:[.,]\d+)*(?:\s+(?:thousand|million|billion)\b)?)/gi,
+        (_, sign, number) => `${number} ${CURRENCY[sign]}`,
+      )
+      .replace(
+        /(\d)\s?([$€£¥₹])/g,
+        (_, digit, sign) => `${digit} ${CURRENCY[sign]}`,
+      )
+      .replace(
+        new RegExp(
+          `\\b(eur|usd|gbp|chf|jpy|inr|cad|aud|nzd|sek|nok|dkk|pln|cny)\\s?(\\d+(?:[.,]\\d+)*)(?!\\s*${MONEY}\\b)`,
+          'gi',
+        ),
+        '$2 $1',
+      )
+      .replace(/(\d)\s?%/g, '$1 percent')
+      .replace(/(\d)\s?°\s?F\b/g, '$1 fahrenheit')
+      .replace(/(\d)\s?°(?:\s?C\b)?/g, '$1 degrees')
+      .replace(
+        /(?<![\d:.,/-])(\d{1,2})(?:[:.](\d{2}))?\s?([ap])\.?\s?m\b\.?/gi,
+        clock,
+      )
+      .replace(/(?<![\d:.,/-])(\d{1,2}):(\d{2})(?!:?\d)/g, (whole, h, m) =>
+        clock(whole, h, m),
+      )
+      .replace(/\b(?:19|20)\d\d-(\d{2})-(\d{2})\b/g, (whole, month, day) =>
+        dated(whole, MONTHS[month - 1] || '', day),
+      )
+      .replace(DAY_MONTH, (whole, day, month) => dated(whole, month, day))
+      .replace(MONTH_DAY, dated)
+      // "Check-in" and "check-out" are two things
+      .replace(
+        /\b(check|clock|sign|log|drop|pick)[-\s](in|out|off|up)\b/gi,
+        '$1$2',
+      )
+      .replace(YEAR, (whole, year, after = '', word = '') => {
+        const counted =
+          /00$/.test(year) &&
+          word.length > 2 &&
+          !STOPWORDS.has(word.toLowerCase());
+        return counted || (word && IS_UNIT.test(word))
+          ? whole
+          : `yearno${year}${after}`;
+      })
+      .replace(CODE, (_, letters, digits) => `${letters}no${digits}`)
+      .replace(THE_NAMED, (_, the, name, n) => `${the}${name}no${n}`)
+      .replace(NAMED_NUMBER, (_, name, n) => `${name}no${n}`)
+      // "25 euros/night", "5 mg/kg", "50 km/h"
+      .replace(/\b(mg|ml)\s?\/\s?kg\b/gi, '$1perkg')
+      .replace(/\b(m?g)\s?\/\s?l\b/gi, '$1perl')
+      .replace(/\bkm\s?\/\s?h\b/gi, 'kmh')
+      .replace(
+        /([\p{L}€$£¥₹]|\d)\s?\/\s?(night|day|week|month|year|hour|person)\b/giu,
+        '$1 per $2',
+      )
+      .replace(LABEL_LETTER, (_, word, first, rest) =>
+        [first, ...(rest.match(/\b[A-Z]\b/g) || [])]
+          .map(
+            (letter) => `${stem(word.toLowerCase())}no${letter.toLowerCase()}`,
+          )
+          .join(' '),
+      )
+      .replace(LABEL_NUMBER, (_, word, first, rest) => {
+        const name = stem(word.toLowerCase());
+        const numbers = [first, ...(rest.match(/\d+/g) || [])].map(Number);
+        if (numbers.length === 2 && /to|-|–/.test(rest)) {
+          for (let n = numbers[0] + 1; n < numbers[1]; n++) numbers.push(n);
+        }
+        return numbers.map((n) => `${name}no${n}`).join(' ');
+      })
+      .replace(
+        AGE_AFTER,
+        (_, n, word) =>
+          `${SIDE[word.toLowerCase()] || (/under/i.test(word) ? 'under' : 'over')}no${n}`,
+      )
+      .replace(AGE, (_, word, n) => `${word.toLowerCase()}no${n}`)
+      .replace(TIME_KIND, timeKind)
+  );
 }
 
 const MONTH =
@@ -131,6 +273,15 @@ const MONTH_BEFORE = new RegExp(
   `\\b${MONTH.source.slice(1, -1)}\\.?\\s+(?:\\d{1,2},?\\s+)?$`,
   'i',
 );
+
+/** plain() for a table's cell, where "2000" alone is an amount. */
+const cellText = (cell) =>
+  /^\s*(?:19|20)\d\d\s*$/.test(cell) ? cell.trim() : plain(cell);
+
+// What stands before a number that says how high something is: "is 287", "a
+// score of 412", not "5 out of 10"
+const STATED =
+  /(?:\b(?:is|are|was|were|at|to|reached|scored?|has|have|had)|(?<!out\s)\bof|[:=|])\s*$/i;
 
 /** The amounts of a plain() text, with where each stands. */
 function amountsIn(text, { bareUnit } = {}) {
@@ -157,7 +308,15 @@ function amountsIn(text, { bareUnit } = {}) {
     if (MONTH.test(counted || '')) continue;
     if (!measure && MONTH_BEFORE.test(text.slice(Math.max(0, at - 16), at)))
       continue;
-    if (!measure && !bareUnit && /^(?:19|20)\d\d$/.test(number)) continue;
+    if (!measure && !bareUnit && /^(?:19|20)\d\d$/.test(number)) {
+      // Not "2000 units"
+      const round = /00$/.test(number) && counted && !STOPWORDS.has(word);
+      const dated =
+        /\b(?:in|since|from|until|before|after|by|the|year|of)\s*$/i.test(
+          text.slice(0, at),
+        );
+      if (!round || dated) continue;
+    }
     const plainWord = !measure && (STOPWORDS.has(word) || UNIT_WORDS.has(word));
     const name = stem(word);
     const unit =
@@ -166,6 +325,7 @@ function amountsIn(text, { bareUnit } = {}) {
       value: values[0],
       unit,
       counted: !measure && Boolean(unit) && unit !== bareUnit,
+      stated: STATED.test(text.slice(Math.max(0, at - 12), at)),
       start: match.index,
       // What is counted is also what the amount is about ("six classes")
       end: match.index + (measure ? whole.length : number.length),
@@ -197,21 +357,33 @@ const NEGATIONS = new Set(
   ).split(' '),
 );
 
+// A unit and nothing else
+const SHORT_UNITS = new Set(
+  (
+    'mg ml mcg kg km cm mm cl dl lb lbs oz ft kmh mph kwh kw hz khz mhz ghz ' +
+    'kb mb gb tb kbps mbps gbps chf mgperkg mlperkg gperl mgperl db clock dated degrees fahrenheit'
+  ).split(' '),
+);
+
 // One copy of each word, however many statements hold it
 const unique = (words) => [...new Set(words)];
 
 /** What a text is about: its content words, without numbers and units. */
 function wordsOf(text) {
-  return tokenize(text)
-    .filter(
-      (t) =>
-        !STOPWORDS.has(t) &&
-        !UNIT_WORDS.has(t) &&
-        !NEGATIONS.has(t) &&
-        t !== 'one' &&
-        numberOf(t) === null,
-    )
-    .map(root);
+  return (
+    tokenize(text)
+      .filter(
+        (t) =>
+          !STOPWORDS.has(t) &&
+          !UNIT_WORDS.has(t) &&
+          !NEGATIONS.has(t) &&
+          !SHORT_UNITS.has(t) &&
+          t !== 'one' &&
+          numberOf(t) === null,
+      )
+      // "Charging time" is not a charge
+      .map((t) => (t === 'charging' ? t : root(t)))
+  );
 }
 
 const VERB =
@@ -228,6 +400,31 @@ const PREPOSITION =
 const PREPOSITIONS = new RegExp(`(?=${PREPOSITION.source})`, 'gi');
 const PRONOUN =
   /^\s*(?:it|its|they|their|this|that|these|those|here|there|both|such|the\s+same)\b/i;
+
+// "an upper limit of", "the overage charge is": a noun, though it could be a
+// verb ("the policy limits theft to…")
+const NOUN_OR_VERB =
+  /^(?:limits?|caps?|costs?|charges?|claims?|sets?|states?|works?|needs?|runs?|books?|starts?|ends?|takes?|refunds?|offers?)$/i;
+
+/** The first verb of a text, as a match, or null. */
+function verbOf(text) {
+  for (let from = 0; from < text.length; ) {
+    const match = VERB.exec(text.slice(from));
+    if (!match) return null;
+    match.index += from;
+    const before = text.slice(Math.max(0, match.index - 60), match.index);
+    const after = text.slice(match.index + match[0].length);
+    const noun =
+      NOUN_OR_VERB.test(match[0].trim()) &&
+      ((/\b(?:an?|its|no|any)\s+(?:[\p{L}-]+\s+){0,3}$/iu.test(before) &&
+        /^\s*(?:of|for|is|in|on|[,:.]|$)/i.test(after)) ||
+        (/\b(?:the|this|our|your)\s+(?:[\p{L}-]+\s+){0,3}$/iu.test(before) &&
+          /^\s*(?:of|is|are|was|were|:)(?:\s|$)/i.test(after)));
+    if (!noun) return match;
+    from = match.index + match[0].length;
+  }
+  return null;
+}
 
 /**
  * The phrases of the text before an amount: its verb (null when it has
@@ -248,7 +445,7 @@ function phrases(text) {
         };
       })
       .filter((p) => p.words.length > 0);
-  const verb = VERB.exec(text);
+  const verb = verbOf(text);
   if (!verb) return { verb: null, before: read(text), after: [] };
   return {
     verb: wordsOf(verb[0]),
@@ -350,7 +547,9 @@ function amountStatements(text) {
     .replace(/\(([^()]*)\)/g, (whole, inside, at) => {
       const [first] = amountsIn(inside);
       if (!first || wordsOf(inside.slice(0, first.start)).length === 0) {
-        return ` ${inside} , `;
+        // "500 mg (adults, ibuprofen)" is about both
+        const list = first ? inside : inside.replace(/\s*,\s*/g, ' for ');
+        return ` ${list} , `;
       }
       inner.push({ inside, before: text.slice(0, at) });
       return ' , ';
@@ -650,7 +849,8 @@ function cellsOf(line) {
   } else if (/\S(?:\t| {2,})\s*\S/.test(line)) {
     cells = line.trim().split(/\t+| {2,}/);
   } else if (/\S,\s?\S/.test(line) && !/[.!?:]\s*$/.test(line)) {
-    cells = line.split(/,(?!\d{3}\b)/);
+    // Not "1,000", but "Ibuprofen,400 mg"
+    cells = line.split(/(?<!\d),|,(?!\d{3}\b)/);
     if (
       cells.length < 3 ||
       cells.some((c) => wordCount(c) > 4 || VERB.test(c))
@@ -740,7 +940,8 @@ function lastCounted(title) {
 function tableStatements(rows, headings) {
   let header = rows[0];
   let body = rows.slice(1);
-  const holds = (cell) => amountsIn(plain(cell)).length > 0;
+  const holds = (cell) =>
+    amountsIn(cellText(cell)).length > 0 && !/^\s*(?:19|20)\d\d\s*$/.test(cell);
   if (header.some(holds)) {
     header = [];
     body = rows;
@@ -782,7 +983,7 @@ function tableStatements(rows, headings) {
     }
     for (let c = 0; c < columns; c++) {
       if (names[c] || row[c] === undefined) continue;
-      const cell = plain(row[c]);
+      const cell = cellText(row[c]);
       const title = plain(header[c] || '');
       const about = [
         ...inherited,

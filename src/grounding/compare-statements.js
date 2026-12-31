@@ -16,6 +16,7 @@ const {
   tokenize,
 } = require('../evaluate/scoring');
 const { sourceText } = require('./claim-words');
+const { SOURCE } = require('./gap-sentence');
 const {
   readStatements,
   comparable,
@@ -169,7 +170,8 @@ function differs(a, b) {
   return (
     a.unit in HOURS &&
     b.unit in HOURS &&
-    Math.abs(TIME_UNITS.indexOf(a.unit) - TIME_UNITS.indexOf(b.unit)) === 1 &&
+    (Math.abs(TIME_UNITS.indexOf(a.unit) - TIME_UNITS.indexOf(b.unit)) === 1 ||
+      (HOURS[a.unit] <= 24 && HOURS[b.unit] <= 24)) &&
     !sameTime(a, b)
   );
 }
@@ -286,8 +288,10 @@ function compareStatements(
     ) {
       possible = false;
     }
-    // A number without a unit ("open from 9 to 5") says too little
-    if (words.length === 0 || amount.unit === null) continue;
+    // A number without a unit ("open from 9 to 5") says little: only when
+    // enough else is named
+    if (words.length === 0) continue;
+    if (amount.unit === null && (words.length < 2 || !amount.stated)) continue;
     const most = Math.ceil(words.length * MOSTLY);
     const about = aboutMost(words, most, byWord);
     const held = giving.map((s) =>
@@ -343,14 +347,21 @@ function compareStatements(
   };
 }
 
+// "…, according to the documents", "Based on the table, …"
+const ACCORDING = new RegExp(
+  `\\b(?:according\\s+to|based\\s+on|as\\s+(?:stated|listed|shown|given|described)\\s+(?:in|by))\\s+${SOURCE}\\b`,
+  'gi',
+);
+
 /**
  * The sources of the statements that support a claim with amounts, or null
  * when the claim says more than they do, or drops a condition of theirs.
  */
 function supportOf(text, used, vocabulary, { conditionCheck, answerText }) {
-  if (NEGATION.test(text) || used.some((u) => u.statement.negated)) return null;
+  if (NEGATION.test(plain(text)) || used.some((u) => u.statement.negated))
+    return null;
   const held = new Set(used.flatMap((u) => [...u.statement.maybe]));
-  const said = specific(wordsOf(plain(text))).filter(
+  const said = specific(wordsOf(plain(text).replace(ACCORDING, ' '))).filter(
     // What is counted is part of the amount ("six classes")
     (w) => !used.some((u) => u.amount.unit === w),
   );

@@ -128,10 +128,10 @@ describe("not handled yet", () => {
     expect((await check(answer, sets[set].docs)).grounded).toBe(true);
   });
 
-  test.each([
-    ["campsite", "No sauna is mentioned."],
-    ["campsite", "The rules leave out saunas altogether."],
-  ])("%s: right but flagged: %s", async (set, answer) => {
-    expect((await check(answer, sets[set].docs)).grounded).toBe(false);
-  });
+  test.each([["campsite", "No sauna is mentioned."]])(
+    "%s: right but flagged: %s",
+    async (set, answer) => {
+      expect((await check(answer, sets[set].docs)).grounded).toBe(false);
+    },
+  );
 });
