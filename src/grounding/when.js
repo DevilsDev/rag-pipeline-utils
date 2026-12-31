@@ -9,11 +9,11 @@ const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
 const MONTH =
   '(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\\b\\.?';
 const DAY = '([0-3]?\\d)(?:st|nd|rd|th)?';
-const YEAR = "('?\\d{2}|(?:19|20)\\d{2})";
+const YEAR = "['’]?(\\d{2}|(?:19|20)\\d{2})";
 const monthOf = (name) => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
 const yearOf = (text) => {
   if (!text) return null;
-  const n = Number(text.replace("'", ''));
+  const n = Number(text);
   return n < 100 ? n + (n < 50 ? 2000 : 1900) : n;
 };
 const ON = '(?:\\b(?:[Oo]n|[Oo]f)\\s+(?:the\\s+)?)?';
