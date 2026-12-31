@@ -16,6 +16,18 @@ page.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A weekday price given as the weekend price is unsupported** in any wording.
+  With the columns "Weekday price" and "Weekend price", "A student ticket costs
+  15 euros at the weekend" passed with the weekday's 15 euros: "weekend" was
+  read as another word before "price" than elsewhere. Right answers such as "On
+  weekends, students pay 19 euros" are no longer flagged for the same reason.
+- **An amount given for a policy, plan or tariff that no source names is
+  unsupported** when the sources give it for another one: "The Standard policy
+  has a storm limit of 3,000 euros", from a table under the heading "Premium
+  policy". It passed when no other source mentioned the Standard policy.
+
 ## [4.7.2] - 2026-12-31
 
 A patch release. No API is removed and no config needs to change. Some verdicts

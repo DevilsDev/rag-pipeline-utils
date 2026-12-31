@@ -197,8 +197,7 @@ const AGE_AFTER =
   /\b(?:aged\s+)?(\d{1,2})\s+(?:or|and)\s+(under|over|younger|older|above|below|less|more)\b/gi;
 const SIDE = { younger: 'under', below: 'under', less: 'under' };
 // "day trips", "night shifts": a kind of trip, not a length of time
-const TIME_KIND =
-  /\b(\S+\s+)?(\S+\s+)?(day|night|week|weekend)\s+(\p{L}{4,})/giu;
+const TIME_KIND = /\b(\S+\s+)?(\S+\s+)?(day|night|week)\s+(\p{L}{4,})/giu;
 
 /** Marks "day" in "a day trip" as part of a name. */
 function timeKind(whole, before = '', prior = '', unit, noun) {

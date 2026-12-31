@@ -247,6 +247,59 @@ function rival(words, giving, { names }) {
   return others ? giving[0] : null;
 }
 
+// "the Standard policy" in a claim; "Premium policy" in a heading
+const TIERS =
+  '(polic(?:y|ies)|plans?|tariffs?|packages?|subscriptions?|memberships?|tiers?|editions?)';
+const CLAIMED_TIER = new RegExp(
+  `\\b[Tt]he\\s+(\\p{Lu}[\\p{L}\\d]+)\\s+${TIERS}\\b`,
+  'gu',
+);
+const STATED_TIER = new RegExp(
+  `(?<![\\p{L}\\p{N}-])(\\p{Lu}[\\p{L}\\d]+)\\s+${TIERS}\\b`,
+  'gu',
+);
+// "The Company policy" is no other policy than "Travel policy"
+const NOT_A_TIER = new Set(
+  (
+    'the a an our your this that these those their its my his her each every any no all ' +
+    'company corporate group staff employee insurance current new old same general ' +
+    'official internal standing whole entire'
+  ).split(' '),
+);
+/**
+ * The statement that gives a claim's amount for a policy, plan or tariff,
+ * when the claim ties it to one that no source names: "The Standard policy
+ * has a storm limit of 3,000 euros", under the heading "Premium policy".
+ */
+function unknownTier(text, giving, sources) {
+  const claimed = [...text.matchAll(CLAIMED_TIER)].filter(
+    ([, name]) => !NOT_A_TIER.has(name.toLowerCase()),
+  );
+  if (claimed.length === 0 || giving.length === 0) return null;
+  const texts = namedTexts(sources);
+  const known = new Set(texts.flatMap((t) => tokenize(t).map(root)));
+  const strange = claimed.filter(
+    ([, name]) => !known.has(root(name.toLowerCase())),
+  );
+  if (strange.length === 0) return null;
+  const kinds = new Set(strange.map(([, , noun]) => root(noun)));
+  const stated = new Set(
+    texts.flatMap((t) =>
+      [...t.matchAll(STATED_TIER)]
+        .filter(
+          ([, name, noun]) =>
+            kinds.has(root(noun)) && !NOT_A_TIER.has(name.toLowerCase()),
+        )
+        .map(([, name]) => root(name.toLowerCase())),
+    ),
+  );
+  return giving.every(({ statement }) =>
+    statement.maybe.some((w) => stated.has(w)),
+  )
+    ? giving[0]
+    : null;
+}
+
 /** The statements surely about at least `count` of these words. */
 function aboutMost(words, count, byWord) {
   const lists = words
@@ -635,7 +688,9 @@ function compareClaim(
     // A number without a unit ("open from 9 to 5") says little: only when
     // enough else is named
     if (words.length === 0) continue;
-    const swapped = otherCode(words, amount, giving, byWord);
+    const swapped =
+      otherCode(words, amount, giving, byWord) ||
+      unknownTier(text, giving, sources);
     if (swapped) {
       return {
         ...none,
