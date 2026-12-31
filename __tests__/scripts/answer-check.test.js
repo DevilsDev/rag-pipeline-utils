@@ -91,6 +91,18 @@ describe("answer-check gate", () => {
     ]);
   });
 
+  test("a released version is not compared with the one before, except to release it", () => {
+    const own = { ...results("4.7.1", 3, 4), released: true };
+    const last = results("4.7.0", 5, 3);
+    expect(gate({ own, last, release: false })).toEqual([]);
+    expect(gate({ own, last })).toEqual([
+      expect.stringMatching(/held-out set.*3 to 4/),
+    ]);
+    // Code after it still can't be worse than it.
+    const now = part(4, { reportedErrors: [] });
+    expect(gate({ own, last, now, release: false })).toHaveLength(1);
+  });
+
   test("a cell that disappears or changes size counts as worse", () => {
     const before = part(5).cells;
     expect(worse(before, {})).toHaveLength(2);

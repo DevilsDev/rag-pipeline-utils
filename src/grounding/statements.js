@@ -562,7 +562,12 @@ const NEGATION =
   /\b(?:not|no|never|none|without|cannot|excluded|excludes?|exclusions?)\b|n['’]t\b/i;
 // What says that something isn't covered, included, given or allowed
 const DENIAL =
-  /(?:\bnot|\bnever|\bcannot|n['’]t)\s+(?:\p{L}+ly\s+|be\s+|get\s+|eligible\s+|entitled\s+)*(?:cover|include|available|reimburse|refund|pay|paid|insure|allow|offer|provide|get|receive|have|part\s+of|eligible|entitled|given|grant|compensate|permit|recommend)|\bexclude[sd]?\b|\b(?:is|are)\s+no\s+\p{L}|\b(?:has|have|gets?|receives?|offers?|includes?|provides?|covers?)\s+no\s+\p{L}|:\s*(?:none|no|not\s+\p{L}+|n\/a|-|–|—)\s*\.?\s*$/iu;
+  /(?:\bnot|\bnever|\bcannot|n['’]t)\s+(?:\p{L}+ly\s+|be\s+|get\s+|eligible\s+|entitled\s+)*(?:cover|include|available|reimburse|refund|pay|paid|insure|allow|offer|provide|get|receive|have|part\s+of|eligible|entitled|given|grant|compensate|permit|recommend|take|claim|use)|\bexclude[sd]?\b|\b(?:is|are)\s+no\s+\p{L}|\bcomes?\s+without\s|^\s*no\s+\p{L}[^,;:.]{1,40}[.]?\s*$|\b(?:has|have|gets?|receives?|offers?|includes?|provides?|covers?)\s+no\s+\p{L}|:\s*(?:none|no|not\s+\p{L}+|n\/a|-|–|—)\s*\.?\s*$/iu;
+// "…, but not legal costs or lost keys"
+const BUT_NOT =
+  /(?:,\s+(?:but\s+)?|\s+but\s+)not\s+(?!(?:only|just|more|less|all|every|always|yet|if|when|until|unless|before|after|be|been|being|cover\w*|includ\w*|allow\w*|pay|paid|reimburs\w*|get|for\s+more|\p{L}+ed)\b)([^.;:()\d]{2,80}?)\s*[.]?\s*$/iu;
+const IS_DONE =
+  /\b(?:is|are|was|were|be)\s+(?:\p{L}+ly\s+)?\p{L}+(?:ed|id)\b/iu;
 const COVERS =
   /\b(?:cover|include|insure|reimburse|available|allow|offer|get|receive|entitle|pa(?:y|id))/i;
 const PREPOSITION =
@@ -729,6 +734,37 @@ function labelsOf(text, amount) {
   if (LOWER.test(lead)) return [label, `${label}+`];
   if (UPPER.test(lead)) return [label, `${label}-`];
   return [label];
+}
+
+/**
+ * The rows a table names after a bound, as words: "Below 99 percent" is row
+ * "rowno99000".
+ */
+const rowWord = ({ value }) => `rowno${Math.round(Number(value) * 1000)}`;
+const bounded = (text, amount) =>
+  /[+-]$/.test(labelsOf(text, amount).slice(-1)[0] || '');
+const rowsOf = (cell) =>
+  amountsIn(cell)
+    .filter((a) => a.unit !== null && bounded(cell, a))
+    .map((a) => ({ ...a, word: rowWord(a) }));
+const rowKey = (a) => `${a.value} ${a.unit}`;
+
+/**
+ * A text with the bounds that name rows (index.rows) written as those rows:
+ * in "Below 99 percent availability, Gold customers get 25 percent credit",
+ * 99 percent is no amount that they get.
+ */
+function withRows(text, rows) {
+  if (rows.length === 0) return text;
+  const written = plain(text);
+  const named = rowsOf(written).filter((a) => rows.includes(rowKey(a)));
+  if (named.length === 0 || named.length === amountsIn(written).length) {
+    return text;
+  }
+  return named.reduceRight(
+    (rest, a) => `${rest.slice(0, a.start)}${a.word}${rest.slice(a.end)}`,
+    written,
+  );
 }
 
 /** The amounts and "one dog"s in a name, as words. */
@@ -1232,7 +1268,7 @@ function comparable(a, b) {
 }
 
 const CELL_NO =
-  /^(?:[-–—✗✘×x]|no|none|closed|n\/?a|nil|not\s+(?:covered|included|insured)|excluded|)\.?$/i;
+  /^(?:[-–—✗✘×x]|no|none|closed|n\/?a|nil|not\s+(?:covered|included|insured|available|offered|provided|reimbursed|refunded|refundable|paid|applicable|allowed|eligible)|excluded|)\.?$/i;
 // "Theft: 500 euros", "**Theft:** 500 euros"
 const KEYED =
   /^(?:[^:.!?]{1,60}:[*_]*\s+\S|[^:.!?=]{1,60}\s=\s\S|\s*(?:\*\*|__)[^*_]{1,60}(?:\*\*|__)\s*[-–—|:,]\s*\S)/;
@@ -1258,8 +1294,11 @@ function cellsOf(line) {
   let cells = null;
   if (line.includes('|')) {
     // An empty first cell is kept: " | Fire | 700"
-    const outer = /^\s*\|/.test(line) && /\|\s*$/.test(line);
-    cells = (outer ? line.trim().slice(1, -1) : line).split('|');
+    const outer = /^\s*\|/.test(line) && /(?<!\\)\|\s*$/.test(line);
+    // "\\|" is a "|" inside a cell
+    cells = (outer ? line.trim().slice(1, -1) : line)
+      .split(/(?<!\\)\|/)
+      .map((c) => c.replace(/\\\|/g, '|'));
   } else if (/\S(?:\t| {2,})\s*\S/.test(line)) {
     cells = line.trim().split(/\t+| {2,}/);
   } else if (/\S,\s?\S/.test(line) && !/[.!?:]\s*$/.test(line)) {
@@ -1452,6 +1491,7 @@ function tableStatements(rows, headings) {
       continue;
     }
     const labels = [];
+    const bounds = [];
     const extra = [];
     for (let c = 0; c < columns; c++) {
       if (!names[c]) continue;
@@ -1462,6 +1502,9 @@ function tableStatements(rows, headings) {
         ...numberLabels(plain(cell)),
         ...periodOf(cell),
       );
+      const named = rowsOf(plain(cell));
+      labels.push(...named.map((a) => a.word));
+      bounds.push(...named.map(rowKey));
       extra.push(...wordsOf(plain(header[c] || '')));
     }
     for (let c = 0; c < columns; c++) {
@@ -1495,6 +1538,8 @@ function tableStatements(rows, headings) {
           maybe: sure,
           own: unique(labels),
           cell: true,
+          title: wordsOf(title),
+          ...(bounds.length > 0 && { rows: bounds }),
           negated: CELL_NO.test(cell.trim()),
           denies: CELL_NO.test(cell.trim()),
           holds:
@@ -1701,6 +1746,44 @@ function clashes(words, others) {
 
 /** The statements of one sentence of running text. */
 function sentenceStatements(sentence, headings, state) {
+  // "The Basic policy covers theft and fire, but not legal costs."
+  const except = BUT_NOT.exec(sentence);
+  if (except && !NEGATION.test(sentence.slice(0, except.index))) {
+    const [, tail] = except;
+    const kept = `${sentence.slice(0, except.index)}.`;
+    const read = sentenceStatements(kept, headings, state);
+    const subject = phrases(plain(kept));
+    const words = [
+      ...headings
+        .filter((h) => !namesAnother(kept, h))
+        .flatMap((h) => wordsOf(plain(h))),
+      // "Hotels are paid up to 70 euros, but not taxis" is about taxis alone
+      ...(subject.verb ? subject.before : []).flatMap((p) => {
+        if (!IS_DONE.test(kept)) return p.words;
+        return p.prep ? wordsOf(p.text.split(',')[0]) : [];
+      }),
+    ];
+    const ruledOut = tail
+      .split(/\s*,\s*(?:(?:and|or|nor)\s+)?|\s+(?:and|or|nor)\s+/i)
+      .map((item) => wordsOf(plain(item)))
+      .filter((item) => item.length > 0);
+    return [
+      ...read.map((s) => ({ ...s, text: sentence })),
+      ...ruledOut.map((item) => {
+        const sure = unique([...words, ...item]);
+        return {
+          amount: null,
+          sure,
+          maybe: sure,
+          own: sure,
+          negated: true,
+          denies: COVERS.test(kept),
+          holds: false,
+          text: sentence,
+        };
+      }),
+    ];
+  }
   const written = plain(sentence.replace(LIST_MARK, ''));
   // "- Week: 120 euros"
   const period = PERIOD_LABEL.exec(written);
@@ -2108,4 +2191,5 @@ module.exports = {
   NEGATION,
   DENIAL,
   withPeriods,
+  withRows,
 };

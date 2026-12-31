@@ -16,6 +16,26 @@ page.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`checkAnswer` lets fewer wrong "the documents don't say" answers pass**,
+  most of all for ordinary paragraphs. "The rules don't say who chairs the
+  committee" is unsupported when a sentence names the chair.
+- **"Not covered" answers are read in more wordings**, in the answer and in the
+  sources: "comes without phone support", "isn't part of the Starter plan",
+  "No car allowance" in a list. Right ones are flagged less often and wrong
+  ones pass less often.
+- **A wrong day, name, place or "with" for "without" in a short plain sentence
+  is unsupported** when a source sentence says the same with another one:
+  "Lessons run on Fridays" when it is Tuesdays.
+- **Tables:** an amount from another column is caught when the columns have
+  different units or one column's name is part of another's ("Sound level",
+  "Night sound level"). Rows named after a percentage, cells with `\|` and
+  table rows that arrive as separate sources are read correctly.
+- **Two names wrongly said to share an amount** ("A and B both cost 12 euros"),
+  and swapped prices in a one-line list ("Per day: 6 euros, Monthly: 25
+  euros"), are unsupported.
+
 ## [4.7.1] - 2026-12-31
 
 A patch release. No API is removed and no config needs to change.
