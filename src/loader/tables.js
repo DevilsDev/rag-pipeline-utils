@@ -36,8 +36,14 @@ function isTextOnly(body) {
   });
 }
 
-const line = (cells) =>
-  `| ${cells.map((c) => c.replace(/\|/g, '\\|')).join(' | ')} |`;
+/**
+ * A cell with each `|` as `\|`, and the backslashes right before it doubled.
+ * Other backslashes stay, so "C:\temp" can still be found.
+ */
+const escapeCell = (text) =>
+  text.replace(/(?<!\\)\\*\|/g, (run) => `${'\\'.repeat(2 * run.length - 1)}|`);
+
+const line = (cells) => `| ${cells.map(escapeCell).join(' | ')} |`;
 
 /**
  * A Markdown table.

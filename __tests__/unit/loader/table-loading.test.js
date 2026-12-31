@@ -87,6 +87,16 @@ describe("tableMarkdown", () => {
     );
   });
 
+  test("a pipe is escaped, with the backslashes before it; a path is not", () => {
+    const rows = [
+      [td("Path"), td("Flags")],
+      [td("C:\\temp"), td("a|b \\| c")],
+    ];
+    expect(tableMarkdown(rows)).toBe(
+      "| Path | Flags |\n| --- | --- |\n| C:\\temp | a\\|b \\\\\\| c |",
+    );
+  });
+
   test("null for one row, one column, only text, or a huge colspan", () => {
     expect(tableMarkdown([[td("a"), td("b")]])).toBeNull();
     expect(tableMarkdown([[td("a")], [td("b")]])).toBeNull();
