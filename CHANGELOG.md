@@ -51,9 +51,10 @@ page.
   heights, a year over two columns, a title right above the column names, lists
   side by side with or without column names, also with their rows at different
   heights, two tables right under each other, "Old" and "New" under each year,
-  rows named by a date and a time, and a table drawn with colons whose first
-  column names a block of rows. Columns whose names can't be told apart get
-  empty names, with the header as text above the table.
+  rows named by a date and a time, a table drawn with colons whose first column
+  names a block of rows, a column of units without a name, and a row's name on
+  two lines ("Interest receivable on" above "other assets"). Columns whose names
+  can't be told apart get empty names, with the header as text above the table.
 - The items of a bulleted list in a PDF are no longer read as a table.
 - A line with the page number ("Report 12 … Page 5 of 9") is no longer read as a
   row of the table next to it.
@@ -70,7 +71,7 @@ page.
 ### Known gaps
 
 - Many tables in real reports still stay plain text, so their right amounts can
-  be flagged: of 1,028 tables with amounts in 1,082 public reports, 574 are
+  be flagged: of 1,028 tables with amounts in 1,082 public reports, 583 are
   read. The others have merged cells between their rows, text beside the table, text
   printed over other text, or no column names.
 - `checkAnswer` doesn't read a caption of more than 14 words as the name of its

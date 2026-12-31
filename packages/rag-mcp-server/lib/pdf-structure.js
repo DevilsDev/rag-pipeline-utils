@@ -436,7 +436,13 @@ function apartAtNames(run) {
   const wide = 1.3 * middle(gaps);
   for (let at = 2; at < run.length - 2; at++) {
     if (gaps[at - 1] < wide || !amounts[at - 1] || !amounts[at - 2]) continue;
-    let end = at;
+    // A title can have an amount too: "Lake Ann | at the start: | 6.0 tons"
+    const next = run[at + 1];
+    const isTitle =
+      gaps[at] >= wide &&
+      run[at].cells.length <= next.cells.length / 2 &&
+      !next.cells.some(hasValue);
+    let end = isTitle ? at + 1 : at;
     while (end < run.length && !run[end].cells.some(hasValue)) end++;
     const names = end > at && end - at <= MAX_ABOVE && run[end - 1];
     if (!names || names.cells.length < 3) continue;

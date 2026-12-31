@@ -420,7 +420,7 @@ describe("column names in PDF tables", () => {
       ...rows,
     ]);
     expect(text).toContain(
-      "| State | Cases 2004 | Rate 2004 | Cases 2005 | Rate 2005 |",
+      "| State | 2004 Cases | 2004 Rate | 2005 Cases | 2005 Rate |",
     );
   });
 
@@ -661,6 +661,19 @@ describe("column names in PDF tables", () => {
       expect(text).toContain("| BARLEY YR AGO | 36.1 | 2.5 |");
     });
 
+    test("a bar keeps cells apart that are close together", () => {
+      const text = pagesAsMarkdown([
+        typed([
+          "|INCIDENT  |UNIT|ST|  SIZE| CREW|",
+          "|TWIN BUTTE| CRD|CO| 1,500|    7|",
+          "|HATCHET   | GJD|CO|   500|    1|",
+          "|MOOSEHEAD | CRD|UT|   200|    2|",
+        ]),
+      ])[0].markdown;
+      expect(text).toContain("| INCIDENT | UNIT | ST | SIZE | CREW |");
+      expect(text).toContain("| TWIN BUTTE | CRD | CO | 1,500 | 7 |");
+    });
+
     test("the colons of times are not lines", () => {
       const times = Array.from(
         { length: 10 },
@@ -692,6 +705,127 @@ describe("column names in PDF tables", () => {
     for (const { markdown } of pages) {
       expect(markdown).not.toMatch(/\| Report 12/);
     }
+  });
+
+  describe("a title above the table stays out of the column names", () => {
+    const names = { ...row("Peril", "Limit", "Excess", "Fee", "Tax"), gap: 14 };
+    test.each([
+      [
+        "with its number",
+        [
+          ["1.", 40, 48],
+          ["Limits", 58, 90],
+        ],
+      ],
+      ["named as a table", [["Table I.1", 50, 95]]],
+    ])("%s", (_, cells) => {
+      const text = tableOf([{ cells }, names, ...rows]);
+      expect(text).toContain("| Peril | Limit | Excess | Fee | Tax |");
+      expect(text).toContain("| Theft | 500 | 50 | 900 | 20 |");
+    });
+  });
+
+  test("a word above every column is only its own column's name", () => {
+    const text = tableOf(
+      [
+        {
+          cells: [
+            ["Losses", 170, 270],
+            ["Claims", 330, 430],
+          ],
+        },
+        { ...row("", "Yearly", "Mean", "Yearly", "Mean"), gap: 12 },
+        { ...row("Peril", "sum", "cost", "sum", "cost"), gap: 12 },
+        ...rows,
+      ].map((line) => ({ ...line, cells: line.cells.filter(([t]) => t) })),
+    );
+    expect(text).toContain(
+      "| Peril | Losses Yearly sum | Losses Mean cost | Claims Yearly sum | Claims Mean cost |",
+    );
+  });
+
+  test("units in a column without a name leave the other names", () => {
+    const text = tableOf([
+      {
+        cells: [
+          ["Jan", 240, 280],
+          ["Feb", 320, 360],
+          ["Mar", 400, 440],
+        ],
+      },
+      row("Rain", "mm", "12", "30", "41"),
+      row("Snow", "mm", "50", "33", "9"),
+      row("Wind", "km", "24", "20", "28"),
+    ]);
+    expect(text).toContain("|  |  | Jan | Feb | Mar |");
+    expect(text).toContain("| Snow | mm | 50 | 33 | 9 |");
+  });
+
+  test("the title of the next table is not a row of this one", () => {
+    const block = (name, first) => [
+      {
+        cells: [
+          [name, 50, 110],
+          [`At the start: ${first}`, 230, 370],
+        ],
+        gap: 24,
+      },
+      { ...row("Item", "Jan", "Feb", "Mar", "Apr"), gap: 24 },
+      { ...row("Inflow", "1.5", "1.6", "3.2", "6.2"), gap: 12 },
+      { ...row("Outflow", "2.5", "2.6", "4.2", "7.2"), gap: 12 },
+      { ...row("Loss", "0.5", "0.6", "0.2", "0.1"), gap: 12 },
+    ];
+    const text = tableOf([
+      ...block("Upper Lake", "6.0 tons"),
+      ...block("Lower Lake", "0.7 tons"),
+    ]);
+    expect(text).toMatch(
+      /\| Loss \| 0\.5 .*\n\nLower Lake At the start: 0\.7 tons\n\n\| Item \| Jan/,
+    );
+  });
+
+  test("a row's name on two lines is one name", () => {
+    const two = (name, a, b) => ({
+      cells: [
+        [name, 50, 150],
+        [a, 240, 280],
+        [b, 320, 360],
+      ],
+      gap: 12,
+    });
+    const alone = (name) => ({ cells: [[name, 50, 150]], gap: 12 });
+    const text = tableOf([
+      two("Dollars in Millions", "2003", "2002"),
+      alone("Assets"),
+      two("Cash", "$4,029", "$806"),
+      alone("Interest receivable on"),
+      two("and other assets, net", "483", "553"),
+      alone("Liabilities for:"),
+      two("Litigation losses", "204", "25"),
+      two("Other", "10", "7"),
+    ]);
+    expect(text).toContain("| Assets |  |  |");
+    expect(text).toContain(
+      "| Interest receivable on and other assets, net | 483 | 553 |",
+    );
+    expect(text).toContain("| Liabilities for: |  |  |");
+    expect(text).toContain("| Litigation losses | 204 | 25 |");
+  });
+
+  test("two amounts in one text are two cells", () => {
+    const text = tableOf([
+      row("Peril", "2003", "2004", "2005", "2006"),
+      row("Theft", "11,500", "12,500", "13,500", "14,500"),
+      {
+        cells: [
+          ["Glass", 50, 90],
+          ["21,500", 160, 200],
+          ["22,500 23,500 24,500", 240, 440],
+        ],
+      },
+      row("Storm", "31,500", "32,500", "33,500", "34,500"),
+    ]);
+    expect(text).toContain("| Glass | 21,500 | 22,500 | 23,500 | 24,500 |");
   });
 
   test("columns that can't be told apart get no name", () => {
