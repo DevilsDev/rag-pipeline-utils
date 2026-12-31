@@ -210,6 +210,9 @@ function timeKind(whole, before = '', prior = '', unit, noun) {
     UNIT_WORDS.has(name) ||
     PREPOSITION_WORDS.has(name) ||
     name.endsWith('ly') ||
+    // "Hiring it for half a day costs…"
+    /^(?:costs?|lasts?|takes?|comes)$/.test(name) ||
+    earlier === 'half' ||
     /^(?:per|each|every|next|same|last|first|\d.*)$/.test(last) ||
     numberOf(last) !== null ||
     (/^an?$/.test(last) &&
@@ -227,17 +230,20 @@ const PREPOSITION_WORDS = new Set(
 );
 
 // "the Plus policy", "Max costs…": a name, not "and" or "at most"
+// "the Plan Start Plus 40 euros"
 const NAMED_LIKE_WORDS =
-  /(?<=\S\s?)\b(Plus|Max)\b(?!\s*(?:\d|[$€£:])|\.\s*\d)|\b(plus|max)\b(?=\s(?:policy|plan|tariff|package|members?|customers?)\b)|^\s?(Plus|Max)\b(?=\s*(?::|$)|\s(?:policy|plan|tariff|package|members?|customers?|limit|pays?|covers?|includes?|reimburses?|offers?|costs?|comes|is|has|gets?)\b)/g;
+  /(?<=\p{Lu}[\p{L}\d]*\s)(?<!^\s*\S+\s)(Plus|Max)\b(?=\s*[\d$€£])|(?<=\S\s?)\b(Plus|Max)\b(?!\s*(?:\d|[$€£:])|\.\s*\d)|\b(plus|max)\b(?=\s(?:policy|plan|tariff|package|members?|customers?)\b)|^\s?(Plus|Max)\b(?=\s*(?::|$)|\s(?:policy|plan|tariff|package|members?|customers?|limit|pays?|covers?|includes?|reimburses?|offers?|costs?|comes|is|has|gets?)\b)/gu;
 
 // "twice a day": an amount of its own
 const FREQUENCY = new RegExp(
-  `\\b(?:(once|twice|thrice)|(\\d{1,3}|${NUMBER_WORD})\\s+times)\\s+(?:a|per|each|every|an)\\s+(hour|day|night|week|month|year)\\b`,
+  `\\b(?:(once|twice|thrice)|(\\d{1,3}|${NUMBER_WORD})\\s+times)\\s+(?:(?:a|per|each|every|an)\\s+(hour|day|night|week|month|year)|(dai|week|month|year)ly)\\b`,
   'gi',
 );
 const TIMES = { once: 1, twice: 2, thrice: 3 };
-const frequency = (_, word, number, unit) =>
-  `${word ? TIMES[word.toLowerCase()] : number} timesper${unit.toLowerCase()}`;
+const frequency = (_, word, number, unit, often) =>
+  `${word ? TIMES[word.toLowerCase()] : number} timesper${(
+    unit || often.replace(/^dai$/i, 'day')
+  ).toLowerCase()}`;
 
 /** A text with its amounts and group numbers written one way. */
 function plain(text) {
@@ -260,7 +266,7 @@ function plain(text) {
       .replace(/\b(?:no|not)\s+(?:less|fewer)\s+than(?=\s)/gi, 'at least')
       .replace(DOTTED, '$1')
       .replace(/\s=\s/g, ': ')
-      .replace(NAMED_LIKE_WORDS, (_, a, b, c) => `${a || b || c}name`)
+      .replace(NAMED_LIKE_WORDS, (_, a, b, c, d) => `${a || b || c || d}name`)
       // "AR_9" is "AR-9"
       .replace(/(?<=[\p{L}\p{N}])_(?=\p{N})|(?<=\p{N})_(?=[\p{L}\p{N}])/gu, '-')
       .replace(/[*_`]{1,3}(?=\S)|(?<=\S)[*_`]{1,3}/g, ' ')
@@ -563,7 +569,7 @@ const PREPOSITION =
   /\b(for|in|under|with|on|at|during|against|by|from|within|outside|after|before)\b/i;
 const PREPOSITIONS = new RegExp(`(?=${PREPOSITION.source})`, 'gi');
 const PRONOUN =
-  /^\s*(?:it|its|they|their|this|that|these|those|here|there|both|such|the\s+same)\b/i;
+  /^\s*(?:it|its|they|their|this|that|these|those|here|there|both|such|the\s+same|each(?=\s+(?:is|are|has|closes|opens|costs|gets|includes|covers|lasts|takes|comes)\b))\b/i;
 
 // "an upper limit of", "the overage charge is": a noun, though it could be a
 // verb ("the policy limits theft to…")
@@ -580,8 +586,10 @@ function verbOf(text) {
     const after = text.slice(match.index + match[0].length);
     const noun =
       NOUN_OR_VERB.test(match[0].trim()) &&
-      // "Hotel limit: …", "the Work visa", "a charge card"
+      // "Hotel limit: …", "the Work visa", "a charge card", "the Plan Start"
       (/^\s*:/.test(after) ||
+        (/^\s*\p{Lu}/u.test(match[0]) &&
+          /\p{Lu}[\p{L}\d]*\s+$/u.test(before)) ||
         /\b(?:the|an?|our|your|its)\s+$/i.test(before) ||
         (/\b(?:an?|its|no|any)\s+(?:[\p{L}-]+\s+){0,3}$/iu.test(before) &&
           /^\s*(?:of|for|is|in|on|[,:.]|$)/i.test(after)) ||
@@ -1354,6 +1362,46 @@ function unitOf(title) {
   return UNIT_NAMES[name] || name;
 }
 
+// "Week", "Per month", "Yearly price": a column whose name is only a time
+const PERIOD_TITLE =
+  /^\s*(?:(?:per|an?|1|one)\s+)?(hour|day|night|week|month|quarter|year)s?\s*$/i;
+const PERIOD_LABEL =
+  /^\s*(?:(?:(?:per|an?|1|one)\s+)?(hour|day|night|week|month|quarter|year)|(dai|week|month|quarter|year|hour)ly)\s*:\s*/i;
+/** "weekno" for "Week", "weekno weekly" for "Weekly". */
+const periodWord = ([, unit, often]) =>
+  unit
+    ? `${unit.toLowerCase()}no`
+    : `${often.toLowerCase().replace(/^dai$/, 'day')}no ${often.toLowerCase()}ly`;
+// "Monthly", "Yearly price"
+const PERIOD_ADVERB =
+  /^\s*(?:(dai)|(hour|week|month|quarter|year)|annual)(?:ly)?\s*(?:prices?|rates?|fees?|costs?|rent|charges?|payments?)?\s*$/i;
+/** The word for the time a column or row is named after: "weekno". */
+function periodOf(title) {
+  const match = PERIOD_TITLE.exec(title || '');
+  if (match) return [`${match[1].toLowerCase()}no`];
+  const often = PERIOD_ADVERB.exec(title || '');
+  return often
+    ? [`${often[1] ? 'day' : (often[2] || 'year').toLowerCase()}no`]
+    : [];
+}
+
+/**
+ * A text with the times it names written as the names of those columns:
+ * "10 euros for a week" is the "Week" column's.
+ */
+const withPeriods = (text, periods) =>
+  periods.length === 0
+    ? text
+    : text.replace(
+        new RegExp(
+          `(?<!\\bhalf\\s+)(?:\\bfor\\s+)?(?:\\b(?:an?|per|each|every|one|1|the)\\s+|\\s?/\\s?)(${periods
+            .map((p) => p.slice(0, -2))
+            .join('|')})\\b(?!\\s+(?:pass|ticket|trip|card|shift|visit))`,
+          'gi',
+        ),
+        (_, unit) => ` for ${unit.toLowerCase()}no`,
+      );
+
 /** What the bare numbers of a column count: "book" for "Books". */
 function lastCounted(title) {
   const words = tokenize(title).filter((t) => !STOPWORDS.has(t));
@@ -1409,7 +1457,11 @@ function tableStatements(rows, headings) {
       if (!names[c]) continue;
       const cell = row[c] || (row.length > 1 ? above[c] : '') || '';
       above[c] = cell;
-      labels.push(...wordsOf(plain(cell)), ...numberLabels(plain(cell)));
+      labels.push(
+        ...wordsOf(plain(cell)),
+        ...numberLabels(plain(cell)),
+        ...periodOf(cell),
+      );
       extra.push(...wordsOf(plain(header[c] || '')));
     }
     for (let c = 0; c < columns; c++) {
@@ -1423,6 +1475,7 @@ function tableStatements(rows, headings) {
         ...extra,
         ...wordsOf(title),
         ...numberLabels(title),
+        ...periodOf(header[c]),
       ];
       const unit = unitOf(header[c] || '') || unitOf(row[0] || '') || tableUnit;
       const text = [...row.filter((_, i) => names[i]), header[c], row[c]]
@@ -1556,9 +1609,15 @@ const PRESENTS =
 const TURNS_TO =
   /^\s*(?:(?:turning|moving|coming|going|switching)\s+(?:back\s+|on\s+|over\s+|now\s+)?to|as\s+for|as\s+regards|on\s+to|now\s+(?:to|for))\s+(?:the\s+|our\s+)?([^,.;:]{2,60}),\s/iu;
 
+// "…, but these documents only cover the Mill branch."
+const ONLY_ABOUT =
+  /(?:^|[,;:]\s+(?:but\s+)?|\bbut\s+)(?:the|these|those|your|our)\s+(?:\p{L}+\s+)?(?:documents?|docs|sources?|texts?|excerpts?|passages?|context|materials?|pages?|handbook|guide|leaflet|manual|website)\s+(?:provided\s+)?(?:(?:only|mainly|mostly|just)\s+)?(?:covers?|describes?|discuss(?:es)?|address(?:es)?|(?:focus(?:es)?|deals?|is|are)\s+(?:only\s+)?(?:on|with|about))\s+(?:the\s+|our\s+)?([^,.;:]{2,60})[.:]?\s*$/iu;
+
 /** The thing that a sentence presents for the next ones, or null. */
 function presentedBy(text) {
-  const turn = TURNS_TO.exec(text);
+  const turn =
+    TURNS_TO.exec(text) ||
+    (amountsIn(text).length === 0 ? ONLY_ABOUT.exec(text) : null);
   let named = turn && turn[1];
   if (
     !named &&
@@ -1642,7 +1701,12 @@ function clashes(words, others) {
 
 /** The statements of one sentence of running text. */
 function sentenceStatements(sentence, headings, state) {
-  const text = plain(sentence.replace(LIST_MARK, ''));
+  const written = plain(sentence.replace(LIST_MARK, ''));
+  // "- Week: 120 euros"
+  const period = PERIOD_LABEL.exec(written);
+  const text = period
+    ? `${periodWord(period)}: ${written.slice(period[0].length)}`
+    : written;
   const first = phrases(text);
   const kept = headings.filter((h) => !namesAnother(text, h));
   const heading = kept.flatMap((h) => wordsOf(plain(h)));
@@ -1681,10 +1745,21 @@ function sentenceStatements(sentence, headings, state) {
     [...kept.map((h) => wordsOf(plain(h))), likely]
       .filter((words) => !words.every((w) => sure.includes(w)))
       .flat();
+  // "They get 120 euros for books. They get 80 euros for clothing.": the
+  // second says nothing about books
+  const verb = pointsBack ? (verbOf(text) || [null])[0] : null;
+  const repeats = verb !== null && state.pronounVerb === verb;
   const possible =
-    pointsBack && !topic ? state.previous : (topic && topic.maybe) || [];
-  // "Connections: 400", "stars: 3.5"
-  const named = /^\s*([^:.]{1,60}):\s*[\d.,]+\s*$/.exec(text);
+    pointsBack && !topic
+      ? repeats
+        ? []
+        : state.previous
+      : (topic && topic.maybe) || [];
+  // "Connections: 400", "stars: 3.5", "(guest visits: 8 per month)"
+  const named =
+    /(?:^|\()\s*([^:.()]{1,60}):\s*[\d.,]+(?:\s+(?:per|an?|each)\s+\p{L}+)?[\s).]*$/u.exec(
+      text,
+    );
   if (named && amounts.length === 1 && amounts[0].amount.unit === null) {
     amounts[0].amount.of = lastCounted(named[1]);
   }
@@ -1726,6 +1801,7 @@ function sentenceStatements(sentence, headings, state) {
       negated: NEGATION.test(text),
       denies: false,
       holds: true,
+      ...(period && { period: true }),
       text: sentence,
     });
   }
@@ -1782,6 +1858,7 @@ function sentenceStatements(sentence, headings, state) {
     }
   }
   state.previous = all;
+  state.pronounVerb = verb;
   return out;
 }
 
@@ -1807,11 +1884,23 @@ function readStatements(text, titles = []) {
   const out = [];
   let stack = titles.map((t) => ({ level: 0, text: t }));
   let paragraph = [];
-  let state = { topic: null, previous: [], object: [], subject: [] };
+  let state = {
+    topic: null,
+    previous: [],
+    object: [],
+    subject: [],
+    pronounVerb: null,
+  };
   const headings = () => stack.map((h) => h.text);
   const open = (heading) => {
     stack = [...stack.filter((h) => h.level < heading.level), heading];
-    state = { topic: null, previous: [], object: [], subject: [] };
+    state = {
+      topic: null,
+      previous: [],
+      object: [],
+      subject: [],
+      pronounVerb: null,
+    };
   };
   const flush = () => {
     if (paragraph.length === 0) return;
@@ -1938,6 +2027,17 @@ function captionsFirst(lines) {
   // The current run: its tables and captions, with the blank lines after each
   let run = [];
   const flush = () => {
+    // "The mill:", its table, "*Measured in dry weather*": a note
+    const above = out.findLast((line) => line.trim() !== '') || '';
+    if (
+      !run[0]?.caption &&
+      /[^|]:[*_]*\s*$/.test(above) &&
+      !run.some((part) => CAPTION.test(part.lines[0].replace(/[*_]{2,}/g, '')))
+    ) {
+      out.push(...run.flatMap((part) => part.lines));
+      run = [];
+      return;
+    }
     const below = !run[0]?.caption && run[run.length - 1]?.caption;
     for (const part of run.length > 1 ? run : []) {
       if (!part.caption || !emphasised(part.lines[0])) continue;
@@ -2007,4 +2107,5 @@ module.exports = {
   GENERIC,
   NEGATION,
   DENIAL,
+  withPeriods,
 };
