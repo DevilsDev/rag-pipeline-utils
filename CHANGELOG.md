@@ -71,6 +71,10 @@ page.
   sentence no longer ends after "no." before such a code.
 - **"IT" and "US" aren't "it" and "us"**, so the limit for HR is unsupported
   for IT.
+- **The Free plan is a plan**: "The Free plan includes 50 GB of storage" passed
+  when 50 GB was the Pro plan's, in tables, lists, headings and sentences,
+  because "free" was skipped as an ordinary word. The same for a heading "PLUS"
+  or "MAX" in capitals.
 - **Columns in metres, litres, grams and other units written out**: with
   "Depth (metres)", another row's or column's number passed.
 - **Tables that only their titles tell apart**: an amount from "Total tobacco"

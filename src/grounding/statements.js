@@ -69,7 +69,7 @@ const SLASHED =
   /(?<![\p{L}\p{N}/-]|\d\s)(\p{Lu}{2,6})\/(\d{1,6})(?![\p{L}\p{N}/-])/gu;
 // "42-KD-9", "GS-07F-1001", "MW-3B", not "9.9L" or "3.5-4M"
 const LONG_CODE =
-  /(?<![\p{L}\p{N}.,/$€£-])(?!\d+\.\d|\p{Lu}{1,8}-?\d{1,6}(?:-?\p{Lu}{0,3})(?![\p{L}\p{N}/.-]))(?=[\p{Lu}\d/.-]{0,30}\d)(?=[\d/.-]{0,30}\p{Lu})[\p{Lu}\d]{1,12}(?:[-/.][\p{Lu}\d]{1,12}){1,4}(?![\p{L}\p{N}/-]|\.\d)/gu;
+  /(?<![\p{L}\p{N}.,/$€£-])(?!\d+\.\d|\p{Lu}{1,8}-?\d{1,6}(?:-?\p{Lu}{0,3})(?![\p{L}\p{N}/-]|\.[\p{L}\p{N}]))(?=[\p{Lu}\d/.-]{0,30}\d)(?=[\d/.-]{0,30}\p{Lu})[\p{Lu}\d]{1,12}(?:[-/.][\p{Lu}\d]{1,12}){1,4}(?![\p{L}\p{N}/-]|\.\d)/gu;
 // Names of two capitals that are also small words, unless all is in capitals
 const CAPITALS =
   /(?<!\p{Lu}{2}[\s,]{1,2})(?<![\p{L}\p{N}.'’-]|\d\s)(IT|US|AM|AS|AN|BE|DO|HE|WE|SO|AT|IF|UP)(?![\p{L}\p{N}'’]|-\p{L}|[\s,]{1,2}\p{Lu}{2})/gu;
@@ -276,6 +276,23 @@ const PREPOSITION_WORDS = new Set(
 const NAMED_LIKE_WORDS =
   /(?<=\p{Lu}[\p{L}\d]*\s)(?<!^\s*\S+\s)(Plus|Max)\b(?=\s*[\d$€£])|(?<=\S\s?)\b(Plus|Max)\b(?!\s*(?:\d|[$€£:])|\.\s*\d)|\b(plus|max)\b(?=\s(?:policy|plan|tariff|package|members?|customers?)\b)|^\s?(Plus|Max)\b(?=\s*(?::|$)|\s(?:policy|plan|tariff|package|members?|customers?|limit|pays?|covers?|includes?|reimburses?|offers?|costs?|comes|is|has|gets?|do(?:es)?|leaves?|lacks?|won|isn|doesn)\b)/gu;
 
+// The heading "PLUS" or "PLUS PLAN"
+const IN_CAPITALS =
+  /(?<=^[\s#*]{0,8}(?:\p{Lu}[\p{Lu}\d]{0,30}\s)?)(PLUS|MAX)\b(?=[\s*:]{0,4}$|\s\p{Lu}{4,20}[\s*:]{0,4}$)/gu;
+
+const PLAN =
+  '(?:plan|polic(?:y|ies)|tariff|tier|package|subscription|edition|version|bundle|account|users?|members?|customers?|subscribers?)s?';
+// "The Free plan", a "Free" column and "Free: 5 GB". Not "it is free"
+const FREE_PLAN = new RegExp(
+  `\\b(?:[Ff]ree|FREE)(?=\\s+(?:${PLAN}|PLAN|TIER|VERSION|ACCOUNT|PACKAGE)\\b)|(?<=^[\\s#*•-]{0,8})(?:Free|FREE)(?=[\\s*]{0,4}(?:$|[:–—|]))`,
+  'g',
+);
+// "the Value plan", "on the One tier"
+const NAMED_PLAN = new RegExp(
+  `(?<=(?:\\b(?:[Tt]he|[Oo]n|[Ww]ith|[Uu]nder|[Ff]or|[Yy]our|[Oo]ur|and|or)\\s|^[\\s#*•-]{0,8}))\\p{Lu}(?:\\p{Ll}{1,30}|\\p{Lu}{1,30})(?=\\s(?:${PLAN}|PLAN|POLICY|TARIFF|TIER|PACKAGE)\\b)`,
+  'gu',
+);
+
 // "twice a day": an amount of its own
 const FREQUENCY = new RegExp(
   `\\b(?:(once|twice|thrice)|(\\d{1,3}|${NUMBER_WORD})\\s+times)\\s+(?:(?:a|per|each|every|an)\\s+(hour|day|night|week|month|year)|(dai|week|month|year)ly)\\b`,
@@ -316,6 +333,13 @@ function plain(text) {
             : whole,
       )
       .replace(/\s=\s/g, ': ')
+      .replace(IN_CAPITALS, '$1name')
+      .replace(FREE_PLAN, 'freename')
+      .replace(NAMED_PLAN, (name) =>
+        STOPWORDS.has(name.toLowerCase()) || GENERIC.has(name.toLowerCase())
+          ? `${name}name`
+          : name,
+      )
       .replace(NAMED_LIKE_WORDS, (_, a, b, c, d) => `${a || b || c || d}name`)
       // "AR_9" is "AR-9"
       .replace(/(?<=[\p{L}\p{N}])_(?=\p{N})|(?<=\p{N})_(?=[\p{L}\p{N}])/gu, '-')
@@ -1622,7 +1646,12 @@ function namesIn(lead) {
   const words = text.match(/[\p{L}\d]+|[,;:.]/gu) || [];
   const long = words.filter((w) => /^\p{L}{4,}$/u.test(w));
   // "Prices And Deposits For City Bikes"
-  if (long.filter(isName).length > long.length / 2) return [];
+  if (long.filter(isName).length > long.length / 2) {
+    // "Appendix - Grant Case No. XB12-501": its code is one all the same
+    return wordsOf(
+      words.filter((w) => /^(?:codeno|\p{L}{2,}no\d)/u.test(w)).join(' '),
+    );
+  }
   const joins = (w) => /^(?:,|and|or|&)$/i.test(w || '');
   const names = [];
   for (let i = 1; i < words.length; i++) {

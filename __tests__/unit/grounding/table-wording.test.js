@@ -793,3 +793,55 @@ describe("columns whose names have a number in them", () => {
     expect(await grounded(source, answer)).toBe(right);
   });
 });
+
+describe("the Free plan, and headings that are ordinary words", () => {
+  const SOURCES = {
+    table:
+      "| | Free | Pro |\n| --- | --- | --- |\n| Storage | 5 GB | 50 GB |\n| Projects | 3 | 20 |",
+    rows: "| Plan | Storage | Projects |\n| --- | --- | --- |\n| Free | 5 GB | 3 |\n| Pro | 50 GB | 20 |",
+    headings:
+      "## Free\n\nYou get 5 GB of storage and 3 projects.\n\n## Pro\n\nYou get 50 GB of storage and 20 projects.",
+    prose:
+      "The Free plan includes 5 GB of storage. The Pro plan includes 50 GB of storage.",
+    list: "- Free: 5 GB of storage\n- Pro: 50 GB of storage",
+  };
+  test.each(Object.entries(SOURCES))("%s", async (_, source) => {
+    for (const say of [
+      (n) => `The Free plan includes ${n} GB of storage.`,
+      (n) => `With the free plan, you get ${n} GB of storage.`,
+    ]) {
+      expect(await grounded(source, say(5))).toBe(true);
+      expect(await grounded(source, say(50))).toBe(false);
+    }
+  });
+
+  test.each(["PLUS", "PLUS PLAN", "Plus", "# Plus", "MAX"])(
+    "%s",
+    async (heading) => {
+      const page = (name, music, video) =>
+        `${name}\n\nYou get ${music} GB of music data each month.\nYou get ${video} GB of video data each month.`;
+      const source = `${page("LIGHT", 10, 30)}\n\n${page(heading, 30, 10)}`;
+      const name = /max/i.test(heading) ? "Max" : "Plus";
+      const say = (n) =>
+        `The ${name} plan gives you ${n} GB of music data per month.`;
+      expect(await grounded(source, say(30))).toBe(true);
+      expect(await grounded(source, say(10))).toBe(false);
+    },
+  );
+});
+
+describe("a code after 'Case No.' in a title in capitals", () => {
+  test.each([
+    ["XB12-501", "XB12-502", "XC12-744"],
+    ["AB-501", "AB-502", "CD-744"],
+    ["RF-300-1", "RF-300-2", "RR-272-10"],
+  ])("%s", async (one, two, row) => {
+    const table = (code, amount) =>
+      `Appendix - Grant Case No. ${code}\n\n| Case No. | Firm | Volume | Grant |\n| --- | --- | --- | --- |\n| ${row} | HARBOR FOODS | 41,300 | ${amount} |`;
+    const say = (code) => `HARBOR FOODS gets $5,200.00 in case ${code}.`;
+    const source = `${table(one, "$5,200.00")}\n\n${table(two, "$4,790.00")}`;
+    expect(await grounded(table(one, "$5,200.00"), say(one))).toBe(true);
+    expect(await grounded(source, say(one))).toBe(true);
+    expect(await grounded(source, say(two))).toBe(false);
+  });
+});
