@@ -31,6 +31,7 @@ const LAYOUTS = {
   "real-columns-continue": "Real: more columns on page 2",
   "real-text-table": "Real: table drawn with spaces",
   "real-side-by-side": "Real: two lists side by side",
+  "real-dated-rows": "Real: rows named by date and time",
   "real-two-files": "Real: the same table in two files",
   unsplit: "Made: the same tables on one page",
   "columns-header-repeated": "A column per policy, header repeated",

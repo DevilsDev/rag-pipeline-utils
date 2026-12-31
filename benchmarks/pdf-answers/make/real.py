@@ -225,6 +225,134 @@ out += cases(
     lambda f: f"How deep was station {f['row']}?",
 )
 
+# USDA again: production tables where only a title above says which commodity.
+# Each year has two columns, "Old" and "New", and the year stands over the pair.
+old_new = {
+    i + 1: f"{which} figure for {year}"
+    for i, (year, which) in enumerate((y, w) for y in ("1999", "2000", "2001") for w in ("old", "new"))
+}
+for name, number, wanted, short, country, owners, start in [
+    ("usda-portugal-wheat.pdf", "012849", [5, 7], "usda-portugal", "Portugal", ["total wheat", "durum wheat"], "Area Harvested"),
+    ("usda-italy-tobacco.pdf", "018583", [13, 14], "usda-italy", "Italy", ["total tobacco", "flue-cured tobacco"], "Area Planted"),
+]:
+    p = pages(number, wanted, name)
+    facts = []
+    for i, owner in enumerate(owners):
+        rows = grid(p[i])
+        rows = rows[next(k for k, r in enumerate(rows) if r[0] == start):]
+        facts += table([r for r in rows if all(r)], old_new, owner, i + 1)
+    tidy[name] = clean(facts, f"{country} PSD table:")
+    out += cases(
+        short, [name], "real-title-above", facts,
+        lambda f, v, k, country=country: [
+            f"For {f['owner']} in {country}, the {f['col'][:10]} for {f['row']} in {f['col'][-4:]} is {v}.",
+            f"In {f['col'][-4:]}, {f['row']} of {f['owner']} in {country} was {v} by the {f['col'][:3]} figures.",
+        ][k],
+        lambda f, country=country: f"What is the {f['col'][:10]} for {f['row']} of {f['owner']} in {country} in {f['col'][-4:]}?",
+        [list(old_new.values())], before=6, after=7,
+    )
+
+# USGS: water samples. A row is named by its date and time, and the place
+# stands in a row of its own above its samples.
+name = "usgs-kijik-water.pdf"
+p = pages("007984", [25], name)
+cols = {2: "alkalinity", 3: "bicarbonate", 4: "calcium", 5: "chloride", 6: "dissolved solids", 12: "silica", 13: "sulfate", 14: "sodium"}
+months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October"]
+facts = []
+for r in grid(p[0]):
+    place = next((c for c in r if "(site" in c), None)
+    if place:
+        owner = place.replace(".", " ").replace("2 5", "2.5").split(" (")[0]
+    elif "/" in r[0]:
+        facts += table([[f"{r[0]} {r[1].zfill(4)}", *r[1:]]], cols, owner)
+
+
+def when(f):
+    date, time = f["row"].split()
+    month, day, year = date.split("/")
+    return f"{time[:2]}:{time[2:]}", f"{months[int(month) - 1]} {day}, {year}"
+
+
+tidy[name] = clean(facts, "Water samples, values in milligrams per liter:")
+out += cases(
+    "usgs-kijik", [name], "real-dated-rows", facts,
+    lambda f, v, k: [
+        f"The {f['col']} in {f['owner']} was {v} mg/L at {when(f)[0]} on {when(f)[1]}.",
+        f"On {when(f)[1]} at {when(f)[0]}, the sample from {f['owner']} had {v} mg/L of {f['col']}.",
+    ][k],
+    lambda f: f"What was the {f['col']} in {f['owner']} on {when(f)[1]}?",
+    [list(cols.values())], before=20,
+)
+
+# FDIC: a financial statement with its scale on a line above the table.
+name = "fdic-insurance-fund.pdf"
+p = pages("013880", [5], name)
+facts = []
+for r in grid(p[0]):
+    v = [c for c in r[1:] if c and c != "$"]
+    if len(v) == 2 and r[0][:1].isupper() and all(c.replace(",", "").isdigit() for c in v):
+        facts += table([[r[0], *v]], {1: "2003", 2: "2002"})
+tidy[name] = clean(facts, "Bank Insurance Fund, financial position on March 31, dollars in millions")
+out += cases(
+    "fdic-fund", [name], "real-scale-in-header", facts,
+    lambda f, v, k: [
+        f"On March 31, {f['col']}, the Bank Insurance Fund had {f['row']} of ${v} million.",
+        f"The Bank Insurance Fund's {f['row']} came to ${v} million on March 31, {f['col']}.",
+    ][k],
+    lambda f: f"What was the Bank Insurance Fund's {f['row']} on March 31, {f['col']}?",
+    [["2003", "2002"]], before=16,
+)
+
+# Department of Energy: two lists side by side.
+name = "eia-country-codes.pdf"
+p = pages("006513", [41], name)
+facts = [
+    {"owner": "", "row": r[i], "col": "code number", "value": r[i + 2], "page": 1}
+    for r in grid(p[0]) for i in (0, 4)
+    if r[i + 2].isdigit()
+]
+tidy[name] = clean(facts, "State and country codes")
+out += cases(
+    "eia-codes", [name], "real-side-by-side", facts,
+    lambda f, v, k: [f"The code number of {f['row']} is {v}.", f"{f['row']} has the code number {v}."][k],
+    lambda f: f"What is the code number of {f['row']}?",
+    before=16,
+)
+
+# USDA: export sales, a table drawn with spaces and colons.
+name = "usda-export-sales.pdf"
+p = pages("013599", [5, 6], name)
+crops = {
+    "HARD RED WINTER": "hard red winter wheat", "SOFT RED WINTER": "soft red winter wheat",
+    "HARD RED SPRING": "hard red spring wheat", "WHITE WHEAT": "white wheat", "DURUM WHEAT": "durum wheat",
+    "BARLEY": "barley", "CORN": "corn", "GRAIN SORGHUM": "grain sorghum", "SOYBEANS": "soybeans",
+    "SOYBEAN CAKE &": "soybean cake and meal", "SOYBEAN OIL": "soybean oil",
+}
+facts = []
+for i in (0, 1):
+    lines = p[i].get_text(sort=True).split("\n")
+    for k, line in enumerate(lines):
+        crop = line.split(":")[0].strip()
+        if crop not in crops or ": 05/11" not in line:
+            continue
+        following = next(x for x in lines[k + 1:] if x.strip())
+        for week, text in (("05/11", line), ("05/18", following)):
+            v = text.split(f": {week}")[1].split()
+            facts += [
+                {"owner": "", "row": f"{crops[crop]}, week ending {week}", "col": c, "value": v[j], "page": i + 1}
+                for j, c in enumerate(["outstanding sales", "weekly exports", "cumulative exports"])
+            ]
+tidy[name] = clean(facts, "Export sales, 1000 metric tons")
+out += cases(
+    "usda-sales", [name], "real-text-table", facts,
+    lambda f, v, k: [
+        "For the week ending {1}, {2} of {0} were {3} (in thousands of metric tons).",
+        "In thousands of metric tons, {2} of {0} were {3} in the week ending {1}.",
+    ][k].format(*f["row"].split(", week ending "), f["col"], v),
+    lambda f: "What were the {2} of {0} in the week ending {1}?".format(*f["row"].split(", week ending "), f["col"]),
+    [["outstanding sales", "weekly exports", "cumulative exports"]], before=9, after=6,
+)
+
 # GAO: a letter that is a picture, with the report's text header and footer.
 cut(os.path.join(SRC, "002905.pdf"), [30, 31], os.path.join(DOCS, "gao-letter-scan.pdf"))
 

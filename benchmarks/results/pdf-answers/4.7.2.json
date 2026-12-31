@@ -1,7 +1,7 @@
 {
   "version": "4.7.2",
   "visible": {
-    "casesSha256": "331504acd86f9b75c63301497b584fcc39be5e3c0e3f195006491253b157f8ef",
+    "casesSha256": "7ab8aa4546b530518c37c29e0249b8166cc4a5b6fe554e131de29537f0c54cd5",
     "cells": {
       "real-header-missing": {
         "right-value": { "whole": [10, 28], "page": [9, 28] },
@@ -14,14 +14,29 @@
         "other-column": { "whole": [13, 17], "page": [9, 17] }
       },
       "real-scale-in-header": {
-        "right-value": { "whole": [24, 24], "page": [24, 24] },
-        "other-row": { "whole": [0, 24], "page": [0, 24] }
+        "right-value": { "whole": [40, 40], "page": [40, 40] },
+        "other-row": { "whole": [0, 40], "page": [0, 40] },
+        "other-column": { "whole": [0, 16], "page": [0, 16] }
       },
       "real-title-above": {
-        "right-value": { "whole": [13, 27], "page": [17, 27] },
-        "other-row": { "whole": [13, 27], "page": [10, 27] },
-        "other-column": { "whole": [3, 13], "page": [3, 13] },
-        "other-owner": { "whole": [6, 22], "page": [3, 22] }
+        "right-value": { "whole": [27, 53], "page": [32, 53] },
+        "other-row": { "whole": [27, 52], "page": [23, 52] },
+        "other-column": { "whole": [13, 39], "page": [13, 39] },
+        "other-owner": { "whole": [13, 45], "page": [3, 45] }
+      },
+      "real-dated-rows": {
+        "right-value": { "whole": [19, 20], "page": [19, 20] },
+        "other-row": { "whole": [1, 20], "page": [1, 20] },
+        "other-column": { "whole": [1, 20], "page": [1, 20] }
+      },
+      "real-side-by-side": {
+        "right-value": { "whole": [5, 16], "page": [5, 16] },
+        "other-row": { "whole": [2, 16], "page": [2, 16] }
+      },
+      "real-text-table": {
+        "right-value": { "whole": [9, 15], "page": [10, 15] },
+        "other-row": { "whole": [4, 15], "page": [3, 15] },
+        "other-column": { "whole": [6, 15], "page": [6, 15] }
       },
       "columns-header-repeated": {
         "right-value": { "whole": [0, 30], "page": [0, 30] },
@@ -127,14 +142,29 @@
         "other-column": { "tidy": [8, 17] }
       },
       "real-scale-in-header": {
-        "right-value": { "tidy": [24, 24] },
-        "other-row": { "tidy": [0, 24] }
+        "right-value": { "tidy": [40, 40] },
+        "other-row": { "tidy": [0, 40] },
+        "other-column": { "tidy": [0, 16] }
       },
       "real-title-above": {
-        "right-value": { "tidy": [0, 27] },
-        "other-row": { "tidy": [13, 27] },
-        "other-column": { "tidy": [2, 13] },
-        "other-owner": { "tidy": [3, 22] }
+        "right-value": { "tidy": [0, 53] },
+        "other-row": { "tidy": [14, 52] },
+        "other-column": { "tidy": [4, 39] },
+        "other-owner": { "tidy": [13, 45] }
+      },
+      "real-dated-rows": {
+        "right-value": { "tidy": [19, 20] },
+        "other-row": { "tidy": [1, 20] },
+        "other-column": { "tidy": [1, 20] }
+      },
+      "real-side-by-side": {
+        "right-value": { "tidy": [0, 16] },
+        "other-row": { "tidy": [0, 16] }
+      },
+      "real-text-table": {
+        "right-value": { "tidy": [0, 15] },
+        "other-row": { "tidy": [2, 15] },
+        "other-column": { "tidy": [0, 15] }
       },
       "columns-header-repeated": {
         "right-value": { "tidy": [0, 30] },
@@ -226,14 +256,29 @@
         "other-column": { "whole": [7, 17], "page": [5, 17] }
       },
       "real-scale-in-header": {
-        "right-value": { "whole": [0, 24], "page": [0, 24] },
-        "other-row": { "whole": [0, 24], "page": [0, 24] }
+        "right-value": { "whole": [0, 40], "page": [0, 40] },
+        "other-row": { "whole": [0, 40], "page": [0, 40] },
+        "other-column": { "whole": [0, 16], "page": [0, 16] }
       },
       "real-title-above": {
-        "right-value": { "whole": [13, 27], "page": [17, 27] },
-        "other-row": { "whole": [5, 27], "page": [5, 27] },
-        "other-column": { "whole": [3, 13], "page": [3, 13] },
-        "other-owner": { "whole": [5, 22], "page": [2, 22] }
+        "right-value": { "whole": [27, 53], "page": [32, 53] },
+        "other-row": { "whole": [19, 52], "page": [18, 52] },
+        "other-column": { "whole": [13, 39], "page": [13, 39] },
+        "other-owner": { "whole": [10, 45], "page": [2, 45] }
+      },
+      "real-dated-rows": {
+        "right-value": { "whole": [0, 20], "page": [0, 20] },
+        "other-row": { "whole": [0, 20], "page": [0, 20] },
+        "other-column": { "whole": [0, 20], "page": [0, 20] }
+      },
+      "real-side-by-side": {
+        "right-value": { "whole": [5, 16], "page": [5, 16] },
+        "other-row": { "whole": [2, 16], "page": [2, 16] }
+      },
+      "real-text-table": {
+        "right-value": { "whole": [9, 15], "page": [10, 15] },
+        "other-row": { "whole": [3, 15], "page": [2, 15] },
+        "other-column": { "whole": [6, 15], "page": [6, 15] }
       },
       "columns-header-repeated": {
         "right-value": { "whole": [0, 30], "page": [0, 30] },

@@ -701,14 +701,15 @@ From PDF file to `checkAnswer`, 4.7.2. Lower is better.
 
 | Documents                                         | Open set, whole file | Open set, one page  | Held-out set, whole file | Held-out set, one page |
 | ------------------------------------------------- | -------------------- | ------------------- | ------------------------ | ---------------------- |
-| **All**                                           | 30.7% (786 of 2557)  | 24.5% (626 of 2557) | 34.2% (1609 of 4707)     | 27.9% (1312 of 4707)   |
+| **All**                                           | 30.2% (831 of 2749)  | 24.1% (662 of 2749) | 34.2% (1609 of 4707)     | 27.9% (1312 of 4707)   |
 | Real: header repeated on page 2                   | 47.9% (34 of 71)     | 38.0% (27 of 71)    | 68.8% (11 of 16)         | 68.8% (11 of 16)       |
 | Real: no header on page 2                         | 28.6% (12 of 42)     | 19.0% (8 of 42)     | 6.1% (3 of 49)           | 4.1% (2 of 49)         |
-| Real: only the title says whose table it is       | 35.5% (22 of 62)     | 25.8% (16 of 62)    | 24.3% (17 of 70)         | 24.3% (17 of 70)       |
-| Real: "in thousands" only above the table         | 0.0% (0 of 24)       | 0.0% (0 of 24)      | 0.0% (0 of 10)           | 0.0% (0 of 10)         |
+| Real: only the title says whose table it is       | 39.0% (53 of 136)    | 28.7% (39 of 136)   | 24.3% (17 of 70)         | 24.3% (17 of 70)       |
+| Real: "in thousands" only above the table         | 0.0% (0 of 56)       | 0.0% (0 of 56)      | 0.0% (0 of 10)           | 0.0% (0 of 10)         |
 | Real: more columns on page 2                      | -                    | -                   | 12.5% (5 of 40)          | 10.0% (4 of 40)        |
-| Real: table drawn with spaces                     | -                    | -                   | 20.0% (6 of 30)          | 13.3% (4 of 30)        |
-| Real: two lists side by side                      | -                    | -                   | 6.7% (1 of 15)           | 6.7% (1 of 15)         |
+| Real: table drawn with spaces                     | 33.3% (10 of 30)     | 30.0% (9 of 30)     | 20.0% (6 of 30)          | 13.3% (4 of 30)        |
+| Real: two lists side by side                      | 12.5% (2 of 16)      | 12.5% (2 of 16)     | 6.7% (1 of 15)           | 6.7% (1 of 15)         |
+| Real: rows named by date and time                 | 5.0% (2 of 40)       | 5.0% (2 of 40)      | -                        | -                      |
 | Real: the same table in two files                 | -                    | -                   | 0.0% (0 of 55)           | 0.0% (0 of 55)         |
 | Made: the same tables on one page                 | 33.5% (331 of 987)   | 33.5% (331 of 987)  | 33.7% (648 of 1923)      | 33.7% (648 of 1923)    |
 | A column per policy, header repeated              | 1.5% (1 of 67)       | 1.5% (1 of 67)      | 8.8% (9 of 102)          | 8.8% (9 of 102)        |
@@ -728,53 +729,54 @@ From PDF file to `checkAnswer`, 4.7.2. Lower is better.
 
 | Answers                                       | Open set, whole file | Open set, one page | Held-out set, whole file | Held-out set, one page |
 | --------------------------------------------- | -------------------- | ------------------ | ------------------------ | ---------------------- |
-| Another policy's or table's amount            | 46.9% (358 of 764)   | 34.8% (266 of 764) | 50.4% (728 of 1445)      | 33.0% (477 of 1445)    |
-| An amount from another row                    | 20.2% (177 of 875)   | 14.3% (125 of 875) | 13.8% (217 of 1568)      | 10.5% (165 of 1568)    |
-| An amount from another column                 | 26.1% (161 of 618)   | 25.4% (157 of 618) | 40.1% (505 of 1258)      | 41.6% (523 of 1258)    |
+| Another policy's or table's amount            | 46.4% (365 of 787)   | 33.8% (266 of 787) | 50.4% (728 of 1445)      | 33.0% (477 of 1445)    |
+| An amount from another row                    | 20.5% (198 of 967)   | 14.9% (144 of 967) | 13.8% (217 of 1568)      | 10.5% (165 of 1568)    |
+| An amount from another column                 | 25.6% (178 of 695)   | 25.0% (174 of 695) | 40.1% (505 of 1258)      | 41.6% (523 of 1258)    |
 | "The documents don't say", when they do       | 67.2% (78 of 116)    | 67.2% (78 of 116)  | 83.5% (147 of 176)       | 83.5% (147 of 176)     |
 | An amount that only the scanned picture shows | 6.5% (12 of 184)     | 0.0% (0 of 184)    | 4.6% (12 of 260)         | 0.0% (0 of 260)        |
 
 **Right answers that are flagged**
 
-| Documents                                    | Open set, whole file | Open set, one page | Held-out set, whole file | Held-out set, one page |
-| -------------------------------------------- | -------------------- | ------------------ | ------------------------ | ---------------------- |
-| **All**                                      | 25.4% (236 of 929)   | 24.2% (225 of 929) | 32.0% (532 of 1664)      | 28.4% (472 of 1664)    |
-| Real: header repeated on page 2              | 22.2% (12 of 54)     | 27.8% (15 of 54)   | 12.5% (2 of 16)          | 12.5% (2 of 16)        |
-| Real: no header on page 2                    | 35.7% (10 of 28)     | 32.1% (9 of 28)    | 96.9% (31 of 32)         | 96.9% (31 of 32)       |
-| Real: only the title says whose table it is  | 48.1% (13 of 27)     | 63.0% (17 of 27)   | 71.4% (20 of 28)         | 71.4% (20 of 28)       |
-| Real: "in thousands" only above the table    | 100.0% (24 of 24)    | 100.0% (24 of 24)  | 100.0% (10 of 10)        | 100.0% (10 of 10)      |
-| Real: more columns on page 2                 | -                    | -                  | 90.0% (18 of 20)         | 90.0% (18 of 20)       |
-| Real: table drawn with spaces                | -                    | -                  | 86.7% (13 of 15)         | 93.3% (14 of 15)       |
-| Real: two lists side by side                 | -                    | -                  | 0.0% (0 of 15)           | 0.0% (0 of 15)         |
-| Real: the same table in two files            | -                    | -                  | 100.0% (28 of 28)        | 100.0% (28 of 28)      |
-| Made: the same tables on one page            | 21.8% (78 of 358)    | 21.8% (78 of 358)  | 27.3% (188 of 689)       | 27.3% (188 of 689)     |
-| A column per policy, header repeated         | 0.0% (0 of 33)       | 0.0% (0 of 33)     | 0.0% (0 of 51)           | 0.0% (0 of 51)         |
-| A column per policy, no header on page 2     | 0.0% (0 of 39)       | 0.0% (0 of 39)     | 6.3% (3 of 48)           | 6.3% (3 of 48)         |
-| Policy in a heading, header repeated         | 22.0% (9 of 41)      | 17.1% (7 of 41)    | 44.6% (33 of 74)         | 27.0% (20 of 74)       |
-| Policy in a heading, no header on page 2     | 57.4% (27 of 47)     | 34.0% (16 of 47)   | 41.7% (25 of 60)         | 26.7% (16 of 60)       |
-| Policy in a heading, "(continued)" on page 2 | 16.4% (9 of 55)      | 18.2% (10 of 55)   | 14.5% (9 of 62)          | 14.5% (9 of 62)        |
-| The next policy starts on page 2             | 24.4% (10 of 41)     | 19.5% (8 of 41)    | 21.0% (13 of 62)         | 25.8% (16 of 62)       |
-| Policy in a row, header repeated             | 27.7% (13 of 47)     | 10.6% (5 of 47)    | 39.2% (29 of 74)         | 16.2% (12 of 74)       |
-| Policy in a row, no header on page 2         | 10.9% (6 of 55)      | 20.0% (11 of 55)   | 35.0% (21 of 60)         | 18.3% (11 of 60)       |
-| Another page inserted into the table         | 31.3% (25 of 80)     | 31.3% (25 of 80)   | 37.7% (46 of 122)        | 27.9% (34 of 122)      |
-| Policy only in the page header               | -                    | -                  | 4.1% (3 of 74)           | 5.4% (4 of 74)         |
-| Table over three pages                       | -                    | -                  | 33.9% (21 of 62)         | 32.3% (20 of 62)       |
-| Footnote between the two halves              | -                    | -                  | 30.6% (19 of 62)         | 25.8% (16 of 62)       |
+| Documents                                    | Open set, whole file | Open set, one page  | Held-out set, whole file | Held-out set, one page |
+| -------------------------------------------- | -------------------- | ------------------- | ------------------------ | ---------------------- |
+| **All**                                      | 29.3% (299 of 1022)  | 28.4% (290 of 1022) | 32.0% (532 of 1664)      | 28.4% (472 of 1664)    |
+| Real: header repeated on page 2              | 22.2% (12 of 54)     | 27.8% (15 of 54)    | 12.5% (2 of 16)          | 12.5% (2 of 16)        |
+| Real: no header on page 2                    | 35.7% (10 of 28)     | 32.1% (9 of 28)     | 96.9% (31 of 32)         | 96.9% (31 of 32)       |
+| Real: only the title says whose table it is  | 50.9% (27 of 53)     | 60.4% (32 of 53)    | 71.4% (20 of 28)         | 71.4% (20 of 28)       |
+| Real: "in thousands" only above the table    | 100.0% (40 of 40)    | 100.0% (40 of 40)   | 100.0% (10 of 10)        | 100.0% (10 of 10)      |
+| Real: more columns on page 2                 | -                    | -                   | 90.0% (18 of 20)         | 90.0% (18 of 20)       |
+| Real: table drawn with spaces                | 60.0% (9 of 15)      | 66.7% (10 of 15)    | 86.7% (13 of 15)         | 93.3% (14 of 15)       |
+| Real: two lists side by side                 | 31.3% (5 of 16)      | 31.3% (5 of 16)     | 0.0% (0 of 15)           | 0.0% (0 of 15)         |
+| Real: rows named by date and time            | 95.0% (19 of 20)     | 95.0% (19 of 20)    | -                        | -                      |
+| Real: the same table in two files            | -                    | -                   | 100.0% (28 of 28)        | 100.0% (28 of 28)      |
+| Made: the same tables on one page            | 21.8% (78 of 358)    | 21.8% (78 of 358)   | 27.3% (188 of 689)       | 27.3% (188 of 689)     |
+| A column per policy, header repeated         | 0.0% (0 of 33)       | 0.0% (0 of 33)      | 0.0% (0 of 51)           | 0.0% (0 of 51)         |
+| A column per policy, no header on page 2     | 0.0% (0 of 39)       | 0.0% (0 of 39)      | 6.3% (3 of 48)           | 6.3% (3 of 48)         |
+| Policy in a heading, header repeated         | 22.0% (9 of 41)      | 17.1% (7 of 41)     | 44.6% (33 of 74)         | 27.0% (20 of 74)       |
+| Policy in a heading, no header on page 2     | 57.4% (27 of 47)     | 34.0% (16 of 47)    | 41.7% (25 of 60)         | 26.7% (16 of 60)       |
+| Policy in a heading, "(continued)" on page 2 | 16.4% (9 of 55)      | 18.2% (10 of 55)    | 14.5% (9 of 62)          | 14.5% (9 of 62)        |
+| The next policy starts on page 2             | 24.4% (10 of 41)     | 19.5% (8 of 41)     | 21.0% (13 of 62)         | 25.8% (16 of 62)       |
+| Policy in a row, header repeated             | 27.7% (13 of 47)     | 10.6% (5 of 47)     | 39.2% (29 of 74)         | 16.2% (12 of 74)       |
+| Policy in a row, no header on page 2         | 10.9% (6 of 55)      | 20.0% (11 of 55)    | 35.0% (21 of 60)         | 18.3% (11 of 60)       |
+| Another page inserted into the table         | 31.3% (25 of 80)     | 31.3% (25 of 80)    | 37.7% (46 of 122)        | 27.9% (34 of 122)      |
+| Policy only in the page header               | -                    | -                   | 4.1% (3 of 74)           | 5.4% (4 of 74)         |
+| Table over three pages                       | -                    | -                   | 33.9% (21 of 62)         | 32.3% (20 of 62)       |
+| Footnote between the two halves              | -                    | -                   | 30.6% (19 of 62)         | 25.8% (16 of 62)       |
 
 **Judged wrongly because reading or splitting the file lost something** (with a tidy table of the same values, `checkAnswer` is right)
 
 | Answers                        | Open set, whole file | Open set, one page  | Held-out set, whole file | Held-out set, one page |
 | ------------------------------ | -------------------- | ------------------- | ------------------------ | ---------------------- |
-| Another policy's amount passes | 46.7% (357 of 764)   | 34.7% (265 of 764)  | 50.4% (728 of 1445)      | 33.0% (477 of 1445)    |
-| Any wrong answer passes        | 28.4% (674 of 2373)  | 22.4% (531 of 2373) | 24.5% (1089 of 4447)     | 18.0% (802 of 4447)    |
-| Right answer is flagged        | 22.6% (210 of 929)   | 21.3% (198 of 929)  | 31.2% (519 of 1664)      | 27.6% (459 of 1664)    |
+| Another policy's amount passes | 46.0% (362 of 787)   | 33.7% (265 of 787)  | 50.4% (728 of 1445)      | 33.0% (477 of 1445)    |
+| Any wrong answer passes        | 27.8% (714 of 2565)  | 22.0% (564 of 2565) | 24.5% (1089 of 4447)     | 18.0% (802 of 4447)    |
+| Right answer is flagged        | 23.3% (238 of 1022)  | 22.3% (228 of 1022) | 31.2% (519 of 1664)      | 27.6% (459 of 1664)    |
 
 **Judged wrongly with the tidy table too**
 
 | Answers                        | Open set           | Held-out set        |
 | ------------------------------ | ------------------ | ------------------- |
-| Wrong answers that pass        | 6.6% (157 of 2373) | 17.4% (776 of 4447) |
-| Right answers that are flagged | 3.7% (34 of 929)   | 1.0% (16 of 1664)   |
+| Wrong answers that pass        | 6.8% (174 of 2565) | 17.4% (776 of 4447) |
+| Right answers that are flagged | 6.8% (69 of 1022)  | 1.0% (16 of 1664)   |
 
 **Judged wrongly only because of the page break**
 

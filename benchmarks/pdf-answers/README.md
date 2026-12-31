@@ -15,13 +15,14 @@ and `real-load.jsonl` and `load.jsonl` the checks of loading alone (scan
 warnings and `keepPages`).
 
 **Real documents** are pages of US federal publications (GAO, USDA, the
-Treasury, the Department of Energy, NIOSH, NOAA, the Congressional Research
-Service) from [GovDocs1](https://digitalcorpora.org/corpora/file-corpora/files/),
+Treasury, the Department of Energy, the FDIC, NIOSH, NOAA, USGS, the
+Congressional Research Service) from [GovDocs1](https://digitalcorpora.org/corpora/file-corpora/files/),
 a collection of files from US government sites that may be freely
 redistributed. Only the pages with the table are kept, unchanged. Their tables
 continue on a second page with the header repeated or missing, have the name
-of the table only in a title above it, continue with more columns, or are drawn
-with spaces.
+of the table only in a title above it, continue with more columns, are drawn
+with spaces, stand side by side, name their rows by date and time, or give
+their scale ("in thousands") only on a line above.
 
 **Made documents** have tables of insurance limits, hall prices and bike
 rental prices, laid out by Chromium, LibreOffice and ReportLab, because they
