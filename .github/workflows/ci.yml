@@ -66,6 +66,15 @@ jobs:
         if: matrix.node == 22
         run: npm run format:check
 
+      # Inside the required job so a worse score blocks merges: fails when
+      # checkAnswer passes more wrong answers, or flags more right ones, than
+      # in the last release (benchmarks/answer-check/README.md).
+      - name: Answer check is no worse than the last release
+        if: matrix.node == 22
+        run: |
+          node benchmarks/answer-check/generate.js --check
+          npm run answer-check:gate
+
       # jest-junit writes ./junit.xml (gitignored) for the artifact below.
       - name: Test
         # The timing-sensitive tests (jest.timing-tests.js) run in the next step

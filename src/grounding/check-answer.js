@@ -346,6 +346,20 @@ async function checkAnswer({
         : 0;
   }
 
+  // "The rules don't mention fire drills", when they do, shares the words of
+  // the rule it denies, so the words alone would support it
+  if (abstention.contradicted && !judged) {
+    const denied = new Set(abstention.contradicted.map((t) => t.trim()));
+    const held = new Set(unsupported);
+    unsupported = sentences
+      .map((s) => s.text)
+      .filter((text) => held.has(text) || denied.has(String(text).trim()));
+    groundedness =
+      sentences.length > 0
+        ? (sentences.length - unsupported.length) / sentences.length
+        : 0;
+  }
+
   let claimCount = sentences.length;
   const abstaining = new Set(
     allowAbstention ? abstention.sentences.map((t) => t.trim()) : [],

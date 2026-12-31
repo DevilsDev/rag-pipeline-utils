@@ -31,7 +31,7 @@ const OPENING = "^\\s*(?:[^,.;:!?]{1,40},\\s*)?";
 
 const FRAMING_PATTERNS = [
   // A bare verdict, alone or with a hedge: "Yes.", "Yes, with some conditions."
-  /^\s*(?:yes|no|yep|nope|mostly|generally|partly|partially|it\s+depends|in\s+short|in\s+most\s+cases)(?:\s*[,—–-]\s*(?:but\s+)?(?:only\s+)?(?:with|under|depending\s+on|within|subject\s+to)\s+(?:some|certain|a\s+few|a\s+couple\s+of)?\s*(?:conditions?|exceptions?|limits?|caveats?|restrictions?|rules?|cases?|circumstances?)|\s*[,—–-]\s*(?:but\s+)?it\s+depends)?\s*[.!]?\s*$/i,
+  /^\s*(?:yes|no|yep|nope|mostly|generally|partly|partially|it\s+depends|sure(?:\s+thing)?|certainly|absolutely|of\s+course|(?:good|great)\s+question|in\s+short|in\s+most\s+cases)(?:\s*[,—–-]\s*(?:but\s+)?(?:only\s+)?(?:with|under|depending\s+on|within|subject\s+to)\s+(?:some|certain|a\s+few|a\s+couple\s+of)?\s*(?:conditions?|exceptions?|limits?|caveats?|restrictions?|rules?|cases?|circumstances?)|\s*[,—–-]\s*(?:but\s+)?it\s+depends)?\s*[.!]?\s*$/i,
   // Advice to ask someone: "I'd suggest checking with your manager or HR."
   new RegExp(
     `${OPENING}(?:i['’]?d|i\\s+would|we['’]?d|we\\s+would|i|we)\\s+(?:suggest|recommend|advise)\\s+(?:that\\s+you\\s+)?(?:check(?:ing)?|confirm(?:ing)?|ask(?:ing)?|contact(?:ing)?|consult(?:ing)?|speak(?:ing)?|talk(?:ing)?|reach(?:ing)?\\s+out|follow(?:ing)?\\s+up)\\b(?:\\s+(?:with|to))?\\s+${CONTACT}${TAIL}`,

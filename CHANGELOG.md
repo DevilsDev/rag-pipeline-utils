@@ -16,6 +16,75 @@ page.
 
 ## [Unreleased]
 
+### Added
+
+- **Error rates for `checkAnswer`, published with each release.** The
+  [Benchmarks page](https://devilsdev.github.io/rag-pipeline-utils/docs/Benchmarks)
+  shows how often it passes a wrong amount or a wrong "not covered" answer, and
+  how often it flags a right one, for sentences, lists, headings and tables.
+  Part of the test set is held out from whoever changes the check. A release
+  is blocked when any of these counts goes up. The idea of two policies with
+  the same amounts in reverse order is
+  [KolmoPDF](https://bsky.app/profile/kolmopdf.bsky.social)'s.
+
+### Fixed
+
+- **An amount is tied to its policy and coverage.** `checkAnswer` now reads
+  the sources and the answer into statements, each with what it is about,
+  also when a heading, a table's row or column, or an earlier part of the
+  sentence names it. With "The Standard policy covers theft up to 500 euros
+  and water damage up to 900 euros", or the same limits under a "Standard
+  policy" heading or in a table, "The Standard policy covers water damage up
+  to 500 euros" is no longer grounded. **Behaviour change:** such an answer
+  can go from grounded to not grounded, also in `CitationTracker`,
+  `pipeline.run()` citations and the faithfulness score. Suggested by
+  [KolmoPDF](https://bsky.app/profile/kolmopdf.bsky.social).
+- **Correct answers from tables are grounded.** One "Not covered" cell made
+  every positive answer from that table fail. An answer that combines amounts
+  from two sources, such as the same coverage under two policies, is also
+  grounded now, and cites both.
+- **A wrong "not covered" no longer passes.** "The Premium policy doesn't
+  cover theft" and, with `allowAbstention`, "The rules don't mention fire
+  drills" are unsupported when the sources do. `abstention.contradicted`
+  lists the sentences that say the sources lack something they have.
+  Sentences on who, why, where or how, and those that point back ("how this
+  applies to…"), are still taken at their word when that can't be told from
+  the words.
+- **Amounts in more units are tied to what they belong to:** mg, ml, mm, km/h,
+  g/L, l/min, °C, kW, V, dB, yen and others, clock times, days of the year,
+  "twice a day" and plain numbers. A year ("in 2024"), a code ("HX-200"), a
+  letter ("Band A") or a number ("Tier 2") is part of what the amount belongs
+  to, and "Nova 8 Max" is another product than "Nova 8", as "Business Basic
+  Plus" is than "Business Basic".
+- **More layouts are read:** questions with their answers, one bold label per
+  line, tables with a caption above or below, "respectively", lists in
+  brackets, and sources passed as JSON or HTML text.
+- **Correct "the documents don't say" answers are grounded** with
+  `allowAbstention` in many more wordings: "The rules never mention…", "I
+  wasn't able to find anything on…", "… is outside the scope of the handbook",
+  "It isn't stated whether…". A claim about something else, such as "There is
+  no information desk" or "The menu leaves out pork", no longer counts as one.
+- **Something the sources rule out can't be granted.** "Electricity is
+  included in the rent" is unsupported when a source says it isn't.
+- **The MCP server keeps headings.** Passages from Markdown and Word files
+  now follow the sections, each starting with the headings above it, as with
+  `loadDocuments`. `check_answer` flags an amount from another section, which
+  it passed before. Restart the server to rebuild its index.
+
+### Known gaps
+
+- **Swapped amounts from tables in CSV, Word, PDF and HTML files can still
+  pass**, as in 4.7.0. Loading such a file drops the CSV column names and the
+  table's rows and columns, so the check can't see what an amount belongs to.
+  Tables in Markdown files are read correctly.
+- A wrong amount can still pass when it depends on several sentences or a sum,
+  or when the sources name the thing in other words.
+- **Plain sentences are the weakest spot.** A wrong name, day or small count
+  in an otherwise correct sentence can pass: "Lessons run on Thursdays" when it
+  is Tuesdays, "Dr Osei leads the lung unit" when someone else does, "Changing
+  the budget takes five votes" when it takes seven. The optional judge
+  doesn't catch these, because it only sees sentences that failed the check.
+
 ## [4.7.0] - 2026-12-31
 
 A minor release. No API is removed and no config needs to change. Two results

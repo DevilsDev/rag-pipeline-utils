@@ -123,21 +123,15 @@ describe("saying that something isn't mentioned", () => {
 // A failure here means one is fixed: move it to policy-answers.json.
 describe("not handled yet", () => {
   test.each([
-    ["school", "Day trips cost at most 420 euros."],
-    ["library_city", "Children pay 7 euros to get into the pool."],
-    ["library_city", "The tax for one dog is 180 euros per year."],
     ["library_city", "On Saturdays, registering a marriage costs 110 euros."],
-    ["hr2", "Employees over 55 receive 28 days of annual leave."],
-    ["campsite", "Renting a bike costs 12 euros per day."],
   ])("%s: wrong but passes: %s", async (set, answer) => {
     expect((await check(answer, sets[set].docs)).grounded).toBe(true);
   });
 
-  test.each([
-    ["campsite", "No sauna is mentioned."],
-    ["campsite", "The rules leave out saunas altogether."],
-    ["clinic2", "The leaflet has nothing on parking."],
-  ])("%s: right but flagged: %s", async (set, answer) => {
-    expect((await check(answer, sets[set].docs)).grounded).toBe(false);
-  });
+  test.each([["campsite", "No sauna is mentioned."]])(
+    "%s: right but flagged: %s",
+    async (set, answer) => {
+      expect((await check(answer, sets[set].docs)).grounded).toBe(false);
+    },
+  );
 });

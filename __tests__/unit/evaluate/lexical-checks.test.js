@@ -14,10 +14,7 @@
 const { measure } = require("../../../scripts/measure-lexical-checks");
 
 /** Known misses, by case id, with why. Remove an id when a rule covers it. */
-const KNOWN_MISSES = {
-  // Only exact conversions are made: a month is not a fixed number of days
-  "unit-09": "approximate conversion (1 month / 30 days)",
-};
+const KNOWN_MISSES = {};
 
 let results;
 beforeAll(async () => {

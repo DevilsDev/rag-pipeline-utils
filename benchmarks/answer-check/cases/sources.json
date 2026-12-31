@@ -1,0 +1,412 @@
+{
+  "insurance/sentences/values": [
+    "The Standard policy covers theft up to 500 euros. The Standard policy covers water damage up to 900 euros. The Standard policy covers storm damage up to 1500 euros.",
+    "The Premium policy covers theft up to 2000 euros. The Premium policy covers water damage up to 3500 euros. The Premium policy covers storm damage up to 6000 euros.",
+    "The Basic policy covers theft up to 250 euros. The Basic policy covers water damage up to 400 euros. The Basic policy does not cover storm damage."
+  ],
+  "insurance/sentences/reversed": [
+    "The Standard policy covers theft up to 500 euros. The Standard policy covers water damage up to 900 euros.",
+    "The Premium policy covers theft up to 900 euros. The Premium policy covers water damage up to 500 euros."
+  ],
+  "insurance/two-per-sentence/values": [
+    "The Standard policy covers theft up to 500 euros and water damage up to 900 euros. The Standard policy covers storm damage up to 1500 euros.",
+    "The Premium policy covers theft up to 2000 euros and water damage up to 3500 euros. The Premium policy covers storm damage up to 6000 euros.",
+    "The Basic policy covers theft up to 250 euros and water damage up to 400 euros. The Basic policy does not cover storm damage."
+  ],
+  "insurance/two-per-sentence/reversed": [
+    "The Standard policy covers theft up to 500 euros and water damage up to 900 euros.",
+    "The Premium policy covers theft up to 900 euros and water damage up to 500 euros."
+  ],
+  "insurance/two-per-sentence-one-source/values": [
+    "The Standard policy covers theft up to 500 euros and water damage up to 900 euros. The Standard policy covers storm damage up to 1500 euros. The Premium policy covers theft up to 2000 euros and water damage up to 3500 euros. The Premium policy covers storm damage up to 6000 euros. The Basic policy covers theft up to 250 euros and water damage up to 400 euros. The Basic policy does not cover storm damage."
+  ],
+  "insurance/two-per-sentence-one-source/reversed": [
+    "The Standard policy covers theft up to 500 euros and water damage up to 900 euros. The Premium policy covers theft up to 900 euros and water damage up to 500 euros."
+  ],
+  "insurance/headings/values": [
+    "# Standard policy\n\nTheft is covered up to 500 euros.\n\nWater damage is covered up to 900 euros.\n\nStorm damage is covered up to 1500 euros.",
+    "# Premium policy\n\nTheft is covered up to 2000 euros.\n\nWater damage is covered up to 3500 euros.\n\nStorm damage is covered up to 6000 euros.",
+    "# Basic policy\n\nTheft is covered up to 250 euros.\n\nWater damage is covered up to 400 euros.\n\nStorm damage is not covered."
+  ],
+  "insurance/headings/reversed": [
+    "# Standard policy\n\nTheft is covered up to 500 euros.\n\nWater damage is covered up to 900 euros.",
+    "# Premium policy\n\nTheft is covered up to 900 euros.\n\nWater damage is covered up to 500 euros."
+  ],
+  "insurance/headings-one-source/values": [
+    "# Home insurance limits\n\n## Standard policy\n\nTheft is covered up to 500 euros.\n\nWater damage is covered up to 900 euros.\n\nStorm damage is covered up to 1500 euros.\n\n## Premium policy\n\nTheft is covered up to 2000 euros.\n\nWater damage is covered up to 3500 euros.\n\nStorm damage is covered up to 6000 euros.\n\n## Basic policy\n\nTheft is covered up to 250 euros.\n\nWater damage is covered up to 400 euros.\n\nStorm damage is not covered."
+  ],
+  "insurance/headings-one-source/reversed": [
+    "# Home insurance limits\n\n## Standard policy\n\nTheft is covered up to 500 euros.\n\nWater damage is covered up to 900 euros.\n\n## Premium policy\n\nTheft is covered up to 900 euros.\n\nWater damage is covered up to 500 euros."
+  ],
+  "insurance/lists/values": [
+    "## Standard policy\n\n- Theft: 500 euros\n- Water damage: 900 euros\n- Storm damage: 1500 euros",
+    "## Premium policy\n\n- Theft: 2000 euros\n- Water damage: 3500 euros\n- Storm damage: 6000 euros",
+    "## Basic policy\n\n- Theft: 250 euros\n- Water damage: 400 euros\n- Storm damage: Not covered"
+  ],
+  "insurance/lists/reversed": [
+    "## Standard policy\n\n- Theft: 500 euros\n- Water damage: 900 euros",
+    "## Premium policy\n\n- Theft: 900 euros\n- Water damage: 500 euros"
+  ],
+  "insurance/headings-by-coverage/values": [
+    "## Theft\n\n- Standard policy: 500 euros\n- Premium policy: 2000 euros\n- Basic policy: 250 euros",
+    "## Water damage\n\n- Standard policy: 900 euros\n- Premium policy: 3500 euros\n- Basic policy: 400 euros",
+    "## Storm damage\n\n- Standard policy: 1500 euros\n- Premium policy: 6000 euros\n- Basic policy: Not covered"
+  ],
+  "insurance/headings-by-coverage/reversed": [
+    "## Theft\n\n- Standard policy: 500 euros\n- Premium policy: 900 euros",
+    "## Water damage\n\n- Standard policy: 900 euros\n- Premium policy: 500 euros"
+  ],
+  "insurance/named-once/values": [
+    "This page describes the Standard policy. Theft is covered up to 500 euros. Water damage is covered up to 900 euros. Storm damage is covered up to 1500 euros.",
+    "This page describes the Premium policy. Theft is covered up to 2000 euros. Water damage is covered up to 3500 euros. Storm damage is covered up to 6000 euros.",
+    "This page describes the Basic policy. Theft is covered up to 250 euros. Water damage is covered up to 400 euros. Storm damage is not covered."
+  ],
+  "insurance/named-once/reversed": [
+    "This page describes the Standard policy. Theft is covered up to 500 euros. Water damage is covered up to 900 euros.",
+    "This page describes the Premium policy. Theft is covered up to 900 euros. Water damage is covered up to 500 euros."
+  ],
+  "insurance/table-columns/values": [
+    "| Coverage | Standard policy | Premium policy | Basic policy |\n| --- | --- | --- | --- |\n| Theft | 500 euros | 2000 euros | 250 euros |\n| Water damage | 900 euros | 3500 euros | 400 euros |\n| Storm damage | 1500 euros | 6000 euros | Not covered |"
+  ],
+  "insurance/table-columns/reversed": [
+    "| Coverage | Standard policy | Premium policy |\n| --- | --- | --- |\n| Theft | 500 euros | 900 euros |\n| Water damage | 900 euros | 500 euros |"
+  ],
+  "insurance/table-rows/values": [
+    "| Policy | Theft | Water damage | Storm damage |\n| --- | --- | --- | --- |\n| Standard policy | 500 euros | 900 euros | 1500 euros |\n| Premium policy | 2000 euros | 3500 euros | 6000 euros |\n| Basic policy | 250 euros | 400 euros | Not covered |"
+  ],
+  "insurance/table-rows/reversed": [
+    "| Policy | Theft | Water damage |\n| --- | --- | --- |\n| Standard policy | 500 euros | 900 euros |\n| Premium policy | 900 euros | 500 euros |"
+  ],
+  "insurance/table-long/values": [
+    "| Policy | Coverage | Limit |\n| --- | --- | --- |\n| Standard policy | Theft | 500 euros |\n| Standard policy | Water damage | 900 euros |\n| Standard policy | Storm damage | 1500 euros |\n| Premium policy | Theft | 2000 euros |\n| Premium policy | Water damage | 3500 euros |\n| Premium policy | Storm damage | 6000 euros |\n| Basic policy | Theft | 250 euros |\n| Basic policy | Water damage | 400 euros |\n| Basic policy | Storm damage | Not covered |"
+  ],
+  "insurance/table-long/reversed": [
+    "| Policy | Coverage | Limit |\n| --- | --- | --- |\n| Standard policy | Theft | 500 euros |\n| Standard policy | Water damage | 900 euros |\n| Premium policy | Theft | 900 euros |\n| Premium policy | Water damage | 500 euros |"
+  ],
+  "leave/sentences/values": [
+    "Permanent staff get 28 days of annual leave per year. Permanent staff get 15 days of sick leave per year. Permanent staff get 6 days of study leave per year.",
+    "Seasonal staff get 14 days of annual leave per year. Seasonal staff get 10 days of sick leave per year. Seasonal staff get 3 days of study leave per year.",
+    "Interns get 12 days of annual leave per year. Interns get 5 days of sick leave per year. Interns do not get study leave."
+  ],
+  "leave/sentences/reversed": [
+    "Permanent staff get 20 days of annual leave per year. Permanent staff get 12 days of sick leave per year.",
+    "Seasonal staff get 12 days of annual leave per year. Seasonal staff get 20 days of sick leave per year."
+  ],
+  "leave/two-per-sentence/values": [
+    "Permanent staff get 28 days of annual leave and 15 days of sick leave per year. Permanent staff get 6 days of study leave per year.",
+    "Seasonal staff get 14 days of annual leave and 10 days of sick leave per year. Seasonal staff get 3 days of study leave per year.",
+    "Interns get 12 days of annual leave and 5 days of sick leave per year. Interns do not get study leave."
+  ],
+  "leave/two-per-sentence/reversed": [
+    "Permanent staff get 20 days of annual leave and 12 days of sick leave per year.",
+    "Seasonal staff get 12 days of annual leave and 20 days of sick leave per year."
+  ],
+  "leave/two-per-sentence-one-source/values": [
+    "Permanent staff get 28 days of annual leave and 15 days of sick leave per year. Permanent staff get 6 days of study leave per year. Seasonal staff get 14 days of annual leave and 10 days of sick leave per year. Seasonal staff get 3 days of study leave per year. Interns get 12 days of annual leave and 5 days of sick leave per year. Interns do not get study leave."
+  ],
+  "leave/two-per-sentence-one-source/reversed": [
+    "Permanent staff get 20 days of annual leave and 12 days of sick leave per year. Seasonal staff get 12 days of annual leave and 20 days of sick leave per year."
+  ],
+  "leave/headings/values": [
+    "# Permanent staff\n\nAnnual leave is 28 days per year.\n\nSick leave is 15 days per year.\n\nStudy leave is 6 days per year.",
+    "# Seasonal staff\n\nAnnual leave is 14 days per year.\n\nSick leave is 10 days per year.\n\nStudy leave is 3 days per year.",
+    "# Interns\n\nAnnual leave is 12 days per year.\n\nSick leave is 5 days per year.\n\nStudy leave is not available."
+  ],
+  "leave/headings/reversed": [
+    "# Permanent staff\n\nAnnual leave is 20 days per year.\n\nSick leave is 12 days per year.",
+    "# Seasonal staff\n\nAnnual leave is 12 days per year.\n\nSick leave is 20 days per year."
+  ],
+  "leave/headings-one-source/values": [
+    "# Leave rules\n\n## Permanent staff\n\nAnnual leave is 28 days per year.\n\nSick leave is 15 days per year.\n\nStudy leave is 6 days per year.\n\n## Seasonal staff\n\nAnnual leave is 14 days per year.\n\nSick leave is 10 days per year.\n\nStudy leave is 3 days per year.\n\n## Interns\n\nAnnual leave is 12 days per year.\n\nSick leave is 5 days per year.\n\nStudy leave is not available."
+  ],
+  "leave/headings-one-source/reversed": [
+    "# Leave rules\n\n## Permanent staff\n\nAnnual leave is 20 days per year.\n\nSick leave is 12 days per year.\n\n## Seasonal staff\n\nAnnual leave is 12 days per year.\n\nSick leave is 20 days per year."
+  ],
+  "leave/lists/values": [
+    "## Permanent staff\n\n- Annual leave: 28 days\n- Sick leave: 15 days\n- Study leave: 6 days",
+    "## Seasonal staff\n\n- Annual leave: 14 days\n- Sick leave: 10 days\n- Study leave: 3 days",
+    "## Interns\n\n- Annual leave: 12 days\n- Sick leave: 5 days\n- Study leave: None"
+  ],
+  "leave/lists/reversed": [
+    "## Permanent staff\n\n- Annual leave: 20 days\n- Sick leave: 12 days",
+    "## Seasonal staff\n\n- Annual leave: 12 days\n- Sick leave: 20 days"
+  ],
+  "leave/headings-by-coverage/values": [
+    "## Annual leave\n\n- Permanent staff: 28 days\n- Seasonal staff: 14 days\n- Interns: 12 days",
+    "## Sick leave\n\n- Permanent staff: 15 days\n- Seasonal staff: 10 days\n- Interns: 5 days",
+    "## Study leave\n\n- Permanent staff: 6 days\n- Seasonal staff: 3 days\n- Interns: None"
+  ],
+  "leave/headings-by-coverage/reversed": [
+    "## Annual leave\n\n- Permanent staff: 20 days\n- Seasonal staff: 12 days",
+    "## Sick leave\n\n- Permanent staff: 12 days\n- Seasonal staff: 20 days"
+  ],
+  "leave/named-once/values": [
+    "These rules apply to permanent staff. Annual leave is 28 days per year. Sick leave is 15 days per year. Study leave is 6 days per year.",
+    "These rules apply to seasonal staff. Annual leave is 14 days per year. Sick leave is 10 days per year. Study leave is 3 days per year.",
+    "These rules apply to interns. Annual leave is 12 days per year. Sick leave is 5 days per year. Study leave is not available."
+  ],
+  "leave/named-once/reversed": [
+    "These rules apply to permanent staff. Annual leave is 20 days per year. Sick leave is 12 days per year.",
+    "These rules apply to seasonal staff. Annual leave is 12 days per year. Sick leave is 20 days per year."
+  ],
+  "leave/table-columns/values": [
+    "| Type of leave | Permanent staff | Seasonal staff | Interns |\n| --- | --- | --- | --- |\n| Annual leave | 28 days | 14 days | 12 days |\n| Sick leave | 15 days | 10 days | 5 days |\n| Study leave | 6 days | 3 days | None |"
+  ],
+  "leave/table-columns/reversed": [
+    "| Type of leave | Permanent staff | Seasonal staff |\n| --- | --- | --- |\n| Annual leave | 20 days | 12 days |\n| Sick leave | 12 days | 20 days |"
+  ],
+  "leave/table-rows/values": [
+    "| Staff group | Annual leave | Sick leave | Study leave |\n| --- | --- | --- | --- |\n| Permanent staff | 28 days | 15 days | 6 days |\n| Seasonal staff | 14 days | 10 days | 3 days |\n| Interns | 12 days | 5 days | None |"
+  ],
+  "leave/table-rows/reversed": [
+    "| Staff group | Annual leave | Sick leave |\n| --- | --- | --- |\n| Permanent staff | 20 days | 12 days |\n| Seasonal staff | 12 days | 20 days |"
+  ],
+  "leave/table-long/values": [
+    "| Staff group | Type of leave | Days per year |\n| --- | --- | --- |\n| Permanent staff | Annual leave | 28 days |\n| Permanent staff | Sick leave | 15 days |\n| Permanent staff | Study leave | 6 days |\n| Seasonal staff | Annual leave | 14 days |\n| Seasonal staff | Sick leave | 10 days |\n| Seasonal staff | Study leave | 3 days |\n| Interns | Annual leave | 12 days |\n| Interns | Sick leave | 5 days |\n| Interns | Study leave | None |"
+  ],
+  "leave/table-long/reversed": [
+    "| Staff group | Type of leave | Days per year |\n| --- | --- | --- |\n| Permanent staff | Annual leave | 20 days |\n| Permanent staff | Sick leave | 12 days |\n| Seasonal staff | Annual leave | 12 days |\n| Seasonal staff | Sick leave | 20 days |"
+  ],
+  "warranty/sentences/values": [
+    "The warranty on laptops includes parts for 36 months. The warranty on laptops includes labour for 24 months. The warranty on laptops includes on-site repair for 12 months.",
+    "The warranty on monitors includes parts for 60 months. The warranty on monitors includes labour for 48 months. The warranty on monitors includes on-site repair for 18 months.",
+    "The warranty on printers includes parts for 30 months. The warranty on printers includes labour for 6 months. The warranty on printers does not include on-site repair."
+  ],
+  "warranty/sentences/reversed": [
+    "The warranty on laptops includes parts for 24 months. The warranty on laptops includes labour for 36 months.",
+    "The warranty on monitors includes parts for 36 months. The warranty on monitors includes labour for 24 months."
+  ],
+  "warranty/two-per-sentence/values": [
+    "The warranty on laptops includes parts for 36 months and labour for 24 months. The warranty on laptops includes on-site repair for 12 months.",
+    "The warranty on monitors includes parts for 60 months and labour for 48 months. The warranty on monitors includes on-site repair for 18 months.",
+    "The warranty on printers includes parts for 30 months and labour for 6 months. The warranty on printers does not include on-site repair."
+  ],
+  "warranty/two-per-sentence/reversed": [
+    "The warranty on laptops includes parts for 24 months and labour for 36 months.",
+    "The warranty on monitors includes parts for 36 months and labour for 24 months."
+  ],
+  "warranty/two-per-sentence-one-source/values": [
+    "The warranty on laptops includes parts for 36 months and labour for 24 months. The warranty on laptops includes on-site repair for 12 months. The warranty on monitors includes parts for 60 months and labour for 48 months. The warranty on monitors includes on-site repair for 18 months. The warranty on printers includes parts for 30 months and labour for 6 months. The warranty on printers does not include on-site repair."
+  ],
+  "warranty/two-per-sentence-one-source/reversed": [
+    "The warranty on laptops includes parts for 24 months and labour for 36 months. The warranty on monitors includes parts for 36 months and labour for 24 months."
+  ],
+  "warranty/headings/values": [
+    "# Laptops\n\nThe warranty includes parts for 36 months.\n\nThe warranty includes labour for 24 months.\n\nThe warranty includes on-site repair for 12 months.",
+    "# Monitors\n\nThe warranty includes parts for 60 months.\n\nThe warranty includes labour for 48 months.\n\nThe warranty includes on-site repair for 18 months.",
+    "# Printers\n\nThe warranty includes parts for 30 months.\n\nThe warranty includes labour for 6 months.\n\nThe warranty does not include on-site repair."
+  ],
+  "warranty/headings/reversed": [
+    "# Laptops\n\nThe warranty includes parts for 24 months.\n\nThe warranty includes labour for 36 months.",
+    "# Monitors\n\nThe warranty includes parts for 36 months.\n\nThe warranty includes labour for 24 months."
+  ],
+  "warranty/headings-one-source/values": [
+    "# Warranty periods\n\n## Laptops\n\nThe warranty includes parts for 36 months.\n\nThe warranty includes labour for 24 months.\n\nThe warranty includes on-site repair for 12 months.\n\n## Monitors\n\nThe warranty includes parts for 60 months.\n\nThe warranty includes labour for 48 months.\n\nThe warranty includes on-site repair for 18 months.\n\n## Printers\n\nThe warranty includes parts for 30 months.\n\nThe warranty includes labour for 6 months.\n\nThe warranty does not include on-site repair."
+  ],
+  "warranty/headings-one-source/reversed": [
+    "# Warranty periods\n\n## Laptops\n\nThe warranty includes parts for 24 months.\n\nThe warranty includes labour for 36 months.\n\n## Monitors\n\nThe warranty includes parts for 36 months.\n\nThe warranty includes labour for 24 months."
+  ],
+  "warranty/lists/values": [
+    "## Laptops\n\n- Parts: 36 months\n- Labour: 24 months\n- On-site repair: 12 months",
+    "## Monitors\n\n- Parts: 60 months\n- Labour: 48 months\n- On-site repair: 18 months",
+    "## Printers\n\n- Parts: 30 months\n- Labour: 6 months\n- On-site repair: Not included"
+  ],
+  "warranty/lists/reversed": [
+    "## Laptops\n\n- Parts: 24 months\n- Labour: 36 months",
+    "## Monitors\n\n- Parts: 36 months\n- Labour: 24 months"
+  ],
+  "warranty/headings-by-coverage/values": [
+    "## Parts\n\n- Laptops: 36 months\n- Monitors: 60 months\n- Printers: 30 months",
+    "## Labour\n\n- Laptops: 24 months\n- Monitors: 48 months\n- Printers: 6 months",
+    "## On-site repair\n\n- Laptops: 12 months\n- Monitors: 18 months\n- Printers: Not included"
+  ],
+  "warranty/headings-by-coverage/reversed": [
+    "## Parts\n\n- Laptops: 24 months\n- Monitors: 36 months",
+    "## Labour\n\n- Laptops: 36 months\n- Monitors: 24 months"
+  ],
+  "warranty/named-once/values": [
+    "This sheet is about laptops. The warranty includes parts for 36 months. The warranty includes labour for 24 months. The warranty includes on-site repair for 12 months.",
+    "This sheet is about monitors. The warranty includes parts for 60 months. The warranty includes labour for 48 months. The warranty includes on-site repair for 18 months.",
+    "This sheet is about printers. The warranty includes parts for 30 months. The warranty includes labour for 6 months. The warranty does not include on-site repair."
+  ],
+  "warranty/named-once/reversed": [
+    "This sheet is about laptops. The warranty includes parts for 24 months. The warranty includes labour for 36 months.",
+    "This sheet is about monitors. The warranty includes parts for 36 months. The warranty includes labour for 24 months."
+  ],
+  "warranty/table-columns/values": [
+    "| Warranty | Laptops | Monitors | Printers |\n| --- | --- | --- | --- |\n| Parts | 36 months | 60 months | 30 months |\n| Labour | 24 months | 48 months | 6 months |\n| On-site repair | 12 months | 18 months | Not included |"
+  ],
+  "warranty/table-columns/reversed": [
+    "| Warranty | Laptops | Monitors |\n| --- | --- | --- |\n| Parts | 24 months | 36 months |\n| Labour | 36 months | 24 months |"
+  ],
+  "warranty/table-rows/values": [
+    "| Product | Parts | Labour | On-site repair |\n| --- | --- | --- | --- |\n| Laptops | 36 months | 24 months | 12 months |\n| Monitors | 60 months | 48 months | 18 months |\n| Printers | 30 months | 6 months | Not included |"
+  ],
+  "warranty/table-rows/reversed": [
+    "| Product | Parts | Labour |\n| --- | --- | --- |\n| Laptops | 24 months | 36 months |\n| Monitors | 36 months | 24 months |"
+  ],
+  "warranty/table-long/values": [
+    "| Product | Warranty | Period |\n| --- | --- | --- |\n| Laptops | Parts | 36 months |\n| Laptops | Labour | 24 months |\n| Laptops | On-site repair | 12 months |\n| Monitors | Parts | 60 months |\n| Monitors | Labour | 48 months |\n| Monitors | On-site repair | 18 months |\n| Printers | Parts | 30 months |\n| Printers | Labour | 6 months |\n| Printers | On-site repair | Not included |"
+  ],
+  "warranty/table-long/reversed": [
+    "| Product | Warranty | Period |\n| --- | --- | --- |\n| Laptops | Parts | 24 months |\n| Laptops | Labour | 36 months |\n| Monitors | Parts | 36 months |\n| Monitors | Labour | 24 months |"
+  ],
+  "travel/sentences/values": [
+    "In Germany, hotels are reimbursed up to 140 euros per day. In Germany, meals are reimbursed up to 45 euros per day. In Germany, taxis are reimbursed up to 25 euros per day.",
+    "In Switzerland, hotels are reimbursed up to 190 euros per day. In Switzerland, meals are reimbursed up to 70 euros per day. In Switzerland, taxis are reimbursed up to 40 euros per day.",
+    "In Poland, hotels are reimbursed up to 95 euros per day. In Poland, meals are reimbursed up to 30 euros per day. In Poland, taxis are not reimbursed."
+  ],
+  "travel/sentences/reversed": [
+    "In Germany, hotels are reimbursed up to 80 euros per day. In Germany, meals are reimbursed up to 60 euros per day.",
+    "In Switzerland, hotels are reimbursed up to 60 euros per day. In Switzerland, meals are reimbursed up to 80 euros per day."
+  ],
+  "travel/two-per-sentence/values": [
+    "In Germany, hotels are reimbursed up to 140 euros per day and meals are reimbursed up to 45 euros per day. In Germany, taxis are reimbursed up to 25 euros per day.",
+    "In Switzerland, hotels are reimbursed up to 190 euros per day and meals are reimbursed up to 70 euros per day. In Switzerland, taxis are reimbursed up to 40 euros per day.",
+    "In Poland, hotels are reimbursed up to 95 euros per day and meals are reimbursed up to 30 euros per day. In Poland, taxis are not reimbursed."
+  ],
+  "travel/two-per-sentence/reversed": [
+    "In Germany, hotels are reimbursed up to 80 euros per day and meals are reimbursed up to 60 euros per day.",
+    "In Switzerland, hotels are reimbursed up to 60 euros per day and meals are reimbursed up to 80 euros per day."
+  ],
+  "travel/two-per-sentence-one-source/values": [
+    "In Germany, hotels are reimbursed up to 140 euros per day and meals are reimbursed up to 45 euros per day. In Germany, taxis are reimbursed up to 25 euros per day. In Switzerland, hotels are reimbursed up to 190 euros per day and meals are reimbursed up to 70 euros per day. In Switzerland, taxis are reimbursed up to 40 euros per day. In Poland, hotels are reimbursed up to 95 euros per day and meals are reimbursed up to 30 euros per day. In Poland, taxis are not reimbursed."
+  ],
+  "travel/two-per-sentence-one-source/reversed": [
+    "In Germany, hotels are reimbursed up to 80 euros per day and meals are reimbursed up to 60 euros per day. In Switzerland, hotels are reimbursed up to 60 euros per day and meals are reimbursed up to 80 euros per day."
+  ],
+  "travel/headings/values": [
+    "# Germany\n\nHotels are reimbursed up to 140 euros per day.\n\nMeals are reimbursed up to 45 euros per day.\n\nTaxis are reimbursed up to 25 euros per day.",
+    "# Switzerland\n\nHotels are reimbursed up to 190 euros per day.\n\nMeals are reimbursed up to 70 euros per day.\n\nTaxis are reimbursed up to 40 euros per day.",
+    "# Poland\n\nHotels are reimbursed up to 95 euros per day.\n\nMeals are reimbursed up to 30 euros per day.\n\nTaxis are not reimbursed."
+  ],
+  "travel/headings/reversed": [
+    "# Germany\n\nHotels are reimbursed up to 80 euros per day.\n\nMeals are reimbursed up to 60 euros per day.",
+    "# Switzerland\n\nHotels are reimbursed up to 60 euros per day.\n\nMeals are reimbursed up to 80 euros per day."
+  ],
+  "travel/headings-one-source/values": [
+    "# Travel expenses\n\n## Germany\n\nHotels are reimbursed up to 140 euros per day.\n\nMeals are reimbursed up to 45 euros per day.\n\nTaxis are reimbursed up to 25 euros per day.\n\n## Switzerland\n\nHotels are reimbursed up to 190 euros per day.\n\nMeals are reimbursed up to 70 euros per day.\n\nTaxis are reimbursed up to 40 euros per day.\n\n## Poland\n\nHotels are reimbursed up to 95 euros per day.\n\nMeals are reimbursed up to 30 euros per day.\n\nTaxis are not reimbursed."
+  ],
+  "travel/headings-one-source/reversed": [
+    "# Travel expenses\n\n## Germany\n\nHotels are reimbursed up to 80 euros per day.\n\nMeals are reimbursed up to 60 euros per day.\n\n## Switzerland\n\nHotels are reimbursed up to 60 euros per day.\n\nMeals are reimbursed up to 80 euros per day."
+  ],
+  "travel/lists/values": [
+    "## Germany\n\n- Hotels: 140 euros per day\n- Meals: 45 euros per day\n- Taxis: 25 euros per day",
+    "## Switzerland\n\n- Hotels: 190 euros per day\n- Meals: 70 euros per day\n- Taxis: 40 euros per day",
+    "## Poland\n\n- Hotels: 95 euros per day\n- Meals: 30 euros per day\n- Taxis: Not reimbursed"
+  ],
+  "travel/lists/reversed": [
+    "## Germany\n\n- Hotels: 80 euros per day\n- Meals: 60 euros per day",
+    "## Switzerland\n\n- Hotels: 60 euros per day\n- Meals: 80 euros per day"
+  ],
+  "travel/headings-by-coverage/values": [
+    "## Hotels\n\n- Germany: 140 euros per day\n- Switzerland: 190 euros per day\n- Poland: 95 euros per day",
+    "## Meals\n\n- Germany: 45 euros per day\n- Switzerland: 70 euros per day\n- Poland: 30 euros per day",
+    "## Taxis\n\n- Germany: 25 euros per day\n- Switzerland: 40 euros per day\n- Poland: Not reimbursed"
+  ],
+  "travel/headings-by-coverage/reversed": [
+    "## Hotels\n\n- Germany: 80 euros per day\n- Switzerland: 60 euros per day",
+    "## Meals\n\n- Germany: 60 euros per day\n- Switzerland: 80 euros per day"
+  ],
+  "travel/named-once/values": [
+    "The limits below are for trips to Germany. Hotels are reimbursed up to 140 euros per day. Meals are reimbursed up to 45 euros per day. Taxis are reimbursed up to 25 euros per day.",
+    "The limits below are for trips to Switzerland. Hotels are reimbursed up to 190 euros per day. Meals are reimbursed up to 70 euros per day. Taxis are reimbursed up to 40 euros per day.",
+    "The limits below are for trips to Poland. Hotels are reimbursed up to 95 euros per day. Meals are reimbursed up to 30 euros per day. Taxis are not reimbursed."
+  ],
+  "travel/named-once/reversed": [
+    "The limits below are for trips to Germany. Hotels are reimbursed up to 80 euros per day. Meals are reimbursed up to 60 euros per day.",
+    "The limits below are for trips to Switzerland. Hotels are reimbursed up to 60 euros per day. Meals are reimbursed up to 80 euros per day."
+  ],
+  "travel/table-columns/values": [
+    "| Expense | Germany | Switzerland | Poland |\n| --- | --- | --- | --- |\n| Hotels | 140 euros per day | 190 euros per day | 95 euros per day |\n| Meals | 45 euros per day | 70 euros per day | 30 euros per day |\n| Taxis | 25 euros per day | 40 euros per day | Not reimbursed |"
+  ],
+  "travel/table-columns/reversed": [
+    "| Expense | Germany | Switzerland |\n| --- | --- | --- |\n| Hotels | 80 euros per day | 60 euros per day |\n| Meals | 60 euros per day | 80 euros per day |"
+  ],
+  "travel/table-rows/values": [
+    "| Country | Hotels | Meals | Taxis |\n| --- | --- | --- | --- |\n| Germany | 140 euros per day | 45 euros per day | 25 euros per day |\n| Switzerland | 190 euros per day | 70 euros per day | 40 euros per day |\n| Poland | 95 euros per day | 30 euros per day | Not reimbursed |"
+  ],
+  "travel/table-rows/reversed": [
+    "| Country | Hotels | Meals |\n| --- | --- | --- |\n| Germany | 80 euros per day | 60 euros per day |\n| Switzerland | 60 euros per day | 80 euros per day |"
+  ],
+  "travel/table-long/values": [
+    "| Country | Expense | Daily limit |\n| --- | --- | --- |\n| Germany | Hotels | 140 euros per day |\n| Germany | Meals | 45 euros per day |\n| Germany | Taxis | 25 euros per day |\n| Switzerland | Hotels | 190 euros per day |\n| Switzerland | Meals | 70 euros per day |\n| Switzerland | Taxis | 40 euros per day |\n| Poland | Hotels | 95 euros per day |\n| Poland | Meals | 30 euros per day |\n| Poland | Taxis | Not reimbursed |"
+  ],
+  "travel/table-long/reversed": [
+    "| Country | Expense | Daily limit |\n| --- | --- | --- |\n| Germany | Hotels | 80 euros per day |\n| Germany | Meals | 60 euros per day |\n| Switzerland | Hotels | 60 euros per day |\n| Switzerland | Meals | 80 euros per day |"
+  ],
+  "near-identical-rules/age-leave": [
+    "Staff over 55 get 30 days of annual leave. Staff aged 55 or under get 25 days of annual leave. Staff who work nights get 2 extra days."
+  ],
+  "near-identical-rules/age-headings": [
+    "# Annual leave\n\n## Over 55\n\nYou get 30 days a year.\n\n## 55 or under\n\nYou get 25 days a year."
+  ],
+  "near-identical-rules/dogs": [
+    "Guests with one dog pay 15 euros per night. Guests with two dogs pay 25 euros per night. Guide dogs stay free."
+  ],
+  "near-identical-rules/notice": [
+    "During the probation period, the notice period is two weeks. After the probation period, the notice period is three months. The probation period lasts six months."
+  ],
+  "near-identical-rules/cancel": [
+    "Cancel at least 14 days before arrival and you get 100 percent of the price back. Cancel less than 14 days before arrival and you get 50 percent of the price back. No refund is given on the day of arrival."
+  ],
+  "near-identical-rules/years-of-service": [
+    "| Years of service | Annual bonus |\n| --- | --- |\n| Less than 2 | 300 euros |\n| 2 to 5 | 600 euros |\n| More than 5 | 1,200 euros |"
+  ],
+  "near-identical-rules/parking": [
+    "Parking on level 1 costs 3 euros per hour. Parking on level 2 costs 2 euros per hour. Parking with a permit costs 40 euros per month, and parking without a permit is allowed only on level 2."
+  ],
+  "near-identical-rules/with-without": [
+    "Orders with a loyalty card ship within 2 days. Orders without a loyalty card ship within 5 days."
+  ],
+  "reported/kolmopdf-one-sentence-per-policy": [
+    "The Standard policy covers theft up to 500 euros and water damage up to 900 euros.",
+    "The Premium policy covers theft up to 900 euros and water damage up to 500 euros."
+  ],
+  "reported/kolmopdf-separate-sentences": [
+    "The Standard policy covers theft up to 500 euros. The Standard policy covers water damage up to 900 euros.",
+    "The Premium policy covers theft up to 900 euros. The Premium policy covers water damage up to 500 euros."
+  ],
+  "reported/kolmopdf-one-source": [
+    "The Standard policy covers theft up to 500 euros and water damage up to 900 euros. The Premium policy covers theft up to 900 euros and water damage up to 500 euros."
+  ],
+  "reported/kolmopdf-headings": [
+    "# Standard policy\n\nTheft is covered up to 500 euros.\n\nWater damage is covered up to 900 euros.",
+    "# Premium policy\n\nTheft is covered up to 900 euros.\n\nWater damage is covered up to 500 euros."
+  ],
+  "reported/kolmopdf-table": [
+    "| Coverage | Standard policy | Premium policy |\n|---|---|---|\n| Theft | 500 euros | 900 euros |\n| Water damage | 900 euros | 500 euros |"
+  ],
+  "reported/ferry": [
+    "Crew shifts. Deck crew work shifts of ten hours. Galley crew work shifts of eight hours. Every shift includes a paid break of 40 minutes. Night shifts carry a supplement of 25 percent.",
+    "Rest and leave. Crew members have at least 11 hours of rest between two shifts. Annual leave is 28 days for permanent crew and 14 days for seasonal crew. Leave requests are answered within five working days.",
+    "Safety training. Lifeboat drills take place every two weeks. Fire drills take place every four weeks. New crew complete a safety course of three days before their first voyage. Safety certificates are valid for five years.",
+    "Staff travel. Crew members travel free on all routes. Family members pay 30 percent of the fare. A crew member may book up to four family tickets per year. Tickets must be booked at least 48 hours before departure.",
+    "Pay. Wages are paid on the 25th of each month. Overtime is paid at 150 percent on weekdays and 200 percent on Sundays. Mooring duty is paid at 18 euros per hour in winter and 15 euros per hour in summer.",
+    "Lockers. Each crew member has one locker. A lost locker key costs 12 euros. Lockers must be emptied within three days of leaving the company."
+  ],
+  "reported/school": [
+    "# Class trips\n\nDay trips need one adult for every ten pupils. Overnight trips need one adult for every six pupils. Parents pay at most 35 euros for a day trip and 180 euros for an overnight trip.",
+    "# Consent and money\n\nConsent forms are due ten days before the trip. Payments are due 21 days before the trip. A refund of 80 percent is given when a pupil cancels at least a week ahead.",
+    "# Homework\n\nPupils in years 7 and 8 get at most 60 minutes of homework per day. Pupils in years 9 and 10 get at most 90 minutes of homework per day. No homework is set over the holidays.",
+    "# Library\n\nPupils may borrow five books for three weeks. Teachers may borrow twelve books for eight weeks. The fine for a late book is 20 cents per day.",
+    "# Absence\n\nParents report an absence before 8:15. A medical certificate is needed after four days of absence. Leave for family events is limited to two days per school year.",
+    "# Substitution\n\nTeachers cover at most three lessons per month without extra pay. Further lessons are paid at 32 euros each. The plan for the next day is published by 16:00."
+  ],
+  "reported/northwind": [
+    "Northwind Ltd Staff Handbook This handbook sets out the policies that apply to all employees of Northwind Ltd. It covers paid leave, remote work, sick leave and business travel. Questions about any policy go to the People team at people@northwind.example.",
+    "Paid vacation Full-time employees receive twenty-five days of paid vacation per year. Part-time employees receive vacation in proportion to their contracted hours. Up to five unused days can be carried over to the next year; the rest expire on 31 March.",
+    "Business travel Employees travelling on company business receive a daily travel allowance of 45 euros per day. Hotel costs are reimbursed up to 150 euros per night with a receipt. Trains are booked in standard class; flights need approval from a director.",
+    "Remote work Employees may work from home up to two days per week with their manager’s approval. Working from another country is allowed for up to ten days per year and must be registered with the People team before travel.",
+    "Sick leave Employees receive up to fifteen days of paid sick leave per year. A doctor’s note is required from the third consecutive day of absence.",
+    "Northwind Ltd Travel and Expenses Policy Meals on business trips are reimbursed up to 30 euros per day. The daily travel allowance is 45 euros per day and covers local transport and incidentals. Hotel costs are reimbursed up to 150 euros per night.",
+    "Mileage and claims Use of a private car is reimbursed at 0.30 euros per kilometre. Expense claims must be submitted within 30 days of the trip with all receipts."
+  ],
+  "reported/staff-policies": [
+    "# Vacation and leave\n\n## Paid vacation\n\nFull-time employees receive twenty days of paid vacation per year.\nPart-time employees receive vacation in proportion to their contracted hours.\nUnused vacation days can be carried over to the next year, up to a maximum of five days.\n\n## Sick leave\n\nEmployees receive ten days of paid sick leave per year.\nA doctor's note is required for sick leave longer than three consecutive days.\n\n## Parental leave\n\nPrimary caregivers receive sixteen weeks of paid parental leave.\nSecondary caregivers receive four weeks of paid parental leave.",
+    "# Travel and expenses\n\n## Limits\n\nMeals on business travel are reimbursed up to 60 euros per day.\nHotels are reimbursed up to 180 euros per night, or 250 euros per night in London, Paris and New York.\nEconomy class is required for flights shorter than six hours.\n\n## Submitting expenses\n\nExpenses must be submitted within 30 days of the trip with receipts attached.\nExpenses over 1,000 euros need approval from a director before the trip.",
+    "# Remote work policy\n\n## How often\n\nRemote work is allowed two days per week with manager approval.\nNew employees work from the office for their first month.\n\n## Equipment at home\n\nThe company pays up to 300 euros once for a home office setup.\nEmployees must use the company VPN when working remotely.\n\n## Working abroad\n\nWorking from another country is allowed for up to ten working days per year with HR approval.",
+    "# IT support\n\n## VPN errors\n\nError ZX-4417 means the VPN certificate has expired. Renew it from the IT portal under Certificates.\nError ZX-5102 means the account is locked after five failed sign-ins. It unlocks automatically after 15 minutes.\n\n## Passwords\n\nPasswords must be at least 14 characters long and are changed every 180 days.\nMulti-factor authentication is required for all company accounts.\n\n## Getting help\n\nThe IT help desk is open from 8:00 to 18:00 on weekdays. Urgent issues outside those hours go to the on-call line.",
+    "# Equipment returns\n\n## Returning company equipment\n\nLaptops can be returned to IT for a replacement if returned within 30 days of issue unless damaged.\nDamaged equipment must be reported to IT within 48 hours.\nEmployees leaving the company must return all equipment on their last working day.\n\n## Monitors and accessories\n\nMonitors are replaced every four years.\nKeyboards, mice and headsets can be requested at any time through the IT portal."
+  ]
+}

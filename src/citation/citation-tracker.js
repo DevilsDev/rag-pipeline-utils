@@ -11,7 +11,7 @@ const { mapSentenceToSources, buildIDFWeights } = require('./source-mapper');
 const { detectHallucinations } = require('./hallucination-detector');
 const { checkAbstention } = require('../grounding/abstention');
 const { isFraming } = require('../grounding/framing');
-const { borrowedNumber } = require('../grounding/borrowed-number');
+const { checkPlacement, leadUps } = require('../grounding/borrowed-number');
 
 /**
  * Default configuration for the CitationTracker.
@@ -150,7 +150,8 @@ class CitationTracker extends EventEmitter {
     const preparedAnswer = prepareAnswer(answer);
     // The best score of each sentence, also below the threshold
     const bestScores = [];
-    const citations = sentences.map((sentence) => {
+    const before = leadUps(answer, sentences);
+    const citations = sentences.map((sentence, i) => {
       const best = { bestScore: 0 };
       bestScores.push(best);
       const sources = mapSentenceToSources(sentence, docs, {
@@ -165,9 +166,32 @@ class CitationTracker extends EventEmitter {
 
       // A number the sources give for something else: no source supports the
       // sentence, though one holds its words and its number
-      if (sources.length > 0 && borrowedNumber(sentence, docs)) {
+      const { rejected, supportedBy, score } = checkPlacement(sentence, docs, {
+        before: before[i],
+        answerText: preparedAnswer,
+        conditionCheck: this.config.conditionCheck,
+      });
+      if (sources.length > 0 && rejected) {
         best.bestScore *= NUMERIC_MISMATCH_FACTOR;
         return { sentence, sources: [] };
+      }
+      // Statements that a table, a heading or two sources spread out
+      if (
+        sources.length === 0 &&
+        supportedBy &&
+        score >= this.config.similarityThreshold
+      ) {
+        best.bestScore = score;
+        return {
+          sentence,
+          sources: supportedBy
+            .slice(0, this.config.maxCitationsPerSentence)
+            .map((docIndex) => ({
+              docId: docs[docIndex].id,
+              docIndex,
+              score,
+            })),
+        };
       }
 
       return {

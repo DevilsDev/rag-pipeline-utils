@@ -3,16 +3,17 @@
 /**
  * Reads a folder into passages. The file types and their handling follow
  * the rag-pipeline-utils loaders that `rag-pipeline ingest` uses: Markdown
- * through marked with the tags stripped, HTML as its visible text, CSV one
- * passage per row, plain text as is, PDF one page at a time (each passage
- * keeps its page) and Word (.docx) as its paragraphs; prose is split into
+ * and Word (.docx) by section, each passage starting with the headings above
+ * it, HTML as its visible text, CSV one
+ * passage per row, plain text as is, and PDF one page at a time (each
+ * passage keeps its page); prose without headings is split into
  * sentence chunks of up to 500 characters with the library's
  * ChunkingEngine. Other files are skipped.
  */
 
 const fs = require("fs");
 const path = require("path");
-const { ChunkingEngine } = require("./library");
+const { ChunkingEngine, chunkMarkdown } = require("./library");
 
 const SUPPORTED_EXTENSIONS = [
   ".md",
@@ -150,8 +151,51 @@ function htmlText(html) {
   return plainText(text).replace(/\s+/g, " ").trim();
 }
 
+/**
+ * Markdown by section, as MarkdownLoader chunks it: headings, lists and
+ * tables keep their marks, so check_answer can tell what an amount belongs
+ * to. Tags are removed and entities decoded; `<https://...>` keeps its URL.
+ */
+function markdownPassages(markdown) {
+  if (!markdown.trim()) return [];
+  const text = markdown.replace(/<(https?:\/\/[^\s<>]+)>/gi, "$1");
+  return chunkMarkdown(text, { chunkSize: 1000 })
+    .map((c) => plainText(c.text).trim())
+    .filter(Boolean);
+}
+
+/** The text of a mammoth document element and its children. */
+function elementText(element) {
+  if (element.type === "text") return element.value || "";
+  if (element.type === "break" || element.type === "tab") return " ";
+  return (element.children || []).map(elementText).join("");
+}
+
+/**
+ * A Word document's paragraphs as Markdown, with its headings (styles
+ * Heading 1 to 6), or null without any: as DOCXLoader reads it.
+ */
+function headingsMarkdown(document) {
+  const blocks = [];
+  let headings = 0;
+  const visit = (element) => {
+    if (element.type !== "paragraph") {
+      (element.children || []).forEach(visit);
+      return;
+    }
+    const text = elementText(element).replace(/\s+/g, " ").trim();
+    if (!text) return;
+    const name = element.styleName || element.styleId || "";
+    const level = /^heading\s*([1-6])$/i.exec(name.trim());
+    if (level) headings += 1;
+    blocks.push(level ? `${"#".repeat(Number(level[1]))} ${text}` : text);
+  };
+  visit(document);
+  return headings > 0 ? blocks.join("\n\n") : null;
+}
+
 const READERS = {
-  ".md": (raw) => chunk(plainText(require("marked").marked(raw))),
+  ".md": markdownPassages,
   ".html": (raw) => chunk(htmlText(raw)),
   ".csv": (raw) => {
     const { parse } = require("csv-parse/sync");
@@ -195,7 +239,23 @@ const BINARY_READERS = {
     });
   },
   ".docx": async (buffer) => {
-    const { value } = await require("mammoth").extractRawText({ buffer });
+    const mammoth = require("mammoth");
+    let markdown = null;
+    await mammoth.convertToHtml(
+      { buffer },
+      {
+        transformDocument: (document) => {
+          markdown = headingsMarkdown(document);
+          return document;
+        },
+      },
+    );
+    if (markdown) {
+      return chunkMarkdown(markdown.slice(0, MAX_TEXT_LENGTH), {
+        chunkSize: 1000,
+      }).map((c) => ({ text: c.text }));
+    }
+    const { value } = await mammoth.extractRawText({ buffer });
     const text = String(value || "")
       .split(/\n+/)
       .map((line) => line.trim())
