@@ -34,6 +34,7 @@ const {
   DENIAL,
 } = require('./statements');
 const { whenOf, isOtherTime, isThen } = require('./when');
+const { swappedCode } = require('./swapped-code');
 const { exactCell } = require('./exact-rows');
 const { cellSaid, saysHeader } = require('./cell-kinds');
 
@@ -600,6 +601,17 @@ function compareClaim(
   );
   const amounts = read.filter((s) => s.amount !== null);
   if (index.all.length === 0) return none;
+  const swap = denies ? null : swappedCode(text, sources);
+  if (swap) {
+    return {
+      ...none,
+      misplaced: {
+        value: swap.code,
+        unit: null,
+        sourceSentence: swap.sentence,
+      },
+    };
+  }
   if (amounts.length === 0) {
     return {
       ...none,

@@ -501,3 +501,58 @@ describe("what the documents don't say, about places in a table", () => {
     expect(passes).toBe(right);
   });
 });
+
+describe("two numbers with a hyphen, each in its own sentence", () => {
+  const DESKS =
+    "Reception answers on 020-7946-0318. The night desk has its own number, 020-7946-0355.";
+  const ORDERS =
+    "Order 4471-A went out on Monday. It contains a desk. Order 4471-B contains a lamp.";
+  const POLICIES =
+    "Policy AB-1001 covers theft. Policy AB-1002 covers fire. All policies cover storms.";
+  const TABLE =
+    "| Desk | Phone |\n| --- | --- |\n| Sales | 020-7946-0001 |\n| Repairs | 020-7946-0002 |";
+  const HEADINGS =
+    "# Sales\n\nPhone: 020-7946-0001\n\n# Repairs\n\nPhone: 020-7946-0002\n\nOpen on Saturdays.";
+  test.each([
+    [DESKS, "Reception's number is 020-7946-0318.", true],
+    [DESKS, "Reception's number is 020-7946-0355.", false],
+    [DESKS, "Call the night desk on 020-7946-0318.", false],
+    [ORDERS, "Order 4471-A contains a desk.", true],
+    [ORDERS, "Order 4471-A contains a lamp.", false],
+    [ORDERS, "The lamp is in order 4471-A.", false],
+    [POLICIES, "Policy AB-1001 covers storms.", true],
+    [POLICIES, "Policy AB-1001 covers fire.", false],
+    [TABLE, "The number for repairs is 020-7946-0002.", true],
+    [TABLE, "The number for repairs is 020-7946-0001.", false],
+    [HEADINGS, "The phone number for repairs is 020-7946-0002.", true],
+  ])("%j %s", async (source, answer, right) => {
+    expect(await grounded(source, answer)).toBe(right);
+  });
+});
+
+describe("how many people something is for, without the word", () => {
+  const TENT = "The Lyra tent weighs 2.4 kg and sleeps two.";
+  test.each([
+    [TENT, "how many people the Lyra tent sleeps", false],
+    [TENT, "how many poles the Lyra tent has", true],
+    [
+      "The van seats 9 and costs 80 euros a day.",
+      "how many people the van seats",
+      false,
+    ],
+    ["The boat carries two kayaks.", "how many people the boat carries", true],
+    [
+      "The Lyra is light, but the Corvus tent sleeps three.",
+      "how many people the Lyra tent sleeps",
+      true,
+    ],
+  ])("%j %s", async (source, gap, right) => {
+    const { grounded: passes } = await checkAnswer({
+      answer: `The documents don't mention ${gap}.`,
+      sources: [source],
+      allowAbstention: true,
+      evaluate: false,
+    });
+    expect(passes).toBe(right);
+  });
+});

@@ -54,6 +54,10 @@ page.
 - **Headers in two rows**, such as years that are each split into "Imports" and
   "Exports", are read together, so an amount from the other half is
   unsupported.
+- **Two numbers with a hyphen can't be swapped**: the night desk's phone number
+  given for reception, or order 4471-A given the contents of 4471-B.
+- **"The documents don't mention how many people the tent sleeps" is
+  unsupported** when they say that it "sleeps two".
 
 ## [4.7.2] - 2026-12-31
 

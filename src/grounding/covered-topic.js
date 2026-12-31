@@ -457,6 +457,8 @@ function sourcesAnswer(sentence, sources, question) {
     topic = question;
     named = contentOf(question);
   }
+  const room = roomFor(topic, sources);
+  if (room) return room;
   // "…how this applies to part-time staff" leaves out what "this" is
   if (POINTS.test(topic)) return null;
   const told = answeredBy(topic, sources);
@@ -673,6 +675,32 @@ function sizesIn(text) {
   return amountsIn(plain(text))
     .filter(({ value }) => value !== null)
     .map(({ value, unit }) => `${value} ${unit}`);
+}
+
+const ROOM =
+  /\bhow\s+many\s+(?:\p{L}+\s+)?(?:people|persons|guests|passengers|adults|children|visitors)?\s*(?:the|an?|each|every)\s+(.{2,60}?)\s+(?:can\s+)?(sleep|seat|hold|carr(?:y|ie)|accommodate|fit|take)s?\W*$/iu;
+/** "The Lyra tent sleeps two", for "how many people the Lyra tent sleeps". */
+function roomFor(topic, sources) {
+  const [, thing, verb] = ROOM.exec(topic) || [];
+  if (!thing) return null;
+  const names = tokenize(thing).map(form);
+  const says = new RegExp(
+    `\\b${verb.replace(/^carr.*$/i, 'carr(?:y|ie)')}s?\\s+(?:up\\s+to\\s+|about\\s+)?(\\p{L}+|\\d+)(?=\\s*(?:[.,;!?)]|$)|\\s+(?:and|or|but|in|at|with)\\b)`,
+    'iu',
+  );
+  for (const source of sources) {
+    for (const clause of clausesIn(source)) {
+      const [, count] = says.exec(clause.text) || [];
+      if (
+        count &&
+        (/^\d/.test(count) || numberOf(count.toLowerCase()) !== null) &&
+        names.every((w) => clause.words.has(w))
+      ) {
+        return clause.sentence;
+      }
+    }
+  }
+  return null;
 }
 
 /** Whether a row is called by these sizes, or by none at all. */
