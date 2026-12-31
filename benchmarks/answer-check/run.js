@@ -197,14 +197,23 @@ function report(dir = resultsDir) {
  * `now` is the visible part scored on this code, `own` the committed results
  * of this version, `last` those of the release before it.
  */
-function problems({ version, now, own, last, srcSha256, release }) {
+function problems({
+  version,
+  now,
+  own,
+  last,
+  srcSha256,
+  release,
+  script = "answer-check",
+  modeName = (mode) => `abstention ${mode}`,
+}) {
   const out = [];
   // Once a version is out, code after it is compared with that version alone.
   // New cases can show it was worse than the one before; that is published,
   // and too late to block. A release never takes this path.
   if (own?.released && !release) last = null;
   const describe = (part, against) => (w) =>
-    `${part}: ${w.layout} / ${w.kind} (abstention ${w.mode}) went from ${w.before[0]} to ${w.now[0]} errors of ${w.now[1]} since ${against}`;
+    `${part}: ${w.layout} / ${w.kind} (${modeName(w.mode)}) went from ${w.before[0]} to ${w.now[0]} errors of ${w.now[1]} since ${against}`;
   for (const base of [last, own]) {
     if (!base) continue;
     if (base.visible.casesSha256 !== now.casesSha256) {
@@ -230,7 +239,7 @@ function problems({ version, now, own, last, srcSha256, release }) {
   }
   if (!own) {
     out.push(
-      `there are no results for ${version}: run \`npm run answer-check -- record\`, and have the held-out part scored`,
+      `there are no results for ${version}: run \`npm run ${script} -- record\`, and have the held-out part scored`,
     );
     return [...new Set(out)];
   }
@@ -356,7 +365,7 @@ async function main() {
   );
 }
 
-module.exports = { compare, markdown, problems, report, sourceHash };
+module.exports = { compare, markdown, problems, rate, report, sourceHash };
 
 if (require.main === module)
   main().catch((error) => {

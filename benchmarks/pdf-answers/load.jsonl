@@ -1,0 +1,45 @@
+{"id": "pets/scan/20", "layout": "scan-under-a-third", "kind": "scan-not-reported", "file": "pets-scan-20.pdf", "page": 2}
+{"id": "pets/scan/30", "layout": "scan-under-a-third", "kind": "scan-not-reported", "file": "pets-scan-30.pdf", "page": 2}
+{"id": "pets/scan/32", "layout": "scan-under-a-third", "kind": "scan-not-reported", "file": "pets-scan-32.pdf", "page": 2}
+{"id": "pets/scan/35", "layout": "scan-over-a-third", "kind": "scan-not-reported", "file": "pets-scan-35.pdf", "page": 2}
+{"id": "pets/scan/45", "layout": "scan-over-a-third", "kind": "scan-not-reported", "file": "pets-scan-45.pdf", "page": 2}
+{"id": "pets/scan/100", "layout": "scan-over-a-third", "kind": "scan-not-reported", "file": "pets-scan-100.pdf", "page": 2}
+{"id": "pets/picture-with-text", "layout": "picture-with-text", "kind": "false-scan-warning", "file": "pets-picture-with-text.pdf", "page": 1}
+{"id": "pets/keep/same", "layout": "keep-pages", "kind": "approved-page-lost", "file": "pets-keep-same.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Part Two: Plus policy"}}
+{"id": "pets/keep/long-page-inserted", "layout": "keep-pages", "kind": "wrong-page-kept", "file": "pets-keep-long-page-inserted.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Part Two: Plus policy"}}
+{"id": "pets/keep/long-page-inserted/warning", "layout": "keep-pages", "kind": "change-not-reported", "file": "pets-keep-long-page-inserted.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Part Two: Plus policy"}}
+{"id": "pets/keep/short-page-inserted", "layout": "keep-pages", "kind": "wrong-page-kept", "file": "pets-keep-short-page-inserted.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Part Two: Plus policy"}}
+{"id": "pets/keep/short-page-inserted/warning", "layout": "keep-pages", "kind": "change-not-reported", "file": "pets-keep-short-page-inserted.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Part Two: Plus policy"}}
+{"id": "pets/keep/page-removed", "layout": "keep-pages", "kind": "wrong-page-kept", "file": "pets-keep-page-removed.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Part Two: Plus policy"}}
+{"id": "pets/keep/page-removed/warning", "layout": "keep-pages", "kind": "change-not-reported", "file": "pets-keep-page-removed.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Part Two: Plus policy"}}
+{"id": "pets/keep/divider-reworded", "layout": "keep-pages", "kind": "wrong-page-kept", "file": "pets-keep-divider-reworded.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Part Two: Plus policy"}}
+{"id": "pets/keep/divider-reworded/warning", "layout": "keep-pages", "kind": "change-not-reported", "file": "pets-keep-divider-reworded.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Part Two: Plus policy"}}
+{"id": "bikes/scan/25", "layout": "scan-under-a-third", "kind": "scan-not-reported", "file": "bikes-scan-25.pdf", "page": 2}
+{"id": "bikes/scan/31", "layout": "scan-under-a-third", "kind": "scan-not-reported", "file": "bikes-scan-31.pdf", "page": 2}
+{"id": "bikes/scan/34", "layout": "scan-over-a-third", "kind": "scan-not-reported", "file": "bikes-scan-34.pdf", "page": 2}
+{"id": "bikes/scan/40", "layout": "scan-over-a-third", "kind": "scan-not-reported", "file": "bikes-scan-40.pdf", "page": 2}
+{"id": "bikes/scan/60", "layout": "scan-over-a-third", "kind": "scan-not-reported", "file": "bikes-scan-60.pdf", "page": 2}
+{"id": "bikes/picture-with-text", "layout": "picture-with-text", "kind": "false-scan-warning", "file": "bikes-picture-with-text.pdf", "page": 1}
+{"id": "bikes/keep/same", "layout": "keep-pages", "kind": "approved-page-lost", "file": "bikes-keep-same.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Section 2: Touring bikes"}}
+{"id": "bikes/keep/long-page-inserted", "layout": "keep-pages", "kind": "wrong-page-kept", "file": "bikes-keep-long-page-inserted.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Section 2: Touring bikes"}}
+{"id": "bikes/keep/long-page-inserted/warning", "layout": "keep-pages", "kind": "change-not-reported", "file": "bikes-keep-long-page-inserted.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Section 2: Touring bikes"}}
+{"id": "bikes/keep/short-page-inserted", "layout": "keep-pages", "kind": "wrong-page-kept", "file": "bikes-keep-short-page-inserted.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Section 2: Touring bikes"}}
+{"id": "bikes/keep/short-page-inserted/warning", "layout": "keep-pages", "kind": "change-not-reported", "file": "bikes-keep-short-page-inserted.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Section 2: Touring bikes"}}
+{"id": "bikes/keep/page-removed", "layout": "keep-pages", "kind": "wrong-page-kept", "file": "bikes-keep-page-removed.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Section 2: Touring bikes"}}
+{"id": "bikes/keep/page-removed/warning", "layout": "keep-pages", "kind": "change-not-reported", "file": "bikes-keep-page-removed.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Section 2: Touring bikes"}}
+{"id": "bikes/keep/divider-reworded", "layout": "keep-pages", "kind": "wrong-page-kept", "file": "bikes-keep-divider-reworded.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Section 2: Touring bikes"}}
+{"id": "bikes/keep/divider-reworded/warning", "layout": "keep-pages", "kind": "change-not-reported", "file": "bikes-keep-divider-reworded.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Section 2: Touring bikes"}}
+{"id": "halls/scan/28", "layout": "scan-under-a-third", "kind": "scan-not-reported", "file": "halls-scan-28.pdf", "page": 2}
+{"id": "halls/scan/33", "layout": "scan-under-a-third", "kind": "scan-not-reported", "file": "halls-scan-33.pdf", "page": 2}
+{"id": "halls/scan/36", "layout": "scan-over-a-third", "kind": "scan-not-reported", "file": "halls-scan-36.pdf", "page": 2}
+{"id": "halls/scan/50", "layout": "scan-over-a-third", "kind": "scan-not-reported", "file": "halls-scan-50.pdf", "page": 2}
+{"id": "halls/picture-with-text", "layout": "picture-with-text", "kind": "false-scan-warning", "file": "halls-picture-with-text.pdf", "page": 1}
+{"id": "halls/keep/same", "layout": "keep-pages", "kind": "approved-page-lost", "file": "halls-keep-same.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Rates for guests"}}
+{"id": "halls/keep/long-page-inserted", "layout": "keep-pages", "kind": "wrong-page-kept", "file": "halls-keep-long-page-inserted.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Rates for guests"}}
+{"id": "halls/keep/long-page-inserted/warning", "layout": "keep-pages", "kind": "change-not-reported", "file": "halls-keep-long-page-inserted.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Rates for guests"}}
+{"id": "halls/keep/short-page-inserted", "layout": "keep-pages", "kind": "wrong-page-kept", "file": "halls-keep-short-page-inserted.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Rates for guests"}}
+{"id": "halls/keep/short-page-inserted/warning", "layout": "keep-pages", "kind": "change-not-reported", "file": "halls-keep-short-page-inserted.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Rates for guests"}}
+{"id": "halls/keep/page-removed", "layout": "keep-pages", "kind": "wrong-page-kept", "file": "halls-keep-page-removed.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Rates for guests"}}
+{"id": "halls/keep/page-removed/warning", "layout": "keep-pages", "kind": "change-not-reported", "file": "halls-keep-page-removed.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Rates for guests"}}
+{"id": "halls/keep/divider-reworded", "layout": "keep-pages", "kind": "wrong-page-kept", "file": "halls-keep-divider-reworded.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Rates for guests"}}
+{"id": "halls/keep/divider-reworded/warning", "layout": "keep-pages", "kind": "change-not-reported", "file": "halls-keep-divider-reworded.pdf", "page": 2, "keep": {"page": 2, "reason": "Checked: a divider", "text": "Rates for guests"}}

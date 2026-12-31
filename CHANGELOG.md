@@ -16,6 +16,13 @@ page.
 
 ## [Unreleased]
 
+### Internal
+
+- A test set that runs from a PDF file through `loadDocuments` to
+  `checkAnswer`, with real and made-up documents whose tables continue on the
+  next page, and a gate that blocks a release where it got worse. Its error
+  rates are on the [Benchmarks page](https://devilsdev.github.io/rag-pipeline-utils/docs/Benchmarks).
+
 ## [4.7.2] - 2026-12-31
 
 A patch release. No API is removed and no config needs to change. Some verdicts

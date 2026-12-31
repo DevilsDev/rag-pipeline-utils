@@ -92,6 +92,18 @@ jobs:
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The same for the whole way from a PDF file to checkAnswer. See
+      # benchmarks/pdf-answers/README.md.
+      - name: PDF to answer check is no worse than the last release
+        run: |
+          npm run pdf-answers:gate -- --release --package .
+          {
+            echo "## PDF to answer check error rates"
+            echo ""
+            npm run --silent pdf-answers -- report
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Verify package contents
         run: npm run verify:pack --if-present
 
