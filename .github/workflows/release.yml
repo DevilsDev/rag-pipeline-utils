@@ -78,6 +78,20 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Nothing is published if checkAnswer got worse on any kind of answer
+      # since the last release, or if this version's error rates (the held-out
+      # part included) weren't recorded for this code. Runs on the built
+      # package. See benchmarks/answer-check/README.md.
+      - name: Answer check is no worse than the last release
+        run: |
+          npm run answer-check:gate -- --release --package .
+          {
+            echo "## Answer check error rates"
+            echo ""
+            npm run --silent answer-check -- report
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Verify package contents
         run: npm run verify:pack --if-present
 

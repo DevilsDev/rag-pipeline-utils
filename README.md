@@ -24,10 +24,10 @@ Node.js 22+. CommonJS, ESM and TypeScript types out of the box. To ingest PDF or
 
 ## New in 4.7
 
-- **Swapped amounts are flagged.** When the policy says "140 euros in Germany and 190 euros in Switzerland", "Hotels in Switzerland are limited to 140 euros" is unsupported. An answer that passed on 4.6 can fail.
-- **More correct "not covered" answers pass** with `allowAbstention`: "The policy has nothing on partners." A wrong one passes too, so check `abstention.verdict`: see [Evaluation](https://devilsdev.github.io/rag-pipeline-utils/docs/Evaluation).
+- **Each amount is tied to its policy and coverage** (4.7.1). If the Standard policy covers theft up to 500 euros and water damage up to 900 euros, "The Standard policy covers water damage up to 500 euros" is unsupported, also when a heading or a Markdown table names the policy. An answer that passed on 4.7.0 can fail.
+- **A wrong "not covered" is flagged, and more correct ones pass** with `allowAbstention`. Some wrong ones still pass: the [error rates](https://devilsdev.github.io/rag-pipeline-utils/docs/Benchmarks) are published with each release.
 - **A scan hidden by its header is reported.** `ingest` lists a page when an image covers much of it and its only text is in the header or footer. The text is still indexed.
-- **4.6** marks PDF pages you kept (`kept: true`), tells blank pages from scans, and makes `dag.resume()` skip finished nodes and reject when a node fails. **4.5** added `keepPages`, and **4.4** the 50-character page floor: see the [changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#470---2026-12-31).
+- **4.6** marks PDF pages you kept (`kept: true`), tells blank pages from scans, and makes `dag.resume()` skip finished nodes and reject when a node fails. **4.5** added `keepPages`, and **4.4** the 50-character page floor: see the [changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md#471---2026-12-31).
 
 Upgrading from 3.x? 4.0 removed only what 3.x deprecated: [Upgrading to v4.0.0](https://devilsdev.github.io/rag-pipeline-utils/docs/Migration#upgrading-to-v400) · [Changelog](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/CHANGELOG.md)
 

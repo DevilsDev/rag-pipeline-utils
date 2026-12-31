@@ -188,8 +188,8 @@ Evaluate a test set from the command line with `rag-pipeline eval <dataset>`
 
 ## New in 4.7
 
-- **Swapped amounts are flagged**: giving Germany's hotel limit for Switzerland is unsupported when one source sentence states both. An answer that passed on 4.6 can fail. See [Evaluation](./Evaluation.md).
-- **More correct "not covered" answers pass** with `allowAbstention`. A wrong one passes too, so check `abstention.verdict`: see [Evaluation](./Evaluation.md).
+- **Each amount is tied to its policy and coverage** (4.7.1), also when a heading or a Markdown table names them. An answer that passed on 4.7.0 can fail. See [Evaluation](./Evaluation.md).
+- **A wrong "not covered" is flagged, and more correct ones pass** with `allowAbstention`. Some wrong ones still pass: see the error rates in [Benchmarks](./Benchmarks.md).
 - **A scan hidden by its header is reported**: `ingest` lists a page when an image covers much of it and its only text is in the header or footer. See the [CLI Reference](./CLI.md).
 - **4.6** marks the PDF pages you kept (`kept: true`), tells blank pages from scans, and makes `dag.resume()` skip finished nodes and reject when a node fails.
 - **4.5** added `ingest.keepPages` for short pages that are complete, and flags a number that belongs to something else in the sources. An answer that passed on 4.4 can fail. See [Evaluation](./Evaluation.md).

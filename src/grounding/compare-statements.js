@@ -1,0 +1,982 @@
+'use strict';
+
+/**
+ * Whether an answer says the right thing about the right thing. Both the
+ * answer and the sources are read into statements (statements.js), so an
+ * amount is compared with the policy, coverage or group it belongs to, also
+ * when a heading or a table column names it: "The Standard policy covers
+ * theft up to 900 euros" is wrong when 900 euros is Standard's limit for
+ * water damage and Premium's for theft.
+ */
+
+const {
+  withoutMarkers,
+  checkConditionConsistency,
+  splitSentences,
+  STOPWORDS,
+  computeSupportScore,
+  tokenize,
+} = require('../evaluate/scoring');
+const { sourceText, root } = require('./claim-words');
+const { SOURCE, saysGap } = require('./gap-sentence');
+const { readable } = require('./layouts');
+const {
+  readStatements,
+  withPeriods,
+  comparable,
+  plain,
+  wordsOf,
+  clashes,
+  GENERIC,
+  NEGATION,
+  DENIAL,
+} = require('./statements');
+
+// Metadata that says what a whole chunk is about
+const TITLE_KEYS = ['title', 'heading', 'section', 'headings'];
+
+/** The titles a source's metadata gives it. */
+function titlesOf(source) {
+  const metadata =
+    (source && typeof source === 'object' && source.metadata) || {};
+  return TITLE_KEYS.flatMap((key) => metadata[key]).filter(
+    (value) =>
+      typeof value === 'string' && value.length > 0 && value.length <= 120,
+  );
+}
+
+// A source is read once, not once per claim
+const readOnce = new WeakMap();
+
+/** The statements of a source. */
+function statementsOf(source) {
+  const text = sourceText(source);
+  if (!source || typeof source !== 'object') return readStatements(text);
+  const cached = readOnce.get(source);
+  if (cached && cached.text === text) return cached.statements;
+  const statements = readStatements(text, titlesOf(source));
+  readOnce.set(source, { text, statements });
+  return statements;
+}
+
+/** The statements of all sources, each with the position of its source. */
+function allStatements(sources) {
+  return (sources || []).flatMap((source, index) =>
+    statementsOf(source).map((statement) => ({ statement, index })),
+  );
+}
+
+// The words for columns named after a time (periodOf in statements.js)
+const PERIODS = 'hourno dayno nightno weekno monthno quarterno yearno'.split(
+  ' ',
+);
+
+const HOW_OFTEN =
+  /^[\s*•_-]*(?:how\s+often|frequency|times|intake|schedule|taken)\b[^:]{0,30}:/i;
+/**
+ * Whether a number of times goes with the amount before it: "250 mg three
+ * times a day", also in the next cell of a row. Not "costs 3 euros and runs
+ * four times a day".
+ */
+function isTaken(dose, times) {
+  const [a, b] = [dose.statement, times.statement];
+  if (dose.index !== times.index) return false;
+  if (a.cell || b.cell) {
+    return Boolean(a.cell && b.cell) && a.own.join() === b.own.join();
+  }
+  if (a.text !== b.text) {
+    // "Single dose: 30 mg", and "How often: three times daily" under it
+    const [above, over] = [a, b].map((s) =>
+      s.sure.filter((w) => !s.own.includes(w)).join(),
+    );
+    return above !== '' && above === over && HOW_OFTEN.test(b.text);
+  }
+  // "3,000 mg" is written "3000" in an amount
+  const text = plain(a.text).replace(/(\d),(?=\d{3}\b)/g, '$1');
+  const from = text.search(new RegExp(`(?<![\\d.])${a.amount.value}(?![\\d])`));
+  const to = text.indexOf('timesper', Math.max(from, 0));
+  return (
+    from >= 0 &&
+    to > 0 &&
+    !/;|\b(?:and|but|while)\b/i.test(text.slice(from, to))
+  );
+}
+
+// Every sentence of an answer is compared with the same sources
+const indexed = new WeakMap();
+
+/**
+ * The statements of the sources, with what finds them: by amount, and by
+ * each word they are surely about.
+ */
+function indexOf(sources) {
+  const list = Array.isArray(sources) ? sources : [];
+  const read = list.map(statementsOf);
+  const cached = indexed.get(list);
+  if (
+    cached &&
+    cached.read.length === read.length &&
+    cached.read.every((r, i) => r === read[i])
+  ) {
+    return cached;
+  }
+  const all = allStatements(list);
+  const byValue = new Map();
+  const byWord = new Map();
+  const vocabulary = new Set();
+  const add = (map, key, item) => {
+    const held = map.get(key);
+    if (held) held.push(item);
+    else map.set(key, [item]);
+  };
+  for (const item of all) {
+    const { amount, sure, maybe } = item.statement;
+    for (const word of maybe) vocabulary.add(word);
+    if (amount) add(byValue, amount.value, item);
+    for (const word of sure) add(byWord, word, item);
+  }
+  // "5 mg twice a day" is 10 mg a day
+  const totals = [];
+  const doses = new Map();
+  let before = null;
+  all.forEach((item) => {
+    const { amount: times, sure } = item.statement;
+    const dose = before;
+    if (times) before = item;
+    if (!times || !/^timesper/.test(times.unit || '') || !dose) return;
+    const { amount } = dose.statement;
+    const total = amount && Number(amount.value) * Number(times.value);
+    if (
+      Number(times.value) > 1 &&
+      total > 0 &&
+      sure.length > 0 &&
+      isTaken(dose, item)
+    ) {
+      doses.set(dose.statement, times.unit.slice('timesper'.length));
+      totals.push({
+        ...item,
+        per: times.unit.slice('timesper'.length),
+        statement: {
+          ...dose.statement,
+          amount: { ...amount, value: String(+total.toFixed(4)) },
+        },
+      });
+    }
+  });
+  const durations = all.filter(
+    ({ statement: { amount } }) => amount && amount.unit in HOURS,
+  );
+  const index = {
+    read,
+    all,
+    byValue,
+    byWord,
+    durations,
+    vocabulary,
+    totals,
+    doses,
+    periods: PERIODS.filter((word) =>
+      (byWord.get(word) || []).some(({ statement: s }) => s.cell || s.period),
+    ),
+    names: namesOf(list),
+  };
+  indexed.set(list, index);
+  return index;
+}
+
+// "the Basic tariff", "in the Beta trial". Not "Moore helped"
+const NAMED = new RegExp(
+  `(?<=[\\p{Ll}\\d,;:]\\s)(\\p{Lu}[\\p{L}\\d]+)\\s+((?:${[
+    'polic(?:y|ie)|plan|tariff|contract|package|scheme|subscription|membership',
+    'account|card|ticket|fare|pass|licen[cs]e|edition|version|model|option|tier',
+    'level|class|categor(?:y|ie)|group|zone|region|district|area|branch|office',
+    'store|shop|campus|site|building|wing|hall|room|suite|ward|pool|route|line',
+    'trail|trial|study|arm|cohort|course|programme|program|fund|loan|visa|team',
+  ].join('|')})(?:e?s)?)\\b`,
+  'gu',
+);
+
+/** The names that stand before one noun: "tariff" of "Basic" and "Flex". */
+function namesOf(sources) {
+  const names = new Map();
+  for (const source of sources) {
+    for (const [, name, noun] of sourceText(source).matchAll(NAMED)) {
+      const kind = root(noun);
+      if (GENERIC.has(kind)) continue;
+      const word = root(name.toLowerCase());
+      if (!names.has(word)) names.set(word, new Set());
+      names.get(word).add(kind);
+    }
+  }
+  return names;
+}
+
+/**
+ * The statement that gives a claim's amount for another thing of the same
+ * kind: "The Basic tariff has a monthly charge of 10 euros", when only the
+ * Flex tariff has. Null unless all statements with the amount do.
+ */
+function rival(words, giving, { names }) {
+  if (giving.length === 0) return null;
+  const others = giving.every(({ statement: { sure, maybe } }) => {
+    // "tier 1" for "tier 2"
+    if (
+      clashes(
+        words.filter((w) => !maybe.includes(w)),
+        sure.filter((w) => !words.includes(w)),
+      )
+    ) {
+      return true;
+    }
+    return words.some(
+      (word) =>
+        names.has(word) &&
+        !maybe.includes(word) &&
+        sure.some(
+          (w) =>
+            w !== word &&
+            !words.includes(w) &&
+            names.has(w) &&
+            [...names.get(w)].some((kind) => names.get(word).has(kind)),
+        ),
+    );
+  });
+  return others ? giving[0] : null;
+}
+
+/** The statements surely about at least `count` of these words. */
+function aboutMost(words, count, byWord) {
+  const lists = words
+    .map((w) => byWord.get(w) || [])
+    .sort((a, b) => a.length - b.length)
+    // One of these holds any statement with that many of the words
+    .slice(0, words.length - count + 1);
+  return [...new Set(lists.flat())];
+}
+
+/**
+ * A text without the sentences that only say what the sources lack: "There
+ * is nothing about weekend delivery." isn't what the next one is about.
+ */
+function withoutGaps(text) {
+  const gaps = splitSentences(text).filter(
+    (s) => saysGap(s) && !/[;:–—]|\b(?:but|though|although|only)\b/i.test(s),
+  );
+  return gaps.reduce((rest, gap) => rest.replace(gap, ''), text);
+}
+
+/** The statements of a claim, read after the text that leads up to it. */
+function claimStatements(claim, before) {
+  const alone = readStatements(claim);
+  if (!before) return alone;
+  if (!alone.some((s) => s.amount !== null || s.denies)) return alone;
+  const whole = readStatements(`${withoutGaps(before)}${claim}`).slice(
+    -alone.length,
+  );
+  // The claim's own statements, unless the text before it changes how it is
+  // read
+  return whole.length === alone.length &&
+    whole.every(
+      (s, i) =>
+        (s.amount && s.amount.value) ===
+        (alone[i].amount && alone[i].amount.value),
+    )
+    ? whole
+    : alone;
+}
+
+// Share of a claim's words a statement must have to support it, as for a
+// whole source (CitationTracker's similarityThreshold)
+const MIN_SUPPORT = 0.5;
+
+// Most amounts of one sentence that are compared
+const MAX_AMOUNTS = 60;
+
+// Share of a claim's words the other amount's statement must have
+const MOSTLY = 2 / 3;
+
+const same = (a, b) => a.value === b.value && comparable(a, b);
+
+const HOURS = {
+  minute: 1 / 60,
+  hour: 1,
+  day: 24,
+  week: 168,
+  month: 730,
+  year: 8760,
+};
+const TIME_UNITS = Object.keys(HOURS);
+const MONEY = new Set(['euro', 'dollar', 'pound', 'cent']);
+// "20 cents" is another amount than "1 euro"
+const HUNDREDTHS = { cent: ['euro', 'dollar'], pence: ['pound'] };
+const smaller = (a, b) => (HUNDREDTHS[a.unit] || []).includes(b.unit);
+const hours = (a) => Number(a.value) * HOURS[a.unit];
+
+/** Whether two lengths of time are equal, near enough: a month, 30 days. */
+const sameTime = (a, b) =>
+  a.unit in HOURS &&
+  b.unit in HOURS &&
+  Math.abs(hours(a) - hours(b)) <= 0.05 * Math.max(hours(a), hours(b));
+
+/** Whether an amount is another answer to the same "how much?". */
+function differs(a, b) {
+  if (a.unit === b.unit) return a.value !== b.value;
+  if (a.unit === null && a.of) return a.of === b.unit && a.value !== b.value;
+  if (b.unit === null && b.of) return b.of === a.unit && a.value !== b.value;
+  if (a.unit === 'free') return MONEY.has(b.unit) && b.value !== '0';
+  if (smaller(a, b)) return Number(a.value) !== Number(b.value) * 100;
+  if (smaller(b, a)) return Number(b.value) !== Number(a.value) * 100;
+  // Weeks and months, but not days and years, answer the same question
+  return (
+    a.unit in HOURS &&
+    b.unit in HOURS &&
+    (Math.abs(TIME_UNITS.indexOf(a.unit) - TIME_UNITS.indexOf(b.unit)) === 1 ||
+      (HOURS[a.unit] <= 24 && HOURS[b.unit] <= 24)) &&
+    !sameTime(a, b)
+  );
+}
+
+const specific = (words) => [...words].filter((word) => !GENERIC.has(word));
+
+// What a name is a name of: a "Standard" column is "the Standard policy"
+const KINDS = new Set(
+  (
+    'policy plan tariff contract package scheme insurance warranty option ' +
+    'customer employee staff member rule case period per'
+  ).split(' '),
+);
+/** Words a source leaves out without saying anything else. */
+const unnamed = (word, vocabulary) => KINDS.has(word) && !vocabulary.has(word);
+
+// "Nova 8 Max" is not "Nova 8" (statements.js writes "maxvariant")
+const isVariant = (word) => word.endsWith('variant');
+
+const AT_LEAST = /\b(?:at least|minimum|no less than|not less than)\b/i;
+const AT_MOST =
+  /\b(?:at most|up to|maximum|max|no more than|not more than|limit(?:ed)?|capped)\b/i;
+/** Whether one text gives a lower bound and the other an upper one. */
+const boundsClash = (a, b) =>
+  (AT_LEAST.test(a) && AT_MOST.test(b) && !AT_LEAST.test(b)) ||
+  (AT_LEAST.test(b) && AT_MOST.test(a) && !AT_LEAST.test(a));
+
+// "They only cover grants, such as …": the kind of thing the documents are
+// about, which their rules needn't repeat
+const ABOUT_SOURCES = new RegExp(
+  `^\\W*(?:they|these|those|it|${SOURCE})\\s+(?:(?:only|mainly|mostly|just)\\s+)?(?:(?:cover|describe|discuss|address|explain|list)(?:e?s)?|(?:deal|deals)\\s+(?:only\\s+)?with|talks?\\s+(?:only\\s+)?about|focus(?:es)?\\s+(?:only\\s+)?on|(?:are|is)\\s+(?:only\\s+|mainly\\s+)?about)\\s+`,
+  'i',
+);
+const KIND_OF_THING =
+  /^([^,;:()\d]{2,60}?)(?:(,?\s+(?:such\s+as|for\s+example|for\s+instance|e\.g\.|like|namely)[,:]?\s)|\s*(\()|[,;:]\s+(?:and\s+|where\s+)?|\s+(?=(?:for|on|of|with|in|under)\s))/i;
+
+/**
+ * What a sentence says after the kind of thing it says the documents cover,
+ * and whether the rest is an example of that kind. Null for other sentences.
+ */
+function afterKind(claim) {
+  const lead = ABOUT_SOURCES.exec(claim);
+  if (!lead) return null;
+  const said = claim.slice(lead[0].length);
+  const kind = KIND_OF_THING.exec(said);
+  if (!kind) return null;
+  const rest = said.slice(kind[0].length);
+  return {
+    // "They cover travel (meals up to 30 euros) and remote work."
+    rest: kind[3] ? rest.replace(/\).*$/su, '') : rest,
+    example: Boolean(kind[2]),
+  };
+}
+
+/**
+ * Compares a claim with what the sources state.
+ *
+ * - `misplaced`: an amount the sources give only for something else, while
+ *   they give another amount, or none, for what the claim names.
+ * - `contradicted`: the claim says something isn't covered, and a source
+ *   statement covers all it names.
+ * - `supportedBy`: positions of the sources whose statements, read with
+ *   their headings and columns, say what the claim says; null when they
+ *   don't. `score`: the share of its words they have.
+ *
+ * It decides nothing (all null) when the statements don't settle it.
+ *
+ * @param {string} claim - One sentence of an answer
+ * @param {Array<string|Object>} sources
+ * @param {Object} [options]
+ * @param {string} [options.before] - The answer's text before the claim
+ * @param {string|Object} [options.answerText] - The whole answer, for a
+ *   condition that it keeps in another sentence
+ * @param {boolean} [options.conditionCheck=true]
+ * @returns {{misplaced: {value: string, unit: string, sourceSentence: string}|null, contradicted: {sourceSentence: string}|null, confirmed: boolean, possible: boolean, supportedBy: number[]|null, score?: number, dropsCondition?: boolean}}
+ *   `confirmed`: the sources state every amount for all that the claim ties
+ *   it to. `possible`: they may, by words that a sentence leaves open.
+ *   `dropsCondition`: it leaves out a condition that comes with an amount
+ */
+function compareStatements(claim, sources, options) {
+  const whole = compareClaim(claim, sources, options);
+  if (whole.misplaced || whole.confirmed || whole.contradicted) return whole;
+  const about = afterKind(String(claim || ''));
+  if (!about) return whole;
+  const rest = compareClaim(about.rest, sources, options);
+  return rest.misplaced || (about.example && rest.confirmed) ? rest : whole;
+}
+
+/** compareStatements for a claim as it is written. */
+function compareClaim(
+  claim,
+  sources,
+  { before, answerText, conditionCheck = true } = {},
+) {
+  const none = {
+    misplaced: null,
+    contradicted: null,
+    confirmed: false,
+    possible: false,
+    supportedBy: null,
+  };
+  const text = withoutMarkers(String(claim || ''));
+  const denies = DENIAL.test(text);
+  const index = indexOf(sources);
+  const read = claimStatements(withPeriods(text, index.periods), before);
+  const amounts = read.filter((s) => s.amount !== null);
+  if (index.all.length === 0) return none;
+  if (amounts.length === 0) {
+    return {
+      ...none,
+      ...(denies
+        ? compareDenial(text, read, index)
+        : compareGrant(text, read, index)),
+    };
+  }
+  // A long list of amounts isn't told apart
+  if (amounts.length > MAX_AMOUNTS) return none;
+
+  const { byValue, byWord, durations, vocabulary } = index;
+  // "10 mg a day in total", not "10 mg once a day"
+  const inTotal = /\b(?:in\s+total|altogether|in\s+all)\b/i.test(text);
+  const often = amounts.some((s) => /^timesper/.test(s.amount.unit || ''));
+  const isPer = (per) =>
+    new RegExp(
+      `\\b(?:a|per|each|every)\\s+${per}\\b|\\b${ADVERB[per] || per}\\b`,
+      'i',
+    ).test(text);
+  const totalsPer =
+    often && !inTotal ? [] : index.totals.filter(({ per }) => isPer(per));
+  // "250 mg a day", when 250 mg is one of the day's three doses
+  const oneOf = (s) =>
+    !often &&
+    index.doses.has(s.statement) &&
+    amounts.filter((a) => a.amount.unit === s.statement.amount.unit).length ===
+      1 &&
+    isPer(index.doses.get(s.statement)) &&
+    !/\b(?:each\s+time|at\s+a\s+time|(?:per|each|single)\s+(?:dose|time))\b/i.test(
+      text,
+    );
+  let confirmed = true;
+  let possible = true;
+  const used = [];
+  for (const { amount: stated, sure, maybe } of amounts) {
+    const words = specific(sure).filter((word) => vocabulary.has(word));
+    // "Fires rose from 412 to 455": a number of fires
+    const counted =
+      stated.unit === null && !stated.of
+        ? (byValue.get(stated.value) || []).find(
+            ({ statement: { amount: a } }) =>
+              a.counted && words.includes(root(a.unit)),
+          )
+        : undefined;
+    const amount = counted
+      ? { ...stated, of: counted.statement.amount.unit, stated: true }
+      : stated;
+    const given = [
+      ...(byValue.get(amount.value) || []).filter((s) =>
+        same(s.statement.amount, amount),
+      ),
+      ...durations.filter(
+        (s) =>
+          s.statement.amount.unit !== amount.unit &&
+          sameTime(s.statement.amount, amount),
+      ),
+      ...totalsPer.filter((s) => same(s.statement.amount, amount)),
+    ];
+    // An amount of the "Nova 8 Max" isn't one of the "Nova 8", when the
+    // sources have both
+    const another = ({ statement }) =>
+      statement.sure.some((w) => isVariant(w) && !maybe.includes(w));
+    const dose = given.find(
+      (s) =>
+        oneOf(s) &&
+        words.length > 0 &&
+        words.every((w) => s.statement.sure.includes(w) || DAILY.has(w)),
+    );
+    if (
+      dose &&
+      !given.some(
+        (s) => !oneOf(s) && words.every((w) => s.statement.maybe.includes(w)),
+      )
+    ) {
+      return {
+        ...none,
+        misplaced: {
+          value: amount.value,
+          unit: amount.unit,
+          sourceSentence: dose.statement.text,
+        },
+      };
+    }
+    const giving =
+      given.some(another) &&
+      aboutMost(words, words.length, byWord).some(
+        (s) => words.every((w) => s.statement.sure.includes(w)) && !another(s),
+      )
+        ? given.filter((s) => !another(s))
+        : given;
+    const holding =
+      words.length > (amount.unit === null ? 1 : 0)
+        ? giving.filter((s) => words.every((w) => s.statement.sure.includes(w)))
+        : [];
+    const extra = ({ statement }) =>
+      specific(statement.own).some((w) => !maybe.includes(w));
+    // "Overtime is paid at 200 percent" leaves out "on Sundays", and another
+    // amount is given for overtime as such
+    const partial =
+      holding.length > 0 &&
+      holding.every(extra) &&
+      aboutMost(words, words.length, byWord).some(
+        (s) =>
+          s.statement.amount &&
+          differs(s.statement.amount, amount) &&
+          words.every((w) => s.statement.sure.includes(w)) &&
+          !extra(s),
+      );
+    if (holding.length > 0 && !partial) used.push({ ...holding[0], amount });
+    else confirmed = false;
+    if (
+      partial ||
+      !giving.some((s) => words.every((w) => s.statement.maybe.includes(w)))
+    ) {
+      possible = false;
+    }
+    // A number without a unit ("open from 9 to 5") says little: only when
+    // enough else is named
+    if (words.length === 0) continue;
+    if (amount.unit === null && (words.length < 2 || !amount.stated)) continue;
+    const most = Math.ceil(words.length * MOSTLY);
+    const about = aboutMost(words, most, byWord);
+    const held = giving.map((s) =>
+      words.filter((w) => s.statement.maybe.includes(w)),
+    );
+    const fewer = (common, may = []) =>
+      held.every(
+        (own) =>
+          own.length <
+            words.filter((w) => common.includes(w) || may.includes(w)).length &&
+          own.every((w) => common.includes(w) || may.includes(w)),
+      );
+    const other =
+      about.find(({ statement }) => {
+        const given = statement.amount;
+        // "Guest visits: 8", and "1 guest visit"
+        const counts =
+          given &&
+          given.counted &&
+          amount.unit === null &&
+          words.includes(root(amount.of || '')) &&
+          words.includes(root(given.unit)) &&
+          statement.sure.includes(root(amount.of)) &&
+          given.value !== amount.value;
+        if (!given || !(counts || differs(given, amount))) return false;
+        if (another({ statement })) return false;
+        const common = words.filter((w) => statement.sure.includes(w));
+        return (
+          // No source gives the amount: only a statement on all of it
+          common.length >= (giving.length > 0 ? most : words.length) &&
+          fewer(common, statement.maybe)
+        );
+      }) ||
+      // "Storm damage: not covered", for an answer that gives a limit
+      about.find(
+        ({ statement }) =>
+          statement.denies &&
+          words.length > 1 &&
+          words.every((w) => statement.sure.includes(w)) &&
+          // Not "theft abroad is not covered", for an answer on theft
+          specific(statement.own).every((w) => words.includes(w)) &&
+          fewer(words),
+      );
+    const mistaken =
+      other ||
+      longerName(text, words, amount, holding, giving, about) ||
+      shorterName(text, words, maybe, amount, given, index, sources) ||
+      rival(words, giving, index) ||
+      (amounts.length === 1 &&
+        outdone(text, words, amount, holding, index, sources)) ||
+      byKind(words, sure, amount, giving, byWord);
+    if (mistaken) {
+      return {
+        ...none,
+        misplaced: {
+          value: amount.value,
+          unit: amount.unit,
+          sourceSentence: mistaken.statement.text,
+        },
+      };
+    }
+  }
+  if (!confirmed) return { ...none, possible };
+  return {
+    ...none,
+    confirmed,
+    possible,
+    ...supportOf(text, used, vocabulary, {
+      conditionCheck,
+      answerText,
+    }),
+  };
+}
+
+// "Business Basic", "VK-20": a name, and what can make it a longer one
+const NAME =
+  /(?<![\p{L}\p{N}])\p{Lu}[\p{L}\p{N}]*(?:[ -](?:\p{Lu}|\d)[\p{L}\p{N}]*)*/gu;
+
+/** The sources as statements.js reads them, with their titles. */
+const namedTexts = (sources) =>
+  (sources || []).map((source) =>
+    [...titlesOf(source), readable(sourceText(source))].join('\n'),
+  );
+
+// "The total daily dose": how a total is named
+const DAILY = new Set(
+  'total daily weekly monthly overall dose amount'.split(' ').map(root),
+);
+const TAKE = root('take');
+const ADVERB = { day: 'daily', week: 'weekly', month: 'monthly' };
+
+// "the most expensive", but not "the second highest" or "one of the longest"
+const SUPERLATIVE =
+  /(?<!\b(?:second|third|among|of|next)(?:\s+the|\s+our)?[\s-]+)\b(?:(most\s+expensive|dearest|priciest|costliest|highest|largest|biggest|greatest|longest|heaviest|tallest)|(cheapest|least\s+expensive|lowest|smallest|shortest|lightest))\b/i;
+
+/**
+ * The amount that shows another thing is the most or the least: "The city
+ * bike is the most expensive for a day, at 18 euros", when the same column
+ * says 45 euros for the e-bike. Only between cells of a column, entries of
+ * a list, entries with the same label under other headings, and sentences
+ * built alike.
+ */
+function outdone(text, words, amount, holding, index, sources) {
+  const { all: peers, vocabulary } = index;
+  const extreme = SUPERLATIVE.exec(text);
+  if (!extreme || amount.unit === null || NEGATION.test(plain(text))) {
+    return undefined;
+  }
+  // All the claim names, also away from the amount: "The Birk is 18 km, which
+  // makes it the longest of the Northern routes"
+  const named = specific(wordsOf(plain(text)));
+  const said = named.filter((w) => vocabulary.has(w));
+  // A heading that names the group, but that no statement took up
+  const unread = named.filter((w) => !vocabulary.has(w));
+  if (
+    unread.length > 0 &&
+    namedTexts(sources).some((source) => {
+      const written = new Set(wordsOf(plain(source)));
+      return unread.some((w) => written.has(w));
+    })
+  ) {
+    return undefined;
+  }
+  const more = extreme[1] ? 1 : -1;
+  const inherited = (s) => s.sure.filter((w) => !s.own.includes(w));
+  const sameWords = (a, b) =>
+    a.every((w) => b.includes(w)) && b.every((w) => a.includes(w));
+  let better;
+  for (const { statement } of holding) {
+    const { own, sure, cell, text: sentence } = statement;
+    // A "Highest" column: "The highest temperature in Oslo was 29 °C."
+    if (wordsOf(extreme[0]).some((w) => sure.includes(w))) return undefined;
+    const others = peers.filter(
+      ({ statement: s }) =>
+        s.amount &&
+        s.amount.unit === amount.unit &&
+        Boolean(s.cell) === Boolean(cell) &&
+        !words.every((w) => s.sure.includes(w)),
+    );
+    const above = inherited(statement);
+    // "Rental" under "Kayak" and under "Canoe"
+    const byHeading = others.filter(
+      ({ statement: s }) => !cell && above.length > 0 && sameWords(s.own, own),
+    );
+    let alike = byHeading;
+    if (byHeading.length === 0) {
+      alike = others.filter(({ statement: s }) =>
+        cell || above.length > 0
+          ? // Not a name that ends in the header: "Two-room flat" under "Flat"
+            above.every((w) => s.sure.includes(w)) &&
+            inherited(s).every((w) => sure.includes(w))
+          : s.text === sentence ||
+            (s.sure.length === sure.length &&
+              s.sure.some((w) => sure.includes(w))),
+      );
+    }
+    // "The city bike" is compared with the other bikes, if there are any
+    const shared = ({ statement: s }) =>
+      said.filter((w) => s.sure.includes(w)).length;
+    const closest = Math.max(0, ...alike.map(shared));
+    better = alike.find(
+      (s) =>
+        shared(s) === closest &&
+        (Number(s.statement.amount.value) - Number(amount.value)) * more > 0,
+    );
+    if (!better) return undefined;
+  }
+  return better;
+}
+
+/** The words that follow one of a text's names in the sources' names. */
+function longerBy(claim, sources) {
+  const longer = new Set();
+  const texts = namedTexts(sources);
+  for (const [whole] of claim.matchAll(NAME)) {
+    const name = whole.replace(/^(?:The|An?|For|In|On|With|Our|Your)[ ]/, '');
+    if (name.length < 3 || STOPWORDS.has(name.toLowerCase())) continue;
+    const start = new RegExp(
+      `(?<![\\p{L}\\p{N}])${name}[ _-](\\p{Lu}[\\p{L}\\p{N}]*)`,
+      'gu',
+    );
+    for (const text of texts) {
+      for (const [, next] of text.matchAll(start)) {
+        for (const word of wordsOf(plain(next))) longer.add(word);
+        longer.add(`${next.toLowerCase()}variant`);
+        // "Route 7 Night costs…"
+        longer.add(`${next.toLowerCase()}no`);
+        longer.add(root(`${next.toLowerCase()}name`));
+      }
+    }
+  }
+  return longer;
+}
+
+/**
+ * The statement on the thing itself, when the claim's amount is only given
+ * for things whose longer names start with its name: "Business Basic Plus"
+ * for "Business Basic".
+ */
+function shorterName(claim, words, maybe, amount, given, index, sources) {
+  const holding = given.filter((s) =>
+    words.every((w) => s.statement.sure.includes(w)),
+  );
+  if (holding.length === 0) return undefined;
+  const others = aboutMost(words, words.length, index.byWord).filter(
+    ({ statement }) =>
+      statement.amount &&
+      differs(statement.amount, amount) &&
+      words.every((w) => statement.sure.includes(w)),
+  );
+  if (others.length === 0) return undefined;
+  const longer = longerBy(claim, sources);
+  // "Vela Plus 2" too, when "Vela Plus" is one
+  const makesLonger = (w) =>
+    longer.has(w) ||
+    (/no\d+$/.test(w) && [...longer].some((l) => w.startsWith(l)));
+  const isLonger = ({ statement }) =>
+    statement.sure.some((w) => makesLonger(w) && !maybe.includes(w));
+  // "The Route 9 and the Route 9 Night both cost…" is on both
+  const alsoShort = ({ statement: { sure } }) =>
+    words.some((w) => !longer.has(w) && sure.includes(`${w}twice`));
+  return holding.every(isLonger)
+    ? others.find((s) => !isLonger(s) || alsoShort(s))
+    : undefined;
+}
+
+/**
+ * The statement on the thing itself, when the claim's amount is only given
+ * for the thing with a shorter name: "Route 7" for "Route 7 Night".
+ */
+function longerName(claim, words, amount, holding, giving, about) {
+  if (holding.length > 0 || giving.length === 0) return undefined;
+  const names = [...claim.matchAll(NAME)].map(([name]) => wordsOf(plain(name)));
+  const shorter = giving.every(({ statement: { sure } }) =>
+    words.every(
+      (word) =>
+        sure.includes(word) ||
+        names.some((n) => n.includes(word) && n.some((w) => sure.includes(w))),
+    ),
+  );
+  if (!shorter) return undefined;
+  return about.find(
+    ({ statement }) =>
+      statement.amount &&
+      differs(statement.amount, amount) &&
+      words.every((w) => statement.sure.includes(w)),
+  );
+}
+
+// General words that can still tell two amounts of one thing apart: "the
+// rate for Class I", beside its surcharge
+const TELLING = new Set(
+  'rate limit price charge refund value grant amount cost cap guide source'
+    .split(' ')
+    .map(root),
+);
+
+/** The statement on the same thing and kind of amount as a claim's. */
+function byKind(words, sure, amount, giving, byWord) {
+  const kinds = [...sure].filter((w) => TELLING.has(w));
+  if (kinds.length === 0 || giving.length === 0) return undefined;
+  const told = giving.every(
+    ({ statement }) =>
+      kinds.some((k) => !statement.maybe.includes(k)) &&
+      specific(statement.sure).some((w) => !sure.includes(w)),
+  );
+  if (!told) return undefined;
+  return aboutMost(words, words.length, byWord).find(
+    ({ statement }) =>
+      statement.amount &&
+      differs(statement.amount, amount) &&
+      [...words, ...kinds].every((w) => statement.sure.includes(w)) &&
+      specific(statement.own).every((w) => sure.includes(w)),
+  );
+}
+
+// "…, according to the documents", "Based on the table, …"
+const ACCORDING = new RegExp(
+  `\\b(?:according\\s+to|based\\s+on|as\\s+(?:stated|listed|shown|given|described)\\s+(?:in|by))\\s+${SOURCE}\\b`,
+  'gi',
+);
+
+/**
+ * The sources of the statements that support a claim with amounts, or null
+ * when the claim says more than they do, or drops a condition of theirs.
+ */
+function supportOf(text, used, vocabulary, { conditionCheck, answerText }) {
+  if (NEGATION.test(plain(text)) || used.some((u) => u.statement.negated))
+    return null;
+  const held = new Set(used.flatMap((u) => [...u.statement.maybe]));
+  const said = specific(wordsOf(plain(text).replace(ACCORDING, ' '))).filter(
+    // What is counted is part of the amount ("six classes")
+    (w) => !used.some((u) => u.amount.unit === w || (u.per && DAILY.has(w))),
+  );
+  const sourceSentences = used.map((u) => u.statement.text);
+  if (sourceSentences.some((s) => boundsClash(text, s))) return null;
+  if (
+    conditionCheck &&
+    !checkConditionConsistency(text, sourceSentences.join(' '), answerText)
+      .consistent
+  ) {
+    return { supportedBy: null, dropsCondition: true };
+  }
+  const supportedBy = [...new Set(used.map((u) => u.index))];
+  if (said.every((w) => held.has(w) || unnamed(w, vocabulary))) {
+    return { supportedBy, score: 1 };
+  }
+  // Other words count as they do against a whole source
+  const read = used.map(
+    (u) => `${u.statement.sure.join(' ')} ${u.statement.text}`,
+  );
+  const all = [...new Set(wordsOf(plain(text)))].filter(
+    (w) => !used.some((u) => u.per && (DAILY.has(w) || w === TAKE)),
+  );
+  const score = Math.max(
+    computeSupportScore(tokenize(text), new Set(tokenize(read.join(' ')))),
+    // "Class II" is one word there
+    all.length > 0 ? all.filter((w) => held.has(w)).length / all.length : 0,
+  );
+  return score >= MIN_SUPPORT ? { supportedBy, score } : null;
+}
+
+// What says that something is covered, allowed, given or advised
+const GRANTS = [
+  /\b(?:cover|includ|insur|reimburs)\w*/i,
+  /\b(?:allow|permit)\w*/i,
+  /\b(?:available|provided|offered)\b/i,
+  /\brecommend\w*/i,
+];
+
+/** A claim that something is covered, against what the sources rule out. */
+function compareGrant(text, read, { all, byWord, vocabulary }) {
+  if (NEGATION.test(plain(text)) || /\?\s*$/.test(text)) return {};
+  const grant = GRANTS.find((pattern) => pattern.test(text));
+  if (!grant) return {};
+  const words = specific([
+    ...wordsOf(plain(text)),
+    ...read.flatMap((s) => [...s.sure]),
+  ]);
+  const said = [...new Set(words)].filter((w) => !unnamed(w, vocabulary));
+  if (said.length === 0) return {};
+  // The title of the only document is what every statement is about
+  const everywhere = (word) =>
+    all.every(({ statement }) => statement.sure.includes(word));
+  const denial = aboutMost(said, 1, byWord).find(({ statement }) => {
+    const about = specific(statement.sure).filter(
+      (w) => !unnamed(w, vocabulary),
+    );
+    return (
+      statement.denies &&
+      (statement.cell || grant.test(statement.text)) &&
+      about.length > 0 &&
+      about.some((w) => said.includes(w)) &&
+      // "Not allowed without approval" allows it with approval
+      !/\b(?:without|unless|until|except|only|whereas)\b/i.test(
+        statement.text,
+      ) &&
+      about.every(
+        (w) =>
+          said.includes(w) || (everywhere(w) && !statement.own.includes(w)),
+      )
+    );
+  });
+  if (!denial) return {};
+  const granted = all.some(
+    ({ statement }) =>
+      !statement.negated &&
+      (statement.holds || grant.test(statement.text)) &&
+      said.every((w) => !vocabulary.has(w) || statement.sure.includes(w)),
+  );
+  return granted
+    ? {}
+    : { contradicted: { sourceSentence: denial.statement.text } };
+}
+
+/** A claim that something isn't covered, against what the sources cover. */
+function compareDenial(text, read, { all, byWord, vocabulary }) {
+  const said = [...new Set(specific(wordsOf(plain(text))))];
+  // The heading or policy the answer named before
+  const lead = specific(read.flatMap((s) => [...s.sure]));
+  const words = [...new Set([...said, ...lead])].filter(
+    (w) => !unnamed(w, vocabulary),
+  );
+  if (words.length === 0) return {};
+  if (words.some((w) => !vocabulary.has(w))) return {};
+  // "Not recommended for children", for a drug with a dose for children
+  if (words.length > 2 && words.includes('recommend')) {
+    const named = words.filter((w) => w !== 'recommend');
+    const about = aboutMost(named, named.length, byWord)
+      .map((s) => s.statement)
+      .filter((s) => s.cell && named.every((w) => s.sure.includes(w)));
+    if (about.length > 0 && about.every((s) => s.amount && !s.negated)) {
+      return { contradicted: { sourceSentence: about[0].text } };
+    }
+  }
+  const denial = all.filter(
+    ({ statement }) =>
+      statement.negated && words.every((w) => statement.maybe.includes(w)),
+  );
+  if (denial.length > 0) {
+    const sure = denial.filter(
+      ({ statement }) =>
+        statement.denies && words.every((w) => statement.sure.includes(w)),
+    );
+    return sure.length > 0
+      ? { supportedBy: [...new Set(sure.map((s) => s.index))], score: 1 }
+      : {};
+  }
+  const covering = aboutMost(words, words.length, byWord).find(
+    ({ statement }) =>
+      statement.holds &&
+      !statement.negated &&
+      words.every((w) => statement.sure.includes(w)),
+  );
+  return covering
+    ? { contradicted: { sourceSentence: covering.statement.text } }
+    : {};
+}
+
+module.exports = { compareStatements, indexOf, aboutMost, unnamed };

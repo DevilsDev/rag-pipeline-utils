@@ -1,6 +1,6 @@
 {
   "name": "@devilsdev/rag-pipeline-utils",
-  "version": "4.7.0",
+  "version": "4.7.1",
   "description": "RAG for Node.js that tells you when your LLM is making things up",
   "main": "dist/index.cjs",
   "type": "commonjs",
@@ -104,6 +104,8 @@
     "benchmark": "node scripts/benchmark.js --iterations=100 --verbose",
     "benchmark:quick": "node scripts/benchmark.js --iterations=20",
     "benchmark:full": "node scripts/benchmark.js --iterations=500 --verbose",
+    "answer-check": "node benchmarks/answer-check/run.js",
+    "answer-check:gate": "node benchmarks/answer-check/run.js gate",
     "bench:speed": "node benchmarks/speed.js",
     "bench:quality": "node benchmarks/quality.js",
     "bench:guardrails": "node benchmarks/guardrails.js",
@@ -288,10 +290,10 @@
     "unpdf": "2.2.3"
   },
   "dependencies": {
-    "@devilsdev/rag-connectors": "4.7.0",
-    "@devilsdev/rag-core": "4.7.0",
-    "@devilsdev/rag-eval": "4.7.0",
-    "@devilsdev/rag-guardrails": "4.7.0",
+    "@devilsdev/rag-connectors": "4.7.1",
+    "@devilsdev/rag-core": "4.7.1",
+    "@devilsdev/rag-eval": "4.7.1",
+    "@devilsdev/rag-guardrails": "4.7.1",
     "ajv": "^8.17.1",
     "axios": "^1.21.0",
     "chokidar": "^4.0.3",

@@ -18,13 +18,17 @@ const {
   numberOf,
   subjectOf,
   stem,
+  root,
   sourceText,
 } = require('./claim-words');
 const { borrowedNumber } = require('./borrowed-number');
+const { sourcesAnswer, topicOf } = require('./covered-topic');
+const { saysGap, maybeClaim, SOURCE } = require('./gap-sentence');
+const { compareStatements } = require('./compare-statements');
 
 // What the answer refers to when it abstains.
 const SOURCE_NOUNS =
-  '(?:context|contexts|documents?|docs|sources?|passages?|text|texts|information|materials?|handbook|manual|policy|policies|guides?|guidelines|rules|sections?|records?|data|knowledge base|excerpts?|files?|articles?|pages?|search results|results)';
+  '(?:context|contexts|documents?|docs|sources?|passages?|text|texts|information|materials?|handbook|leaflet|brochure|website|manual|policy|policies|guides?|guidelines|rules|sections?|records?|data|knowledge base|excerpts?|files?|articles?|pages?|search results|results)';
 const NEGATED_VERB =
   "(?:doesn['’]t|does not|don['’]t|do not|didn['’]t|did not|isn['’]t|is not|aren['’]t|are not|wasn['’]t|was not)";
 const REPORT_VERB =
@@ -44,8 +48,8 @@ const ABSTENTION_PATTERNS = [
   /^\s*i['’]?m\s+not\s+sure\b/i,
   /^\s*i\s+am\s+not\s+sure\b/i,
   /\bi\s+(?:could\s+not|couldn['’]t|cannot|can['’]t|was\s+unable\s+to|am\s+unable\s+to|did\s+not|didn['’]t)\s+(?:find|locate|see|determine|answer)\b/i,
-  /\b(?:i\s+(?:do\s+not|don['’]t)\s+have|there\s+is\s+no|there['’]s\s+no|there\s+are\s+no)\s+(?:information|details?|mention|answer)\s+(?:about|on|regarding|for|of|in|to)\b/i,
-  /^\s*no\s+(?:information|details?|mention)\b.*\b(?:was|were|is|are|could\s+be)\s+(?:found|available|provided|given)\b/i,
+  /\b(?:i\s+(?:do\s+not|don['’]t)\s+have|there\s+is\s+no|there['’]s\s+no|there\s+are\s+no)\s+(?:information|details?|mention|answer)\s+(?:about|on|regarding|for|of|to)\b/i,
+  /^\s*no\s+(?:information|details?|mention)\s+(?:about|on|of|regarding|for|here|in|(?:is|are|was|were|could))\b.*\b(?:was|were|is|are|could\s+be)\s+(?:found|available|provided|given)\b/i,
   new RegExp(
     `\\b${SOURCE_NOUNS}\\s+(?:provided\\s+|given\\s+|available\\s+)?${NEGATED_VERB}\\s+(?:\\w+\\s+){0,2}${REPORT_VERB}\\b`,
     'i',
@@ -77,6 +81,23 @@ const ABSTENTION_PATTERNS = [
     `\\bi\\s+(?:can\\s+)?(?:find|found|see|saw)\\s+${NOTHING}\\s+(?:here\\s+)?${ON}`,
     'i',
   ),
+  // "The rules make no reference to phones." "Nothing is said about pets."
+  new RegExp(
+    `\\b${SOURCE_NOUNS}\\s+(?:here\\s+)?(?:make|makes|contain|contains|have|has|include|includes)\\s+no\\s+(?:reference|mention|references)\\s+(?:to|of)\\b`,
+    'i',
+  ),
+  /\bnothing\s+is\s+(?:said|stated|mentioned|specified)\s+(?:here\s+)?(?:about|on|regarding|concerning)\b/i,
+  // "Pets don't come up in the documents." "Uniforms are not part of these
+  // documents."
+  new RegExp(
+    `\\b(?:(?:do|does)(?:n['’]t|\\s+not)\\s+come\\s+up|(?:is|are)(?:n['’]t|\\s+not)\\s+part)\\s+(?:in|of)\\s+(?:any\\s+of\\s+)?(?:the|these|those|this|your)\\s+(?:\\w+\\s+)?(?:documents?|docs|sources?|context|texts?|excerpts?|passages?|materials?|information|handbook|rules)\\b`,
+    'i',
+  ),
+  // "Based on the documents, I can't tell whether…"
+  new RegExp(
+    `^\\s*(?:based\\s+on|from|going\\s+by)\\s+(?:the\\s+|these\\s+|your\\s+)?(?:\\w+\\s+)?${SOURCE_NOUNS}[^,]{0,40},?\\s+(?:i\\s+(?:cannot|can['’]t|am\\s+unable\\s+to)|it\\s+is(?:n['’]t|\\s+not)\\s+possible\\s+to)\\s+(?:tell|say|determine|answer|know)\\b`,
+    'i',
+  ),
   // "None of the documents mention…" "Nothing in the rules covers a gym."
   new RegExp(
     `^\\s*(?:none|nothing)\\s+(?:of|in)\\s+(?:the\\s+|these\\s+|those\\s+|your\\s+|our\\s+)?(?:\\w+\\s+)?${SOURCE_NOUNS}\\s+(?:mentions?|covers?|says?|address(?:es)?|discuss(?:es)?|describes?|explains?|specif(?:y|ies)|states?)\\b`,
@@ -91,7 +112,7 @@ const ABSTENTION_PATTERNS = [
  * so it counts as part of the abstention; on its own it does not.
  */
 const SCOPE_PATTERN = new RegExp(
-  `^\\s*(?:they|these|those|it|(?:the|these|those|your|our)\\s+(?:reference\\s+|provided\\s+|available\\s+|retrieved\\s+)?${SOURCE_NOUNS})\\s+(?:only\\s+|mainly\\s+|mostly\\s+)?(?:cover|covers|address|addresses|discuss|discusses|deal\\s+with|deals\\s+with|talk\\s+about|talks\\s+about|focus\\s+on|focuses\\s+on|are\\s+about|is\\s+about|are\\s+only\\s+about|is\\s+only\\s+about|describe|describes)\\b`,
+  `^\\s*(?:they|these|those|it|${SOURCE})\\s+(?:only\\s+|mainly\\s+|mostly\\s+)?(?:cover|covers|address|addresses|discuss|discusses|deal\\s+with|deals\\s+with|talk\\s+about|talks\\s+about|focus\\s+on|focuses\\s+on|are\\s+about|is\\s+about|are\\s+only\\s+about|is\\s+only\\s+about|describe|describes)\\b`,
   'i',
 );
 
@@ -230,6 +251,14 @@ function isScope(sentence, sources) {
   const clauses = numberedClauses(text);
   if (clauses.length === 0) return !/\d/.test(text);
   if (!sources || sources.length === 0) return false;
+  const { misplaced, confirmed, dropsCondition } = compareStatements(
+    text,
+    sources,
+  );
+  if (misplaced) return false;
+  // Also with the policy in a heading or a table's column, but not without
+  // the source's condition ("two days per week" with a manager's approval)
+  if (confirmed && !dropsCondition) return true;
   const sentences = sourceSentences(sources);
   return (
     clauses.every((clause) => stated(clause, sentences)) &&
@@ -241,6 +270,29 @@ function isScope(sentence, sources) {
 // "…doesn't mention pets, only remote work", "…; it covers travel"
 const TURN =
   /[;:–—]|\s-\s|,?\s\b(?:but|though|although|however|whereas|while)\b|,\s*(?=(?:only|just|it|they|which)\b)|\((?=(?:only|just|it|they|the)\b)|,\s*and\b|\sand\s(?=(?:it|they|the|only|just|you|your|there|sets?|says?|states?|gives?|allows?|limits?|caps?|covers?)\b)|\.\s/i;
+
+/**
+ * The runs of an abstaining sentence that don't abstain, each in one piece:
+ * "for the Mill branch, a locker is 15 euros" of "The guide doesn't mention
+ * dogs, but for the Mill branch, a locker is 15 euros."
+ */
+function claimsBeside(text, sources) {
+  const runs = [];
+  let run = '';
+  for (const part of text.split(new RegExp(`(${TURN.source})`, 'i'))) {
+    if (part && isAbstention(part, sources)) {
+      runs.push(run);
+      run = '';
+    } else {
+      run += part || '';
+    }
+  }
+  return [...runs, run]
+    .map((r) => r.replace(new RegExp(`^(?:${TURN.source})\\s*`, 'i'), ''))
+    .filter((r) => extractNumbers(r).values.length > 0);
+}
+const misplacedIn = (claim, sources) =>
+  compareStatements(claim, sources).misplaced !== null;
 
 /**
  * Whether an abstaining sentence also gives a number the sources don't
@@ -255,8 +307,11 @@ const TURN =
  */
 function hasWrongNumber(sentence, sources) {
   if (!sources || sources.length === 0) return false;
-  const claims = String(sentence)
-    .replace(/\s+/g, ' ')
+  const text = String(sentence).replace(/\s+/g, ' ');
+  if (claimsBeside(text, sources).some((c) => misplacedIn(c, sources))) {
+    return true;
+  }
+  const claims = text
     .split(TURN)
     .filter((part) => part && !isAbstention(part, sources))
     .filter((part) => extractNumbers(part).values.length > 0);
@@ -308,16 +363,38 @@ function isNotMentioned(sentence, sources) {
 }
 
 /**
+ * Whether a sentence that may as well be a claim ("The menu leaves out
+ * pork.", "The terrace isn't covered.") is about something else than the
+ * question.
+ */
+function offTopic(sentence, question) {
+  if (!maybeClaim(sentence) && !NOT_MENTIONED.test(sentence)) return false;
+  if (BY_SOURCE.test(sentence)) return false;
+  const topic = topicOf(sentence);
+  const named = subjectOf((topic && topic.topic) || sentence).map(root);
+  const asked = new Set(subjectOf(question).map(root));
+  return named.length > 0 && !named.some((word) => asked.has(word));
+}
+const BY_SOURCE = new RegExp(
+  `\\b(?:in|from|by|within)\\s+(?:any\\s+of\\s+)?${SOURCE}\\b`,
+  'i',
+);
+
+/**
  * Whether one sentence abstains.
  * @param {string} sentence
  * @param {Array<string|Object>} [sources] - Needed for a sentence that
  *   doesn't name the sources ("A canteen isn't mentioned.")
+ * @param {string} [question] - What a sentence that may as well be a claim
+ *   ("The terrace isn't covered.") must be about
  * @returns {boolean}
  */
-function isAbstention(sentence, sources) {
+function isAbstention(sentence, sources, question) {
   const text = String(sentence || '');
+  if (question && offTopic(text, question)) return false;
   return (
     ABSTENTION_PATTERNS.some((pattern) => pattern.test(text)) ||
+    saysGap(text) ||
     isNotMentioned(text, sources)
   );
 }
@@ -432,6 +509,10 @@ function sourcesHoldAsked(question, sources) {
  *   don't hold the answer
  * @property {boolean} partial - Some sentences abstain and others make claims
  * @property {string[]} sentences - The sentences that abstain
+ * @property {string[]} [contradicted] - Sentences that say the sources
+ *   don't hold something they do ("The rules don't mention fire drills."),
+ *   when there are any. They are not in `sentences`, so `allowAbstention`
+ *   doesn't excuse them
  * @property {number|null} coverage - Share of the question's content words
  *   found in the sources; null without a question
  * @property {boolean|null} covered - coverage >= minCoverage, and for a
@@ -469,16 +550,23 @@ function checkAbstention({ answer, sources, question, minCoverage = 0.5 }) {
     throw new TypeError('answer must be a string');
   }
   const all = answer.trim() ? splitSentences(answer) : [];
-  const abstained = all.some((s) => isAbstention(s, sources));
+  const abstained = all.some((s) => isAbstention(s, sources, question));
+  // "The rules don't mention fire drills", when they do
+  const contradicted = all.filter(
+    (s) =>
+      isAbstention(s, sources, question) &&
+      sourcesAnswer(s, sources, question) !== null,
+  );
   // "They cover only remote work and leave." explains an abstention
   const sentences = !abstained
     ? []
     : all.filter((s) =>
-        isAbstention(s, sources)
-          ? !hasWrongNumber(s, sources)
+        isAbstention(s, sources, question)
+          ? !contradicted.includes(s) && !hasWrongNumber(s, sources)
           : isScope(s, sources),
       );
-  const partial = abstained && sentences.length < all.length;
+  const partial =
+    abstained && sentences.length + contradicted.length < all.length;
   const coverage = question ? questionCoverage(question, sources) : null;
   let covered = coverage === null ? null : coverage >= minCoverage;
   // Right topic, no date: "When did the policy take effect?" against a
@@ -499,6 +587,7 @@ function checkAbstention({ answer, sources, question, minCoverage = 0.5 }) {
     abstained,
     partial,
     sentences,
+    ...(contradicted.length > 0 && { contradicted }),
     coverage,
     covered,
     ...(missing && { missing }),

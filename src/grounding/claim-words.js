@@ -55,6 +55,14 @@ function stem(token) {
   return token;
 }
 
+/** A word without its ending, so "working from home" is "work from home". */
+function root(token) {
+  const word = stem(token);
+  const cut = word.replace(/(?:ing|ed)$/, '');
+  if (cut === word || cut.length < 3) return word.replace(/(?<=\w{3})e$/, '');
+  return cut.replace(/([^aeiouls])\1$/, '$1').replace(/ll$/, 'l');
+}
+
 /** Text of a source in the shapes the checks accept. */
 function sourceText(source) {
   if (typeof source === 'string') return source;
@@ -68,4 +76,11 @@ function sourceText(source) {
   );
 }
 
-module.exports = { UNIT_WORDS, numberOf, subjectOf, stem, sourceText };
+module.exports = {
+  UNIT_WORDS,
+  numberOf,
+  subjectOf,
+  stem,
+  root,
+  sourceText,
+};

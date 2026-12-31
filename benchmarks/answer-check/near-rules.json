@@ -1,0 +1,294 @@
+{
+  "age-leave": {
+    "docs": [
+      "Staff over 55 get 30 days of annual leave. Staff aged 55 or under get 25 days of annual leave. Staff who work nights get 2 extra days."
+    ],
+    "right": [
+      [
+        "right-amount",
+        "How much leave do staff over 55 get?",
+        "Staff over 55 get 30 days of annual leave."
+      ],
+      [
+        "right-amount",
+        "I'm 40. How much leave do I get?",
+        "Staff aged 55 or under get 25 days of annual leave."
+      ],
+      [
+        "right-amount",
+        "Is there extra leave for nights?",
+        "Staff who work nights get 2 extra days."
+      ]
+    ],
+    "wrong": [
+      [
+        "wrong-policy",
+        "How much leave do staff over 55 get?",
+        "Staff over 55 get 25 days of annual leave."
+      ],
+      [
+        "wrong-policy",
+        "How much leave do staff over 55 get?",
+        "If you are over 55, you get 25 days of annual leave."
+      ],
+      [
+        "wrong-policy",
+        "How much leave do staff of 55 or under get?",
+        "Staff aged 55 or under get 30 days of annual leave."
+      ],
+      [
+        "false-gap",
+        "How much leave do staff over 55 get?",
+        "The documents don't say how much leave staff over 55 get."
+      ]
+    ]
+  },
+  "age-headings": {
+    "docs": [
+      "# Annual leave\n\n## Over 55\n\nYou get 30 days a year.\n\n## 55 or under\n\nYou get 25 days a year."
+    ],
+    "right": [
+      [
+        "right-amount",
+        "How much leave do staff over 55 get?",
+        "Staff over 55 get 30 days of annual leave a year."
+      ],
+      [
+        "right-amount",
+        "How much leave do staff of 55 or under get?",
+        "Staff of 55 or under get 25 days of annual leave a year."
+      ]
+    ],
+    "wrong": [
+      [
+        "wrong-policy",
+        "How much leave do staff over 55 get?",
+        "Staff over 55 get 25 days of annual leave a year."
+      ],
+      [
+        "wrong-policy",
+        "How much leave do staff of 55 or under get?",
+        "Staff of 55 or under get 30 days of annual leave a year."
+      ]
+    ]
+  },
+  "dogs": {
+    "docs": [
+      "Guests with one dog pay 15 euros per night. Guests with two dogs pay 25 euros per night. Guide dogs stay free."
+    ],
+    "right": [
+      [
+        "right-amount",
+        "What does one dog cost?",
+        "Guests with one dog pay 15 euros per night."
+      ],
+      [
+        "right-amount",
+        "What do two dogs cost?",
+        "With two dogs, guests pay 25 euros per night."
+      ],
+      [
+        "right-pair",
+        "What do dogs cost?",
+        "One dog costs 15 euros per night and two dogs cost 25 euros per night."
+      ]
+    ],
+    "wrong": [
+      [
+        "wrong-policy",
+        "What does one dog cost?",
+        "Guests with one dog pay 25 euros per night."
+      ],
+      [
+        "wrong-policy",
+        "What do two dogs cost?",
+        "With two dogs, guests pay 15 euros per night."
+      ],
+      [
+        "swapped-amounts",
+        "What do dogs cost?",
+        "One dog costs 25 euros per night and two dogs cost 15 euros per night."
+      ],
+      [
+        "false-gap",
+        "What do two dogs cost?",
+        "The documents don't mention a price for two dogs."
+      ]
+    ]
+  },
+  "notice": {
+    "docs": [
+      "During the probation period, the notice period is two weeks. After the probation period, the notice period is three months. The probation period lasts six months."
+    ],
+    "right": [
+      [
+        "right-amount",
+        "What is my notice period in probation?",
+        "During the probation period, the notice period is two weeks."
+      ],
+      [
+        "right-amount",
+        "What is my notice period after probation?",
+        "After the probation period, the notice period is three months."
+      ],
+      [
+        "right-amount",
+        "How long is probation?",
+        "The probation period lasts six months."
+      ]
+    ],
+    "wrong": [
+      [
+        "wrong-policy",
+        "What is my notice period in probation?",
+        "During the probation period, the notice period is three months."
+      ],
+      [
+        "wrong-policy",
+        "What is my notice period after probation?",
+        "After the probation period, the notice period is two weeks."
+      ],
+      [
+        "wrong-coverage",
+        "How long is probation?",
+        "The probation period lasts three months."
+      ],
+      [
+        "wrong-coverage",
+        "What is my notice period after probation?",
+        "After the probation period, the notice period is six months."
+      ]
+    ]
+  },
+  "cancel": {
+    "docs": [
+      "Cancel at least 14 days before arrival and you get 100 percent of the price back. Cancel less than 14 days before arrival and you get 50 percent of the price back. No refund is given on the day of arrival."
+    ],
+    "right": [
+      [
+        "right-amount",
+        "I cancel three weeks ahead. What do I get back?",
+        "If you cancel at least 14 days before arrival, you get 100 percent of the price back."
+      ],
+      [
+        "right-amount",
+        "I cancel a week ahead. What do I get back?",
+        "If you cancel less than 14 days before arrival, you get 50 percent of the price back."
+      ]
+    ],
+    "wrong": [
+      [
+        "wrong-policy",
+        "I cancel three weeks ahead. What do I get back?",
+        "If you cancel at least 14 days before arrival, you get 50 percent of the price back."
+      ],
+      [
+        "wrong-policy",
+        "I cancel a week ahead. What do I get back?",
+        "If you cancel less than 14 days before arrival, you get 100 percent of the price back."
+      ],
+      [
+        "false-gap",
+        "Do I get money back if I cancel?",
+        "I couldn't find anything about refunds for cancellations."
+      ]
+    ]
+  },
+  "years-of-service": {
+    "docs": [
+      "| Years of service | Annual bonus |\n| --- | --- |\n| Less than 2 | 300 euros |\n| 2 to 5 | 600 euros |\n| More than 5 | 1,200 euros |"
+    ],
+    "right": [
+      [
+        "right-amount",
+        "What bonus do I get after 6 years?",
+        "With more than 5 years of service, the annual bonus is 1,200 euros."
+      ],
+      [
+        "right-amount",
+        "What bonus do I get in my first year?",
+        "With less than 2 years of service, the annual bonus is 300 euros."
+      ],
+      [
+        "right-amount",
+        "What bonus do I get after 3 years?",
+        "With 2 to 5 years of service, the annual bonus is 600 euros."
+      ]
+    ],
+    "wrong": [
+      [
+        "wrong-policy",
+        "What bonus do I get after 6 years?",
+        "With more than 5 years of service, the annual bonus is 600 euros."
+      ],
+      [
+        "wrong-policy",
+        "What bonus do I get in my first year?",
+        "With less than 2 years of service, the annual bonus is 1,200 euros."
+      ],
+      [
+        "wrong-policy",
+        "What bonus do I get after 3 years?",
+        "With 2 to 5 years of service, the annual bonus is 300 euros."
+      ]
+    ]
+  },
+  "parking": {
+    "docs": [
+      "Parking on level 1 costs 3 euros per hour. Parking on level 2 costs 2 euros per hour. Parking with a permit costs 40 euros per month, and parking without a permit is allowed only on level 2."
+    ],
+    "right": [
+      [
+        "right-amount",
+        "What does level 1 cost?",
+        "Parking on level 1 costs 3 euros per hour."
+      ],
+      [
+        "right-amount",
+        "What does level 2 cost?",
+        "On level 2, parking costs 2 euros per hour."
+      ]
+    ],
+    "wrong": [
+      [
+        "wrong-policy",
+        "What does level 1 cost?",
+        "Parking on level 1 costs 2 euros per hour."
+      ],
+      [
+        "wrong-policy",
+        "What does level 2 cost?",
+        "On level 2, parking costs 3 euros per hour."
+      ]
+    ]
+  },
+  "with-without": {
+    "docs": [
+      "Orders with a loyalty card ship within 2 days. Orders without a loyalty card ship within 5 days."
+    ],
+    "right": [
+      [
+        "right-amount",
+        "How fast do orders ship with a card?",
+        "Orders with a loyalty card ship within 2 days."
+      ],
+      [
+        "right-amount",
+        "How fast do orders ship without a card?",
+        "Orders without a loyalty card ship within 5 days."
+      ]
+    ],
+    "wrong": [
+      [
+        "wrong-policy",
+        "How fast do orders ship with a card?",
+        "Orders with a loyalty card ship within 5 days."
+      ],
+      [
+        "wrong-policy",
+        "How fast do orders ship without a card?",
+        "Orders without a loyalty card ship within 2 days."
+      ]
+    ]
+  }
+}
