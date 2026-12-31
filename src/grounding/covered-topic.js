@@ -7,7 +7,7 @@
 
 const { extractNumbers, tokenize, STOPWORDS } = require('../evaluate/scoring');
 const { root, stem, UNIT_WORDS, numberOf } = require('./claim-words');
-const { indexOf, unnamed } = require('./compare-statements');
+const { compareStatements, indexOf, unnamed } = require('./compare-statements');
 const { GENERIC, plain } = require('./statements');
 const { answeredBy, givesAskedSize, loose } = require('./asked-answer');
 const {
@@ -144,6 +144,8 @@ const COST_ASKED =
 const LIMITS = 'limit cover insure reimburse maximum'.split(' ').map(root);
 // "Basic: 500 euros."
 const LABELLED = /^[^.:]{1,60}:\s*(?:up\s+to\s+)?\S*\d[^:]*$/i;
+const MAYBE_RULE =
+  /\b(?:cover(?:s|ed)?|includ(?:e|es|ed)|exclude[sd]?|insur(?:e|es|ed)|offer(?:s|ed)?|provide[sd]?)\b/i;
 const AT_LEAST = /\b(?:at\s+least|minimum|no\s+less\s+than)\b/i;
 // Words that any sentence on money can leave out, but a question about them
 // can't
@@ -218,7 +220,11 @@ function topicOf(sentence) {
     if (/^(?:it|this|that|these|those|them)?$/i.test(topic) && match[1]) {
       break;
     }
-    return { topic, policy: match[1] || where || '' };
+    const [, after] =
+      /^\s+(?:in|by|under|from|of)\s+(.*?)[\s.!]*$/i.exec(
+        text.slice(match.index + match[0].length),
+      ) || [];
+    return { topic, policy: match[1] || where || after || '' };
   }
   return saysGap(text) ? restOf(text) : null;
 }
@@ -295,6 +301,13 @@ function sourcesAnswer(sentence, sources, question) {
   if (!sources || sources.length === 0) return null;
   const found = topicOf(sentence);
   if (!found) return null;
+  const policy = policyWords(found.policy);
+  // "Theft isn't included in the Basic policy" can be a rule
+  if (policy.length > 0 && MAYBE_RULE.test(sentence)) {
+    const { contradicted, supportedBy } = compareStatements(sentence, sources);
+    if (contradicted) return contradicted.sourceSentence;
+    if (supportedBy) return null;
+  }
   let { topic } = found;
   let named = contentOf(topic);
   if (named.length === 0) {
@@ -311,7 +324,6 @@ function sourcesAnswer(sentence, sources, question) {
   if (extractNumbers(plain(topic)).values.length > 0) return null;
   const told = answeredBy(topic, sources);
   if (told) return told;
-  const policy = policyWords(found.policy);
   const { all, vocabulary } = indexOf(sources);
   let asks = (ASKS.find(([, pattern]) => pattern.test(topic)) || [null])[0];
   // "The handbook doesn't give the leave allowance", for "30 days of leave"
@@ -390,7 +402,9 @@ function sourcesAnswer(sentence, sources, question) {
       ((asks === null && !whether) || underHeading);
     if (!mentioned && !looseWords.some((w) => own.has(w))) continue;
     // "The Basic policy doesn't cover storm damage" is what they say
-    if (policy.length > 0 && statement.negated) continue;
+    if (policy.length > 0 && statement.negated) {
+      continue;
+    }
     if (!gives(statement, asks)) continue;
     const { unit } = statement.amount || {};
     // "…the price of a locker", for "2 lockers"; "how many…", for "15 euros"

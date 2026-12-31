@@ -616,6 +616,7 @@ function compareClaim(
       (amounts.length === 1 &&
         (outdone(text, words, amount, holding, index, sources) ||
           otherColumn(words, giving, about))) ||
+      shorterColumn(words, amount, holding, about) ||
       byKind(words, sure, amount, giving, byWord);
     if (mistaken) {
       return {
@@ -659,12 +660,42 @@ function otherColumn(words, giving, about) {
   ) {
     return undefined;
   }
+  // Rows of one file can come as sources of their own, each with the header
+  const sameTable = (a, b) =>
+    a.index === b.index ||
+    a.statement.title.join() === b.statement.title.join();
   return about.find(
     ({ statement, index }) =>
       statement.cell &&
       statement.amount &&
-      giving.some((s) => s.index === index) &&
+      giving.some((s) => sameTable(s, { statement, index })) &&
       words.every((w) => statement.sure.includes(w)),
+  );
+}
+
+/**
+ * The cell of the column that a claim names in full, when its amount stands
+ * in one with a longer name: "The sound level is 35 dB", which is the "Night
+ * sound level".
+ */
+function shorterColumn(words, amount, holding, about) {
+  const longer = ({ statement }) =>
+    statement.cell && specific(statement.title).some((w) => !words.includes(w));
+  if (holding.length === 0 || !holding.every(longer)) return undefined;
+  return about.find(
+    ({ statement, index }) =>
+      statement.cell &&
+      statement.amount &&
+      differs(statement.amount, amount) &&
+      words.every((w) => statement.sure.includes(w)) &&
+      specific(statement.title).length > 0 &&
+      specific(statement.title).every((w) => words.includes(w)) &&
+      holding.every(
+        (s) =>
+          s.index === index &&
+          s.statement.own.join() === statement.own.join() &&
+          statement.title.every((w) => s.statement.title.includes(w)),
+      ),
   );
 }
 
@@ -965,13 +996,24 @@ function compareGrant(text, read, { all, byWord, vocabulary }) {
     : { contradicted: { sourceSentence: denial.statement.text } };
 }
 
+// Words of the denial, not of what is denied: "aren't eligible for", "isn't
+// part of", "comes without", "offers no protection against"
+const DENYING = new Set(
+  (
+    'eligible part protection protect come claim rule company right option use ' +
+    'against without trip'
+  )
+    .split(' ')
+    .map(root),
+);
+
 /** A claim that something isn't covered, against what the sources cover. */
 function compareDenial(text, read, { all, byWord, vocabulary }) {
   const said = [...new Set(specific(wordsOf(plain(text))))];
   // The heading or policy the answer named before
   const lead = specific(read.flatMap((s) => [...s.sure]));
   const words = [...new Set([...said, ...lead])].filter(
-    (w) => !unnamed(w, vocabulary),
+    (w) => !unnamed(w, vocabulary) && (vocabulary.has(w) || !DENYING.has(w)),
   );
   if (words.length === 0) return {};
   if (words.some((w) => !vocabulary.has(w))) return {};
