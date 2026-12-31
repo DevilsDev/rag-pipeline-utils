@@ -1476,11 +1476,38 @@ function lastCounted(title) {
   return last && last.length > 3 && last.endsWith('s') ? stem(last) : null;
 }
 
+// "(in thousands)", "millions of dollars", "$ thousands". Not "thousands of visitors"
+const SCALE =
+  /\b(?:in|expressed\s+in|figures\s+in)\s+(?:(?:us|u\.s\.|constant|current|\d{4})\s+)*(?:(?:dollars?|euros?|pounds?)\s+in\s+)?(thousand|million|billion)s?\b|\b(thousand|million|billion)s?\s+of\s+(?:(?:us|u\.s\.|constant|current|\d{4})\s+)*(?:dollars?|euros?|pounds?)\b|[$€£]\s?(thousand|million|billion)s?\b|[$€£]\s?['’]?000(?:['’]?s)?(?![\d,.])/i;
+const SCALES = { thousand: 3, million: 6, billion: 9 };
+/** The power of ten that a title gives the numbers of its table, or null. */
+function scaleOf(title) {
+  const match = SCALE.exec(title);
+  if (!match) return null;
+  // "(US$ 000s)"
+  const word = match[1] || match[2] || match[3] || 'thousand';
+  return SCALES[word.toLowerCase()];
+}
+const SCALED_UNITS = new Set([null, 'dollar', 'euro', 'pound']);
+/** An amount of a table "in thousands" written out, or null. */
+function scaledUp(amount, scale, cell) {
+  if (
+    !SCALED_UNITS.has(amount.unit) ||
+    amount.of ||
+    !/^-?\d+(?:\.\d+)?$/.test(amount.value) ||
+    /\b(?:thousand|million|billion)\b|%/i.test(cell)
+  ) {
+    return null;
+  }
+  const value = Number(amount.value) * 10 ** scale;
+  return value === 0 ? null : { ...amount, value: String(Math.round(value)) };
+}
+
 /**
  * The statements of a table: each cell that isn't a name, with its row's
  * names and its column's header.
  */
-function tableStatements(rows, headings) {
+function tableStatements(rows, headings, lead = '') {
   let header = rows[0];
   let body = rows.slice(1);
   const holds = (cell) =>
@@ -1504,7 +1531,18 @@ function tableStatements(rows, headings) {
           (r[c] && (CELL_NO.test(r[c]) || /^(?:yes|✓|✔)$/i.test(r[c]))),
       );
   }
-  const inherited = headings.flatMap((h) => wordsOf(plain(h)));
+  // What a sentence above the table says it is about, without the names of
+  // its own rows and columns: "What Basic and Plus pay" tells neither apart
+  const inside = new Set(
+    rows.flatMap((row, i) =>
+      (i === 0 ? row : row.slice(0, 1)).flatMap((c) => wordsOf(plain(c))),
+    ),
+  );
+  const inherited = [
+    ...headings.flatMap((h) => wordsOf(plain(h))),
+    ...wordsOf(plain(lead)).filter((word) => !inside.has(word)),
+  ];
+  const tableScale = scaleOf([lead, ...headings].join('\n'));
   const tableUnit =
     unitOf(header[0] || '') ||
     headings.map(unitOf).filter(Boolean).pop() ||
@@ -1515,7 +1553,8 @@ function tableStatements(rows, headings) {
   for (const row of body) {
     const filled = row.filter((c) => c !== '');
     if (filled.length === 1 && row[0] && columns > 2 && !holds(row[0])) {
-      group = wordsOf(row[0]);
+      // As the claims are read: "Plus policy" is a name, not "plus"
+      group = wordsOf(plain(row[0]));
       continue;
     }
     const labels = [];
@@ -1557,6 +1596,14 @@ function tableStatements(rows, headings) {
       const counted = unit ? null : lastCounted(title);
       if (counted) {
         for (const a of amounts) if (a.unit === null) a.of = counted;
+      }
+      // "In thousands of dollars": 145 is 145,000 too
+      const scale = scaleOf(header[c] || '') || tableScale;
+      if (scale) {
+        for (const a of [...amounts]) {
+          const scaled = scaledUp(a, scale, cell);
+          if (scaled) amounts.push(scaled);
+        }
       }
       const isNo = CELL_NO.test(cell.trim());
       const sure = withRepeats([...about, ...(isNo ? [] : wordsOf(cell))]);
@@ -1634,6 +1681,17 @@ function clausesOf(sentence) {
     else out[out.length - 1] += `${parts[i - 1] || ''}${part}`;
   }
   return out;
+}
+
+/** A paragraph of one sentence without amounts, which can name a table. */
+function leadOf(block) {
+  const text = block.join(' ').trim();
+  return wordCount(text) <= 45 &&
+    !LIST_MARK.test(block[0]) &&
+    splitSentences(text).length === 1 &&
+    amountsIn(plain(text)).length === 0
+    ? text
+    : '';
 }
 
 // A sentence that is only a name: "Crew shifts."
@@ -2007,6 +2065,7 @@ function readStatements(text, titles = []) {
   };
   const headings = () => stack.map((h) => h.text);
   const open = (heading) => {
+    lead = '';
     stack = [...stack.filter((h) => h.level < heading.level), heading];
     state = {
       topic: null,
@@ -2016,10 +2075,14 @@ function readStatements(text, titles = []) {
       pronounVerb: null,
     };
   };
+  // The sentence right above a table, when it is one: "The table below shows
+  // what the Premium policy pays in one year."
+  let lead = '';
   const flush = () => {
     if (paragraph.length === 0) return;
     const block = paragraph;
     paragraph = [];
+    lead = leadOf(block);
     // "Theft: 500 euros" on one line, "**Fire:** 700 euros" on the next
     const keyed = block.filter((l) => KEYED.test(l)).length;
     const units = [];
@@ -2097,14 +2160,16 @@ function readStatements(text, titles = []) {
           rows.push(next);
         }
         if (rows.length > 1) {
-          out.push(...tableStatements(rows, headings()));
+          out.push(...tableStatements(rows, headings(), lead));
+          lead = '';
           i = end - 1;
           continue;
         }
       }
       const flat = flatTableAt(lines, i);
       if (flat) {
-        out.push(...tableStatements(flat.rows, headings()));
+        out.push(...tableStatements(flat.rows, headings(), lead));
+        lead = '';
         i = flat.end - 1;
         continue;
       }

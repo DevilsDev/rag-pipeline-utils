@@ -56,3 +56,90 @@ describe("a policy that no source names", () => {
     expect(await grounded(source, answer)).toBe(true);
   });
 });
+
+const limits = (theft, storm) =>
+  `| Coverage | Limit | Excess |\n| --- | --- | --- |\n| Theft | ${theft} |\n| Storm | ${storm} |`;
+const BASIC = limits("500 euros | 50 euros", "3,000 euros | 14 euros");
+const PLUS = limits("900 euros | 25 euros", "7,000 euros | 10 euros");
+
+describe("which policy a table is about", () => {
+  const caption = (name, end) =>
+    `The table below sets out what the ${name} policy pays for each kind of damage in one insurance year, with the excess that customers pay themselves${end}\n\n`;
+  const captions = (end) =>
+    `${caption("Basic", end)}${BASIC}\n\n${caption("Plus", end)}${PLUS}`;
+  const rows = (table) => table.split("\n").slice(2).join("\n");
+  const GROUPED = `${BASIC.split("\n").slice(0, 2).join("\n")}\n| Basic policy | | |\n${rows(BASIC)}\n| Plus policy | | |\n${rows(PLUS)}`;
+
+  describe.each([
+    ["a long caption", captions("")],
+    ["a long caption with a period", captions(".")],
+    ["a row of its own", GROUPED],
+  ])("from %s", (_, source) => {
+    test.each([
+      ["The theft limit of the Basic policy is 500 euros.", true],
+      ["The theft limit of the Plus policy is 900 euros.", true],
+      ["Under the Plus policy, the excess for storm is 10 euros.", true],
+      ["The Basic policy covers theft up to 900 euros.", false],
+      ["The Plus policy covers theft up to 500 euros.", false],
+      ["Under the Plus policy, the excess for storm is 14 euros.", false],
+    ])("%s %s", async (answer, right) => {
+      expect(await grounded(source, answer)).toBe(right);
+    });
+  });
+
+  test("a caption that names both columns tells neither apart", async () => {
+    const source =
+      "The table compares what Basic and Premium pay\n\n| Coverage | Basic | Premium |\n| --- | --- | --- |\n| Theft | 500 euros | 900 euros |";
+    expect(await grounded(source, "Basic pays 500 euros for theft.")).toBe(
+      true,
+    );
+    expect(await grounded(source, "Basic pays 900 euros for theft.")).toBe(
+      false,
+    );
+  });
+});
+
+describe("another column of the row", () => {
+  const BIKES =
+    "| Hire period | Price | Deposit |\n| --- | --- | --- |\n| One day | 22 euros | 80 euros |";
+  test.each([
+    [BASIC, "Theft is covered up to 500 euros.", true],
+    [BASIC, "The excess for theft is 50 euros.", true],
+    [BASIC, "Theft is covered up to 50 euros.", false],
+    [BASIC, "The policy pays up to 14 euros for storm.", false],
+    [BIKES, "Hiring a bike for one day costs 22 euros.", true],
+    [BIKES, "The deposit for one day is 80 euros.", true],
+    [BIKES, "Hiring a bike for one day costs 80 euros.", false],
+  ])("%#: %s %s", async (source, answer, right) => {
+    expect(await grounded(source, answer)).toBe(right);
+  });
+});
+
+describe("a table in thousands", () => {
+  const table = (title) =>
+    `${title}\n\n| Agency | Salaries | Travel |\n| --- | --- | --- |\n| Parks | $1,200 | $85 |\n| Roads | $4,300 | $210 |`;
+
+  describe.each([
+    "Table 3: Budget by agency, dollars in thousands",
+    "Budget by agency (in thousands of dollars)",
+    "Budget by agency (US$ 000s)",
+  ])("%s", (title) => {
+    test.each([
+      ["Parks spent $1.2 million on salaries.", true],
+      ["The travel budget of Roads is $210,000.", true],
+      ["The travel budget of Roads is $210 thousand.", true],
+      ["The travel budget of Parks is $210,000.", false],
+      ["The salaries budget of Roads is $1,200,000.", false],
+      ["The travel budget of Roads is $210 million.", false],
+    ])("%s %s", async (answer, right) => {
+      expect(await grounded(table(title), answer)).toBe(right);
+    });
+  });
+
+  test("only where the table says so", async () => {
+    const source = table("Budget by agency, seen by thousands of visitors");
+    expect(
+      await grounded(source, "The travel budget of Roads is $210,000."),
+    ).toBe(false);
+  });
+});

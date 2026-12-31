@@ -752,6 +752,7 @@ function compareClaim(
       rival(words, giving, index) ||
       (amounts.length === 1 &&
         (outdone(text, words, amount, holding, index, sources) ||
+          paidPart(text, words, amount, giving, about) ||
           otherColumn(words, giving, about))) ||
       shorterColumn(words, amount, holding, about) ||
       byKind(words, sure, amount, giving, byWord);
@@ -838,6 +839,60 @@ function otherColumn(words, giving, about) {
       statement.amount &&
       giving.some((s) => sameTable(s, { statement, index })) &&
       words.every((w) => statement.sure.includes(w)),
+  );
+}
+
+// "We pay up to 35 euros", "Theft is covered up to 50 euros"
+const PAID_UP_TO =
+  /\b(?:(?:we|insurers?|insurance|polic(?:y|ies)|plans?|tariffs?|cover)\s+(?:will\s+)?(?:pays?|covers?|reimburses?|refunds?|insures?)|(?:is|are)\s+(?:covered|paid|insured|reimbursed|refunded))\b[^.;]*?\b(?:up\s+to|at\s+most|a\s+maximum\s+of|no\s+more\s+than)\b/i;
+const OWN_PART = new Set(
+  ['excess', 'deductible', 'copayment', 'copay', 'premium', 'surcharge'].map(
+    root,
+  ),
+);
+const PAID_PART = new Set(
+  ['limit', 'maximum', 'cover', 'coverage', 'insured', 'benefit', 'sum'].map(
+    root,
+  ),
+);
+const DEPOSIT = new Set(['deposit', 'bond'].map(root));
+const PRICE = new Set(
+  ['price', 'cost', 'rate', 'fee', 'rent', 'charge'].map(root),
+);
+// What a claim says, the columns it isn't about, and those it is about
+const PARTS = [
+  [PAID_UP_TO, OWN_PART, PAID_PART],
+  [/\b(?:costs?|price|priced)\b/i, DEPOSIT, PRICE],
+];
+/**
+ * The cell a claim is about by what it says, when its amount is another
+ * column's: "Theft is covered up to 50 euros", with a limit of 500 and an
+ * excess of 50; "A bike costs 40 euros", which is the deposit.
+ */
+function paidPart(text, words, amount, giving, about) {
+  const [, wrong, right] =
+    PARTS.find(
+      ([said, kind]) => said.test(text) && !words.some((w) => kind.has(w)),
+    ) || [];
+  if (!wrong) return undefined;
+  const titled = (s, kind) =>
+    s.statement.cell && s.statement.title.some((w) => kind.has(w));
+  const from = giving.filter((s) =>
+    s.statement.own.some((w) => words.includes(w)),
+  );
+  if (from.length === 0 || !from.every((s) => titled(s, wrong))) {
+    return undefined;
+  }
+  return about.find(
+    (s) =>
+      s.statement.amount &&
+      titled(s, right) &&
+      differs(s.statement.amount, amount) &&
+      from.some(
+        (g) =>
+          g.index === s.index &&
+          g.statement.own.join() === s.statement.own.join(),
+      ),
   );
 }
 

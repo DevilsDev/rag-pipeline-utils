@@ -27,6 +27,14 @@ page.
   unsupported** when the sources give it for another one: "The Standard policy
   has a storm limit of 3,000 euros", from a table under the heading "Premium
   policy". It passed when no other source mentioned the Standard policy.
+- **More of a table's surroundings are read.** A long caption or sentence right
+  above a table now says whose amounts it holds, and so does a row such as
+  "Plus policy" on its own, so another policy's amount is unsupported.
+- **An excess given as what is paid, or a deposit as the price, is
+  unsupported**: "Theft is covered up to 50 euros", with a limit of 500 and an
+  excess of 50.
+- **Tables "in thousands" or "in millions"**: "$210,000" is no longer flagged
+  when the table says 210 and its title "dollars in thousands".
 
 ## [4.7.2] - 2026-12-31
 
