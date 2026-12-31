@@ -16,6 +16,26 @@ page.
 
 ## [Unreleased]
 
+### Added
+
+- **A kept PDF page can be tied to its text.** Give the page's text with its
+  number, `"docs/handbook.pdf": [{ "page": 2, "reason": "Section divider",
+"text": "Part Two: Travel" }]`, and `keepPages` holds only while page 2 still
+  says that. When it doesn't, the approval and its reason are not used, and
+  `ingest` prints the old and the new text together, and the page that has the
+  approved text now. `loadDocuments` gives a `RAG_KEEP_PAGES_CHANGED` warning.
+  Until now the approval followed the number: after a page was inserted, the
+  new page was indexed as `kept`, with the old page's reason. Found by
+  [Kent Bodrov](https://dev.to/innokentyb).
+
+### Changed
+
+- **An approval by page number only is pointed out.** `keepPages` entries
+  without `text` keep working, but they still follow the number. `ingest` now
+  prints the entry to use in their place, with the page's current text, and
+  `loadDocuments` gives a `RAG_KEEP_PAGES_NO_TEXT` warning. Check that the
+  text is what you approved, then paste the entry.
+
 ### Fixed
 
 - **`checkAnswer` lets fewer wrong "the documents don't say" answers pass**,

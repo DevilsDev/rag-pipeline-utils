@@ -287,6 +287,7 @@ const enhancedRagrcSchema = {
                   properties: {
                     page: { type: "integer", minimum: 1 },
                     reason: { type: "string", pattern: "\\S" },
+                    text: { type: "string", pattern: "\\S" },
                   },
                   required: ["page"],
                   additionalProperties: false,
@@ -295,7 +296,7 @@ const enhancedRagrcSchema = {
             },
           },
           description:
-            "PDF pages to index although they are under minPageChars, by file (relative to the config file): reviewed pages that are short but complete, as page numbers or { page, reason }. A listed page is not reported as a possible scan either",
+            "PDF pages to index although they are under minPageChars, by file (relative to the config file): reviewed pages that are short but complete, as page numbers or { page, reason, text }; with text, a page is kept only while that is its text. A listed page is not reported as a possible scan either",
         },
       },
       additionalProperties: false,
