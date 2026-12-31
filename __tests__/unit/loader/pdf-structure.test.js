@@ -966,6 +966,178 @@ describe("column names in PDF tables", () => {
     ]);
     expect(text).toContain("| Theft | $500 | $50 |");
   });
+
+  test("plain numbers that go up evenly are column names", () => {
+    const [caption, label, names] = [
+      { cells: [["Table 2. Errors in km for the storm Mira", 50, 260]] },
+      { gap: 24, cells: [["Hours ahead", 260, 320]] },
+      { ...row("Model", "12", "24", "36", "48"), gap: 12 },
+    ];
+    const body = [
+      row("AXON", "31 (9)", "52 (8)", "88 (7)", "131 (6)"),
+      row("BORA", "24 (9)", "41 (8)", "63 (7)", "79 (6)"),
+      row("CIRA", "36 (9)", "67 (8)", "95 (7)", "120 (6)"),
+    ];
+    const header = "| Model | 12 | 24 | 36 | 48 |\n";
+    expect(tableOf([caption, names, ...body])).toContain(header);
+
+    // The label can be drawn after the first name
+    const items = placed([caption, label, names, ...body]);
+    [items[1], items[2]] = [items[2], items[1]];
+    const [{ markdown }] = pagesAsMarkdown([items]);
+    expect(markdown).toContain(
+      "| Model | Hours ahead 12 | Hours ahead 24 | Hours ahead 36 |",
+    );
+  });
+
+  test("amounts that only happen to go up are no column names", () => {
+    const lines = [
+      row("Theft", "13", "20", "37", "41"),
+      row("Glass", "10", "21", "30", "44"),
+      row("Storm", "15", "26", "33", "48"),
+    ];
+    // Without column names, nothing says what the amounts are
+    expect(pagesAsMarkdown([placed(lines)])).toEqual([null]);
+  });
+
+  test("a title's second line, and years under the names", () => {
+    const text = tableOf([
+      {
+        cells: [
+          ["Commodity", 50, 105],
+          ["Lamb", 160, 185],
+          ["(1000 MT)(1000", 320, 392],
+        ],
+      },
+      { gap: 12, cells: [["HEAD)", 320, 350]] },
+      {
+        gap: 18,
+        cells: ["Old", "New", "Old", "New"].map((name, i) => [
+          name,
+          175 + i * 80,
+          200 + i * 80,
+        ]),
+      },
+      {
+        gap: 12,
+        cells: [
+          ["2009", 209, 231],
+          ["2010", 369, 391],
+        ],
+      },
+      ...rows,
+    ]);
+    expect(text).toContain("Commodity Lamb (1000 MT)(1000 HEAD)");
+    expect(text).toContain("|  | 2009 Old | 2009 New | 2010 Old | 2010 New |");
+  });
+
+  test("texts in the middle of a row's height are one row", () => {
+    const xs = [150, 200, 250, 300];
+    const values = (texts, half = 10) =>
+      texts.map((text, i) => [text, xs[i] - half, xs[i] + half]);
+    const amounts = (name, second, texts, unit) => [
+      {
+        gap: 13,
+        cells: [
+          [name, 50, 90],
+          ["(1000", 350, 375],
+        ],
+      },
+      { gap: 6, cells: values(texts) },
+      {
+        gap: 6,
+        cells: [
+          [second, 50, 90],
+          [unit, 350, 375],
+        ],
+      },
+    ];
+    const text = tableOf([
+      {
+        cells: [
+          ["2006", 138, 162],
+          ["Revised", 185, 215],
+          ["2007", 238, 262],
+          ["Forecast", 283, 317],
+          ["UOM", 350, 372],
+        ],
+      },
+      {
+        gap: 14,
+        cells: [
+          ["Post", 190, 210],
+          ["Post", 290, 310],
+        ],
+      },
+      {
+        gap: 6,
+        cells: [
+          ["Official", 135, 165],
+          ["Official", 235, 265],
+        ],
+      },
+      {
+        gap: 6,
+        cells: [
+          ["Estimate", 183, 217],
+          ["Estimate", 283, 317],
+        ],
+      },
+      ...amounts("Slaughter", "(total)", ["80", "81", "86", "92"], "HEAD)"),
+      ...amounts("Beginning", "stocks", ["11", "12", "13", "14"], "MT)"),
+      ...amounts("Whole,", "imports", ["21", "22", "23", "24"], "MT)"),
+    ]);
+    expect(text).toContain(
+      "|  | 2006 Revised Official | 2006 Revised Post Estimate | 2007 Forecast Official | 2007 Forecast Post Estimate | UOM |",
+    );
+    expect(text).toContain(
+      "| Slaughter (total) | 80 | 81 | 86 | 92 | (1000 HEAD) |",
+    );
+    expect(text).toContain(
+      "| Beginning stocks | 11 | 12 | 13 | 14 | (1000 MT) |",
+    );
+  });
+
+  test("a year is over the names under it, however wide their amounts", () => {
+    const names = ["Official", "Old", "New", "Official", "Old", "New"];
+    const text = tableOf([
+      {
+        cells: [
+          ["2006", 187, 211],
+          ["2007", 337, 361],
+        ],
+      },
+      {
+        gap: 12,
+        cells: names.map((name, i) => [name, 130 + i * 50, 168 + i * 50]),
+      },
+      ...["Stocks", "Output", "Imports"].map((name, r) => ({
+        cells: [
+          [name, 50, 90],
+          ...names.map((_, i) => [`${i + 1 + r}`, 164 + i * 50, 169 + i * 50]),
+        ],
+      })),
+    ]);
+    expect(text).toContain(
+      "|  | 2006 Official | 2006 Old | 2006 New | 2007 Official | 2007 Old | 2007 New |",
+    );
+  });
+
+  test('a name that ends in "Dom." goes on under it', () => {
+    const text = tableOf(
+      [
+        row("Cover", "Limit", "Excess"),
+        row("Imports", "500", "50"),
+        row("Exports", "150", "80"),
+        row("Total Dom.", "700", "90"),
+        { cells: [["Consumption", 50, 100]] },
+        row("Stocks", "800", "95"),
+        row("Supply", "810", "96"),
+      ].map((line) => ({ ...line, gap: 11.5 })),
+    );
+    expect(text).toContain("| Total Dom. Consumption | 700 | 90 |");
+    expect(text).toContain("| Stocks | 800 | 95 |");
+  });
 });
 
 describe("headings", () => {

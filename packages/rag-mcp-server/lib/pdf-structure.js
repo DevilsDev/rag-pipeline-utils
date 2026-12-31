@@ -613,7 +613,15 @@ function titleLines(block, table, page) {
   const near =
     row?.level && row.y - table.run[0].y <= 2 * MAX_ROW_GAP * row.size;
   if (!near) return [];
-  if (isTitle(row) && row.cells[0].text === lines[from].text) {
+  // "HEAD)" under the second text of a line, "Lamb and Mutton | (1000"
+  const over = from > 0 && page.rowOf(lines[from - 1]);
+  const isRest =
+    over &&
+    over.y - row.y <= 1.5 * row.size &&
+    over.cells
+      .slice(1)
+      .some(({ x }) => Math.abs(x - row.cells[0].x) < 0.2 * row.size);
+  if (!isRest && isTitle(row) && row.cells[0].text === lines[from].text) {
     return lines.slice(from);
   }
   while (
@@ -654,10 +662,30 @@ function titleOf(title, lines) {
     .trim();
 }
 
+/** The lines right above a table whose text is among that of the table. */
+function labelsOver({ from, to, run }, page) {
+  const [{ y, size, cells }] = run;
+  return page.lines.filter((line) => {
+    const [first] = line.items;
+    const row = page.rowOf(line);
+    return (
+      from <= first &&
+      first < to &&
+      row?.cells.length === 1 &&
+      !run.includes(row) &&
+      !page.running.has(row) &&
+      row.y > y &&
+      row.y - y <= 1.5 * size &&
+      row.cells[0].x > cells[0].end
+    );
+  });
+}
+
 /** The blocks of a page, in the order of its text. */
 function blocksOf(page) {
   const blocks = [];
   const late = [];
+  const labels = new Set();
   let paragraph = null;
   let above = null;
   for (const line of page.lines) {
@@ -680,6 +708,11 @@ function blocksOf(page) {
           // A name says nothing of its table, with or without a full stop
           const text = titleOf(named, page.lines);
           table.title = text.replace(/\.$/, '');
+          // "Hours ahead" over the column names, drawn with the table
+          for (const label of labelsOver(table, page)) {
+            table.title += ` ${label.text}`;
+            labels.add(label);
+          }
         }
         blocks.push({ type: 'table', table });
       }
@@ -687,6 +720,7 @@ function blocksOf(page) {
       above = null;
       continue;
     }
+    if (labels.has(line)) continue;
     if (running && !line.level) {
       if (running === 'plain') late.push(line.text);
       else blocks.push({ type: 'text', lines: [line], named: true });
