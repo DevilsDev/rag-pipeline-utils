@@ -54,6 +54,9 @@ of `checkAnswer` differ from 4.7.1.
 
 ### Fixed
 
+- **Wrong numbers with a hyphen no longer pass, a bug in 4.7.1.** With "The
+  phone number of Repairs is 555-0142" in the source, 4.7.1 accepted
+  "555-0187", and in the same way a wrong policy number. 4.7.0 flagged them.
 - **`checkAnswer` lets fewer wrong "the documents don't say" answers pass**,
   most of all for ordinary paragraphs. "The rules don't say who chairs the
   committee" is unsupported when a sentence names the chair.
