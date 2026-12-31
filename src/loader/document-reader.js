@@ -96,12 +96,17 @@ function pagesLabel(pages) {
 /**
  * The status of one page: 'indexed', 'blank' (no text, image or drawing),
  * 'no-text' (nothing to read, but something is on it: a scan), 'low-text' (fewer characters than the floor) or 'truncated' (past the
- * file's character cap).
+ * file's character cap). A short page with the last rows of the table on the
+ * page before is complete, not low on text.
  */
 function pageStatus(metadata, floor) {
   if (metadata.noText) return metadata.blank ? 'blank' : 'no-text';
   if (metadata.truncated) return 'truncated';
-  if (typeof metadata.chars === 'number' && metadata.chars < floor) {
+  if (
+    typeof metadata.chars === 'number' &&
+    metadata.chars < floor &&
+    !metadata.continuesTable
+  ) {
     return 'low-text';
   }
   return 'indexed';

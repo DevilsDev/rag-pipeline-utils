@@ -3,6 +3,9 @@
  * either a scan, which needs OCR, or an empty separator page, which doesn't.
  * A page with only a header and a footer as text is either short, or a scan
  * that something stamped its own lines on.
+ *
+ * packages/rag-mcp-server/lib/pdf-page-content.js is a copy of this file; a
+ * test checks that the two are the same.
  */
 
 // Operators that put nothing on the page. Any other operator, one that a

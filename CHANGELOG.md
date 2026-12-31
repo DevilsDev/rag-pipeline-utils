@@ -16,6 +16,48 @@ page.
 
 ## [Unreleased]
 
+- **Ingest PDF files again** after upgrading, and any file with a table or list
+  longer than a chunk. An index built by an earlier version keeps the old
+  chunks, so the fixes below don't reach it. The MCP server reads its folder
+  at each start and needs nothing.
+
+### Fixed
+
+- **An amount in a PDF keeps its owner over a page break.** When a policy was
+  named on one page and its amounts were on the next, `checkAnswer` passed the
+  amount for the wrong policy and flagged the right one. A page now starts
+  with what it goes on with from the page before:
+
+  - the headings above it, read from the size and font of the text;
+  - the table's name, its column names and the row that names the group
+    ("Premium policy" above its rows), whether or not the page repeats the
+    column names;
+  - the line that introduces a list ("The Premium policy covers:").
+
+  A sentence or a table row that the page break cuts in two is whole again.
+
+- **A long table or list keeps its owner when it is split into chunks**, in
+  every format: each piece repeats the short line above the table, the row
+  that names the group, or the line that introduces the list.
+- A short last page of a table (under 50 characters) is indexed. It was left
+  out as a page with too little text.
+
+### Changed
+
+- Chunks of a PDF with headings start with those headings and are up to 1,000
+  characters, as for Markdown, HTML and Word files. Page headers and footers
+  come after the page's text. PDF pages of plain text give the same chunks as
+  before.
+
+### Known gaps
+
+- A table that goes on over the page without its column names, with its columns
+  at other positions than before, stays plain text: its right amounts are
+  flagged, not passed for the wrong policy.
+- Nothing is carried over a page without text that isn't empty, such as a scan.
+- A heading in the same font and size as the text is only seen when it is in
+  capitals.
+
 ## [4.7.2] - 2026-12-31
 
 A patch release. No API is removed and no config needs to change. Some verdicts

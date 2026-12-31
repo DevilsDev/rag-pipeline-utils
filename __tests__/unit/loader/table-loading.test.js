@@ -9,7 +9,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { tableMarkdown } = require("../../../src/loader/tables");
-const { textWithTables } = require("../../../src/loader/pdf-tables");
+const { pagesAsMarkdown } = require("../../../src/loader/pdf-structure");
 const { readDocument } = require("../../../src/loader/docx-loader");
 const { CSVLoader } = require("../../../src/loader/csv-loader");
 const { checkAnswer } = require("../../../src/grounding/check-answer");
@@ -149,7 +149,7 @@ describe("CSV and Word", () => {
   });
 });
 
-describe("textWithTables (PDF)", () => {
+describe("pagesAsMarkdown: PDF tables", () => {
   // A cell every 100 points, a row every `gap` points, 10 point text
   const place = (rows, { top = 700, gap = 20, left = 50 } = {}) =>
     rows.flatMap((row, r) =>
@@ -165,7 +165,7 @@ describe("textWithTables (PDF)", () => {
           : [],
       ),
     );
-  const pageText = (...args) => textWithTables(...args)?.text;
+  const pageText = (items) => pagesAsMarkdown([items])[0]?.markdown;
 
   test("lined-up cells are a table, with the text and the title around it", async () => {
     const text = pageText([
@@ -210,11 +210,18 @@ describe("textWithTables (PDF)", () => {
       ["Child", "8 euros", "9 euros"],
       ["Family", "60 euros", "75 euros"],
     ];
-    const { last } = textWithTables(place(TICKETS));
-    expect(pageText(place(more), last)).toBe(markdown([TICKETS[0], ...more]));
+    const second = (...pages) => pagesAsMarkdown(pages)[pages.length - 1];
+    expect(second(place(TICKETS), place(more))).toEqual({
+      markdown: markdown([TICKETS[0], ...more]),
+      headings: false,
+      continuesTable: true,
+    });
+    // Also after an empty page (null), not after one that may be a scan
+    expect(second(place(TICKETS), null, place(more)).continuesTable).toBe(true);
+    expect(second(place(TICKETS), [], place(more))).toBeNull();
     // Not without the page before, or when the columns are elsewhere
-    expect(textWithTables(place(more))).toBeNull();
-    expect(textWithTables(place(more, { left: 80 }), last)).toBeNull();
+    expect(second(place(more))).toBeNull();
+    expect(second(place(TICKETS), place(more, { left: 120 }))).toBeNull();
   });
 
   test("text that doesn't line up clearly stays as it is", () => {
@@ -226,7 +233,7 @@ describe("textWithTables (PDF)", () => {
         width: 210,
       })),
     ).flat();
-    expect(textWithTables(columns)).toBeNull();
+    expect(pageText(columns)).toBeUndefined();
     // A header over two columns
     const merged = place([["", "", ""], ...TICKETS], { top: 720 });
     merged.push({
@@ -239,13 +246,13 @@ describe("textWithTables (PDF)", () => {
       transform: [10, 0, 0, 10, 50, 720],
       width: 20,
     });
-    expect(textWithTables(merged)).toBeNull();
+    expect(pageText(merged)).toBeUndefined();
     // Other text drawn between the cells
     const items = place(TICKETS);
     items.splice(4, 0, ...place([["A note"]], { top: 300 }));
-    expect(textWithTables(items)).toBeNull();
+    expect(pageText(items)).toBeUndefined();
     // Items without a position
-    expect(textWithTables([{ str: "a" }])).toBeNull();
+    expect(pageText([{ str: "a" }])).toBeUndefined();
   });
 });
 
@@ -267,10 +274,32 @@ test("a PDF file with a table gives a Markdown table, in the library and the MCP
   expect(passages.map((p) => p.text)).toEqual(chunks);
 });
 
+test("a short last page of a table is indexed with its column names", async () => {
+  const { loadDocuments } = require("../../../src/loader/document-reader");
+  const {
+    readPassages,
+  } = require("../../../packages/rag-mcp-server/lib/documents");
+  const name = "table-over-pages.pdf";
+  const file = path.join(__dirname, "../../fixtures/pdf-problems", name);
+  // Page 2 has 43 characters, under the floor for a page that may be a scan
+  const documents = await loadDocuments(file);
+  const texts = documents.map((d) => d.content);
+  expect(texts[1]).toBe(
+    "# Limits\n\n| Policy | Theft | Fire | Water damage |\n| --- | --- | --- | --- |\n| Premium | 1,500 euros | 9,000 euros | 2,500 euros |",
+  );
+  const passages = await readPassages(file);
+  expect(passages.map((p) => p.text)).toEqual(texts);
+});
+
 test("the MCP server's copies are the same files", () => {
   const read = (...parts) =>
     fs.readFileSync(path.join(__dirname, "../../..", ...parts), "utf8");
-  for (const name of ["tables.js", "pdf-tables.js"]) {
+  for (const name of [
+    "tables.js",
+    "pdf-tables.js",
+    "pdf-structure.js",
+    "pdf-page-content.js",
+  ]) {
     expect(read("packages/rag-mcp-server/lib", name)).toBe(
       read("src/loader", name),
     );

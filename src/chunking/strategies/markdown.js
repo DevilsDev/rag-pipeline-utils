@@ -7,7 +7,7 @@ const NAMED_ENTITIES = {
   lt: '<',
   gt: '>',
   quot: '"',
-  apos: '\'',
+  apos: "'",
   nbsp: ' ',
 };
 
@@ -38,7 +38,8 @@ const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
 const ATX_HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
 const SETEXT_H1 = /^ {0,3}=+[ \t]*$/;
 const SETEXT_H2 = /^ {0,3}-+[ \t]*$/;
-const TABLE_DELIMITER = /^ {0,3}\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
+const TABLE_DELIMITER =
+  /^ {0,3}\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/;
 const LIST_ITEM = /^ {0,3}([-*+]|\d+[.)])[ \t]/;
 
 /**
@@ -55,7 +56,9 @@ function parseBlocks(markdown) {
   let i = 0;
 
   if (/^---[ \t]*$/.test(lines[0] || '')) {
-    const end = lines.findIndex((l, n) => n > 0 && /^(---|\.\.\.)[ \t]*$/.test(l));
+    const end = lines.findIndex(
+      (l, n) => n > 0 && /^(---|\.\.\.)[ \t]*$/.test(l),
+    );
     if (end > 0) i = end + 1;
   }
 
@@ -147,6 +150,52 @@ function parseBlocks(markdown) {
   return blocks;
 }
 
+/** Whether a table row has text in its first cell only, of three or more. */
+function isGroupRow(row) {
+  const cells = row
+    .trim()
+    .replace(/^\||(?<!\\)\|$/g, '')
+    .split(/(?<!\\)\|/);
+  return (
+    cells.length > 2 &&
+    cells[0].trim() !== '' &&
+    cells.slice(1).every((cell) => cell.trim() === '')
+  );
+}
+
+/**
+ * Whether a paragraph names or introduces the block under it: "Premium
+ * policy" above a table, "The Premium policy covers:" above a list.
+ */
+function leadsTo(block, next) {
+  if (block.type !== 'text' || !next || block.text.length > 160) return false;
+  if (block.text.includes('\n') || LIST_ITEM.test(block.text)) return false;
+  if (next.type === 'table') return !/[.!?;,][*_]*$/.test(block.text);
+  return (
+    next.type === 'text' &&
+    LIST_ITEM.test(next.text) &&
+    /:[*_]*$/.test(block.text)
+  );
+}
+
+/**
+ * Blocks with the paragraph that names or introduces a table or list kept
+ * as its `lead`. The line above a list in one paragraph is its lead too.
+ */
+function withLeads(blocks) {
+  const out = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const block = blocks[i];
+    if (leadsTo(block, blocks[i + 1])) {
+      out.push({ ...blocks[i + 1], lead: block.text });
+      i += 1;
+    } else {
+      out.push(block);
+    }
+  }
+  return out;
+}
+
 /**
  * Split one block that is longer than `limit` into pieces that fit. Tables
  * are cut between rows and every piece repeats the header row; code is cut
@@ -158,6 +207,16 @@ function parseBlocks(markdown) {
  * @private
  */
 function splitBlock(block, limit) {
+  if (block.lead) {
+    // What names or introduces the block is repeated on every piece
+    const room = limit - block.lead.length - 2;
+    if (block.lead.length <= limit / 2) {
+      return splitBlock({ ...block, lead: undefined }, room).map(
+        (piece) => `${block.lead}\n\n${piece}`,
+      );
+    }
+    return [block.lead, ...splitBlock({ ...block, lead: undefined }, limit)];
+  }
   const fallback = (text, size = limit) =>
     recursiveChunk(text, { chunkSize: size, chunkOverlap: 0, minChunkSize: 0 });
   // Leave room for at least a short line next to the repeated header or fences.
@@ -168,16 +227,31 @@ function splitBlock(block, limit) {
     const head = `${header}\n${delimiter}`;
     const room = limit - head.length - 1;
     if (room < MIN_ROOM) return fallback(block.text);
-    return packLines(rows, room, (row) => fallback(row, room)).map(
-      (piece) => `${head}\n${piece}`,
+    // "Premium policy | | " names the rows under it: a piece that starts
+    // among them starts with it
+    let group = null;
+    const longest = Math.max(
+      0,
+      ...rows.filter(isGroupRow).map((row) => row.length + 1),
     );
+    const fits = room - longest >= MIN_ROOM && longest <= room / 2;
+    return packLines(rows, fits ? room - longest : room, (row) =>
+      fallback(row, room),
+    ).map((piece) => {
+      const lines = piece.split('\n');
+      const above = fits && group && !isGroupRow(lines[0]) ? `${group}\n` : '';
+      group = lines.findLast(isGroupRow) || group;
+      return `${head}\n${above}${piece}`;
+    });
   }
 
   if (block.type === 'code') {
     const lines = block.text.split('\n');
     const open = lines.shift();
     const closed = lines.length > 0 && FENCE_OPEN.test(lines[lines.length - 1]);
-    const close = closed ? lines.pop().trim() : open.trim().match(/^(`{3,}|~{3,})/)[1];
+    const close = closed
+      ? lines.pop().trim()
+      : open.trim().match(/^(`{3,}|~{3,})/)[1];
     const room = limit - open.length - close.length - 2;
     if (room < MIN_ROOM) return fallback(block.text);
     return packLines(lines, room, (line) => fallback(line, room)).map(
@@ -185,6 +259,16 @@ function splitBlock(block, limit) {
     );
   }
 
+  // "The Premium policy covers:" is repeated above each part of its list
+  const [first, ...items] = block.text.split('\n');
+  if (/:[*_]*$/.test(first) && first.length <= limit / 2 && items.length > 1) {
+    if (LIST_ITEM.test(items[0])) {
+      const room = limit - first.length - 1;
+      return packLines(items, room, (item) => fallback(item, room)).map(
+        (piece) => `${first}\n${piece}`,
+      );
+    }
+  }
   return fallback(block.text);
 }
 
@@ -238,7 +322,10 @@ function renderPath(path) {
  * above it (for example `# Leave policy` then `## Vacation`), so a chunk
  * read on its own still says what it is about. Fenced code blocks and
  * tables are kept whole when they fit; a table that does not fit is cut
- * between rows and each piece repeats the header row, and a code block that
+ * between rows and each piece repeats the header row, the row that names
+ * its group ("Premium policy" with no other cells) and a short line above
+ * the table. A list that does not fit repeats the line that introduces it
+ * ("The Premium policy covers:"). A code block that
  * does not fit is cut between lines and each piece keeps its fences. Text
  * that does not fit is cut at paragraph, line, sentence and word breaks.
  * YAML front matter is dropped.
@@ -297,9 +384,9 @@ function chunkMarkdown(markdown, options = {}) {
         headings,
       });
 
-    for (const block of body) {
-      const pieces =
-        block.text.length > room ? splitBlock(block, room) : [block.text];
+    for (const block of withLeads(body)) {
+      const whole = block.lead ? `${block.lead}\n\n${block.text}` : block.text;
+      const pieces = whole.length > room ? splitBlock(block, room) : [whole];
       for (const piece of pieces) {
         if (!buffer) {
           buffer = piece;

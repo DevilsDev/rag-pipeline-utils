@@ -16,7 +16,8 @@ const fs = require("fs");
 const path = require("path");
 const { ChunkingEngine, chunkMarkdown } = require("./library");
 const { csvPassages, csvDelimiter, tableMarkdown } = require("./tables");
-const { textWithTables } = require("./pdf-tables");
+const { inspectPages } = require("./pdf-page-content");
+const { pagesAsMarkdown } = require("./pdf-structure");
 
 const SUPPORTED_EXTENSIONS = [
   ".md",
@@ -373,8 +374,8 @@ READERS[".htm"] = READERS[".html"];
 const BINARY_READERS = {
   // unpdf is ESM only, so it is imported, not required.
   ".pdf": async (buffer) => {
-    const { getDocumentProxy } = await import("unpdf");
-    const pdf = await getDocumentProxy(new Uint8Array(buffer));
+    const unpdf = await import("unpdf");
+    const pdf = await unpdf.getDocumentProxy(new Uint8Array(buffer));
     const pages = [];
     try {
       for (let n = 1; n <= pdf.numPages; n++) {
@@ -387,20 +388,28 @@ const BINARY_READERS = {
             .join("")
             .replace(/\s+/g, " ")
             .trim(),
-          tables: textWithTables(items, pages[n - 2]?.tables?.last),
+          items,
         });
       }
     } finally {
       await pdf.destroy?.();
     }
+    const empty = pages.flatMap(({ text }, i) => (text ? [] : [[i + 1, 0]]));
+    const { blank } = await inspectPages(unpdf, buffer, new Map(empty));
+    const markdown = pagesAsMarkdown(
+      pages.map(({ items }, i) => (blank.includes(i + 1) ? null : items)),
+    );
     let remaining = MAX_TEXT_LENGTH;
-    return pages.flatMap(({ text: full, tables }, i) => {
+    return pages.flatMap(({ text: full }, i) => {
+      const read = markdown[i];
       const text = full.slice(0, Math.max(0, remaining));
       remaining -= text.length;
       if (!text) return [];
       const chunks =
-        tables && text.length === full.length
-          ? chunkMarkdown(tables.text, { chunkSize: 500 }).map((c) => c.text)
+        read && text.length === full.length
+          ? chunkMarkdown(read.markdown, {
+              chunkSize: read.headings ? 1000 : 500,
+            }).map((c) => c.text)
           : chunk(text);
       return chunks.map((c) => ({ text: c, page: i + 1 }));
     });
