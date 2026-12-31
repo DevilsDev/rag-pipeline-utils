@@ -420,6 +420,104 @@ describe("column names in PDF tables", () => {
     expect(text).toContain("| Theft | 500 | 50 | 900 | 20 |");
   });
 
+  // As laid out in public reports: [name, left, right] per cell
+  test("a long name that reaches under the next column", () => {
+    const row = (name, kind, a, b) => ({
+      cells: [
+        [name, 50, 50 + name.length * 5],
+        ...(kind ? [[kind, 160, 190]] : []),
+        [a, 260, 290],
+        [b, 360, 390],
+      ],
+    });
+    const text = tableOf([
+      {
+        cells: [
+          ["Client", 50, 80],
+          ["Product", 160, 195],
+          ["Net sales", 255, 295],
+          ["Labor", 360, 390],
+        ],
+      },
+      row("Andean Growers", "Beans", "5,298", "433"),
+      row("Lima Export", "Pottery", "3,126", "118"),
+      row("Association of Producers Cereals", "", "6,594", "280"),
+      row("Rome Foods", "Potato", "2,207", "207"),
+      row("Northern Farms", "Peanut", "2,106", "160"),
+    ]);
+    expect(text).toContain("| Client | Product | Net sales | Labor |");
+    expect(text).toContain("| Rome Foods | Potato | 2,207 | 207 |");
+    expect(text).toContain(
+      "| Association of Producers Cereals |  | 6,594 | 280 |",
+    );
+  });
+
+  test("names on different heights, each over its own column", () => {
+    const text = tableOf([
+      {
+        cells: [
+          ["Site", 50, 70],
+          ["Sample", 160, 200],
+        ],
+      },
+      {
+        gap: 6,
+        cells: [
+          ["Date", 245, 275],
+          ["Field pH", 315, 365],
+          ["Flow", 400, 440],
+        ],
+      },
+      {
+        gap: 6,
+        cells: [
+          ["Number", 50, 85],
+          ["type", 170, 190],
+        ],
+      },
+      row("CC1", "Spring", "4/25/97", "3.06", "0.22"),
+      row("CC2", "Stream", "9/2/94", "3.77", "0.03"),
+      row("CC3", "Stream", "9/9/94", "6.72", "0.19"),
+    ]);
+    expect(text).toContain(
+      "| Site Number | Sample type | Date | Field pH | Flow |",
+    );
+  });
+
+  test("words in a typewriter font are one cell", () => {
+    const typed = (str, x) => [str, x, x + str.length * 6];
+    const line = (...cells) => ({ cells });
+    const text = tableOf([
+      line(typed("Region", 50), typed("Limit", 200), typed("Excess", 300)),
+      line(
+        typed("United", 50),
+        typed("Kingdom", 92),
+        typed("500", 200),
+        typed("50", 300),
+      ),
+      line(
+        typed("Euro", 50),
+        typed("Area", 80),
+        typed("150", 200),
+        typed("80", 300),
+      ),
+      line(typed("Asia", 50), typed("700", 200), typed("90", 300)),
+    ]);
+    expect(text).toContain("| United Kingdom | 500 | 50 |");
+    expect(text).toContain("| Euro Area | 150 | 80 |");
+  });
+
+  test("a second line of a text in another column", () => {
+    const text = tableOf([
+      row("Site", "Place", "Flow", "Depth"),
+      row("M27", "Mineral Creek", "27", "4.9"),
+      { gap: 11, cells: [["at the bridge", 160, 200]] },
+      row("M34", "Silver Lake", "48", "6.9"),
+      row("M35", "Cement Creek", "10", "4.8"),
+    ]);
+    expect(text).toContain("| M27 | Mineral Creek at the bridge | 27 | 4.9 |");
+  });
+
   test("a currency sign in a column of its own stays with its amount", () => {
     const money = (name, limit, excess) => ({
       cells: [
@@ -447,6 +545,23 @@ describe("column names in PDF tables", () => {
 });
 
 describe("headings", () => {
+  test("pages that look like tables but aren't one take no time", () => {
+    const pages = Array.from({ length: 150 }, (_, p) =>
+      page(
+        Array.from({ length: 40 }, (_, r) =>
+          Array.from(
+            { length: 4 },
+            (_, c) => `${"x".repeat(r % 5)}${p + r * c} a`,
+          ),
+        ).map((text, r) => ({ text, gap: r % 3 ? 14 : 19 })),
+        { top: 780 },
+      ),
+    );
+    const started = Date.now();
+    pagesAsMarkdown(pages);
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
   test("are read from size and font, and end where the next one starts", () => {
     const [first, second] = markdownOf(
       [

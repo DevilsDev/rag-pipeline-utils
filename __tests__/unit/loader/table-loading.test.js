@@ -257,7 +257,7 @@ describe("pagesAsMarkdown: PDF tables", () => {
     // Other text drawn between the cells
     const items = place(TICKETS);
     items.splice(4, 0, ...place([["A note"]], { top: 300 }));
-    expect(pageText(items)).toBeUndefined();
+    expect(pageText(items)).toMatch(/\| Student .*\n\nA note$/);
     // Items without a position
     expect(pageText([{ str: "a" }])).toBeUndefined();
   });

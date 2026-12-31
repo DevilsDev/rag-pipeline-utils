@@ -388,7 +388,10 @@ function isRestOf(table, before) {
   return shared > 0 ? both === 0 : both === table.rows.length;
 }
 
-/** Where some lines are among a page's items, or null when not in one place. */
+/**
+ * Where some lines are among a page's items, or null when more of the page
+ * than those lines is there.
+ */
 function placeOf(page, rows) {
   const indexes = (lines) =>
     lines.flatMap((row) => row.pieces.map((p) => p.index));
@@ -397,12 +400,14 @@ function placeOf(page, rows) {
   const running = new Set(indexes([...page.running.keys()]));
   const from = Math.min(...at);
   const to = Math.max(...at) + 1;
+  let others = 0;
   for (let i = from; i < to; i++) {
     const { str } = page.items[i];
-    if (!at.has(i) && !running.has(i) && str.trim() && !isDrawn(str))
-      return null;
+    if (!at.has(i) && !running.has(i) && str.trim() && !isDrawn(str)) {
+      others += 1;
+    }
   }
-  return { from, to };
+  return others <= at.size / 4 ? { from, to } : null;
 }
 
 const middle = (numbers) =>
@@ -412,7 +417,8 @@ const middle = (numbers) =>
 function findTables(pages) {
   for (const page of pages) page.tables = [];
   const done = new Set();
-  const add = (parts) => {
+  const add = (parts, dry = false) => {
+    const addAll = (some, cut) => addTable(some, cut, dry);
     if (addAll(parts)) return true;
     // Lines close to a table are in its run: a title or the end of a
     // paragraph above it, a source or a page's footer under it
@@ -438,7 +444,8 @@ function findTables(pages) {
     }
     return false;
   };
-  const addAll = (parts, cut = false) => {
+  const reads = (parts) => add(parts, true);
+  const addTable = (parts, cut = false, dry = false) => {
     const table = readTable(parts.map(({ run }) => run));
     if (!table) return false;
     // "Limit | Excess | Limit | Excess": the lines above say whose they are
@@ -452,6 +459,7 @@ function findTables(pages) {
       return false;
     const places = parts.map(({ page, run }) => placeOf(page, run));
     if (places.includes(null)) return false;
+    if (dry) return true;
     let whole = null; // the table on its first page
     parts.forEach(({ page, run }, i) => {
       for (const row of run) done.add(row);
@@ -498,8 +506,18 @@ function findTables(pages) {
       const rows = pages[n].rows.filter((row) => !pages[n].running.has(row));
       if (!next.includes(rows[rows.length - 1])) break;
     }
-    // The longest part of it that reads as one table
-    while (parts.length > 1 && !add(parts)) parts.pop();
+    // The longest part of it that reads as one table, found by halving: in
+    // a long document, most pages can end and start in lines like a table's
+    if (parts.length === 1 || !reads(parts.slice(0, 2))) continue;
+    let good = 2;
+    let bad = parts.length + 1;
+    let half = parts.length;
+    while (bad - good > 1) {
+      if (reads(parts.slice(0, half))) good = half;
+      else bad = half;
+      half = Math.floor((good + bad) / 2);
+    }
+    add(parts.slice(0, good));
   }
   for (const page of pages) {
     for (const run of page.runs) {
@@ -554,7 +572,11 @@ function blocksOf(page) {
   for (const line of page.lines) {
     const first = line.items[0];
     const running = page.running.get(page.rowOf(line));
-    const table = page.tables.find((t) => t.from <= first && first < t.to);
+    // A line that isn't the table's can be among its text
+    const row = page.rowOf(line);
+    const table = page.tables.find(
+      (t) => t.from <= first && first < t.to && (!row || t.run.includes(row)),
+    );
     if (table && !running) {
       if (!table.placed) {
         table.placed = true;
