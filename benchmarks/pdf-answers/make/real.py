@@ -191,7 +191,7 @@ name = "crs-foreign-aid.pdf"
 p = pages("003690", [36, 37], name)
 cols = {1: "aid", 2: "share of GDP"}
 facts = [f for i in (0, 1) for f in table([r for r in grid(p[i]) if r[0].isdigit()], cols, page=i + 1)]
-tidy[name] = clean(facts, "Foreign aid funding")
+tidy[name] = clean(facts, "Foreign aid funding, billions of constant 2004 dollars")
 out += cases(
     "crs-aid", [name], "real-header-repeated", [f for f in facts if f["col"] == "share of GDP"],
     lambda f, v, k: [

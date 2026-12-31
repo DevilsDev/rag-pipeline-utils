@@ -1,7 +1,7 @@
 {
   "version": "4.7.2",
   "visible": {
-    "casesSha256": "7ab8aa4546b530518c37c29e0249b8166cc4a5b6fe554e131de29537f0c54cd5",
+    "casesSha256": "976adaaf0172daa0afa29b8b06d236d27295fc443038e197fe539dc82d1c25fc",
     "cells": {
       "real-header-missing": {
         "right-value": { "whole": [10, 28], "page": [9, 28] },
