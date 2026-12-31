@@ -70,6 +70,9 @@ def cases(name, files, layout, facts, say, ask, columns=None, before=5, after=9,
     def add(fact, i, kind, value):
         if kinds and kind not in kinds:
             return
+        # "--" says that nothing was measured: "had -- mg/L" claims nothing.
+        if not any(c.isdigit() for c in value):
+            return
         out.append(
             {
                 "id": f"{name}/{len(out) + 1}",

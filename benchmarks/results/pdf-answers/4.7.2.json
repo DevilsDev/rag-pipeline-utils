@@ -1,7 +1,7 @@
 {
   "version": "4.7.2",
   "visible": {
-    "casesSha256": "976adaaf0172daa0afa29b8b06d236d27295fc443038e197fe539dc82d1c25fc",
+    "casesSha256": "1ec6121fb3e5c5be7577a815516134f29bce920768032469b984ebd6d6b139d9",
     "cells": {
       "real-header-missing": {
         "right-value": { "whole": [10, 28], "page": [9, 28] },
@@ -26,7 +26,7 @@
       },
       "real-dated-rows": {
         "right-value": { "whole": [19, 20], "page": [19, 20] },
-        "other-row": { "whole": [1, 20], "page": [1, 20] },
+        "other-row": { "whole": [1, 19], "page": [1, 19] },
         "other-column": { "whole": [1, 20], "page": [1, 20] }
       },
       "real-side-by-side": {
@@ -154,7 +154,7 @@
       },
       "real-dated-rows": {
         "right-value": { "tidy": [19, 20] },
-        "other-row": { "tidy": [1, 20] },
+        "other-row": { "tidy": [1, 19] },
         "other-column": { "tidy": [1, 20] }
       },
       "real-side-by-side": {
@@ -268,7 +268,7 @@
       },
       "real-dated-rows": {
         "right-value": { "whole": [0, 20], "page": [0, 20] },
-        "other-row": { "whole": [0, 20], "page": [0, 20] },
+        "other-row": { "whole": [0, 19], "page": [0, 19] },
         "other-column": { "whole": [0, 20], "page": [0, 20] }
       },
       "real-side-by-side": {

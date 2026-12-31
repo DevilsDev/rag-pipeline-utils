@@ -701,7 +701,7 @@ From PDF file to `checkAnswer`, 4.7.2. Lower is better.
 
 | Documents                                         | Open set, whole file | Open set, one page  | Held-out set, whole file | Held-out set, one page |
 | ------------------------------------------------- | -------------------- | ------------------- | ------------------------ | ---------------------- |
-| **All**                                           | 30.2% (831 of 2749)  | 24.1% (662 of 2749) | 34.2% (1609 of 4707)     | 27.9% (1312 of 4707)   |
+| **All**                                           | 30.2% (831 of 2748)  | 24.1% (662 of 2748) | 34.2% (1609 of 4707)     | 27.9% (1312 of 4707)   |
 | Real: header repeated on page 2                   | 47.9% (34 of 71)     | 38.0% (27 of 71)    | 68.8% (11 of 16)         | 68.8% (11 of 16)       |
 | Real: no header on page 2                         | 28.6% (12 of 42)     | 19.0% (8 of 42)     | 6.1% (3 of 49)           | 4.1% (2 of 49)         |
 | Real: only the title says whose table it is       | 39.0% (53 of 136)    | 28.7% (39 of 136)   | 24.3% (17 of 70)         | 24.3% (17 of 70)       |
@@ -709,7 +709,7 @@ From PDF file to `checkAnswer`, 4.7.2. Lower is better.
 | Real: more columns on page 2                      | -                    | -                   | 12.5% (5 of 40)          | 10.0% (4 of 40)        |
 | Real: table drawn with spaces                     | 33.3% (10 of 30)     | 30.0% (9 of 30)     | 20.0% (6 of 30)          | 13.3% (4 of 30)        |
 | Real: two lists side by side                      | 12.5% (2 of 16)      | 12.5% (2 of 16)     | 6.7% (1 of 15)           | 6.7% (1 of 15)         |
-| Real: rows named by date and time                 | 5.0% (2 of 40)       | 5.0% (2 of 40)      | -                        | -                      |
+| Real: rows named by date and time                 | 5.1% (2 of 39)       | 5.1% (2 of 39)      | -                        | -                      |
 | Real: the same table in two files                 | -                    | -                   | 0.0% (0 of 55)           | 0.0% (0 of 55)         |
 | Made: the same tables on one page                 | 33.5% (331 of 987)   | 33.5% (331 of 987)  | 33.7% (648 of 1923)      | 33.7% (648 of 1923)    |
 | A column per policy, header repeated              | 1.5% (1 of 67)       | 1.5% (1 of 67)      | 8.8% (9 of 102)          | 8.8% (9 of 102)        |
@@ -730,7 +730,7 @@ From PDF file to `checkAnswer`, 4.7.2. Lower is better.
 | Answers                                       | Open set, whole file | Open set, one page | Held-out set, whole file | Held-out set, one page |
 | --------------------------------------------- | -------------------- | ------------------ | ------------------------ | ---------------------- |
 | Another policy's or table's amount            | 46.4% (365 of 787)   | 33.8% (266 of 787) | 50.4% (728 of 1445)      | 33.0% (477 of 1445)    |
-| An amount from another row                    | 20.5% (198 of 967)   | 14.9% (144 of 967) | 13.8% (217 of 1568)      | 10.5% (165 of 1568)    |
+| An amount from another row                    | 20.5% (198 of 966)   | 14.9% (144 of 966) | 13.8% (217 of 1568)      | 10.5% (165 of 1568)    |
 | An amount from another column                 | 25.6% (178 of 695)   | 25.0% (174 of 695) | 40.1% (505 of 1258)      | 41.6% (523 of 1258)    |
 | "The documents don't say", when they do       | 67.2% (78 of 116)    | 67.2% (78 of 116)  | 83.5% (147 of 176)       | 83.5% (147 of 176)     |
 | An amount that only the scanned picture shows | 6.5% (12 of 184)     | 0.0% (0 of 184)    | 4.6% (12 of 260)         | 0.0% (0 of 260)        |
@@ -768,14 +768,14 @@ From PDF file to `checkAnswer`, 4.7.2. Lower is better.
 | Answers                        | Open set, whole file | Open set, one page  | Held-out set, whole file | Held-out set, one page |
 | ------------------------------ | -------------------- | ------------------- | ------------------------ | ---------------------- |
 | Another policy's amount passes | 46.0% (362 of 787)   | 33.7% (265 of 787)  | 50.4% (728 of 1445)      | 33.0% (477 of 1445)    |
-| Any wrong answer passes        | 27.8% (714 of 2565)  | 22.0% (564 of 2565) | 24.5% (1089 of 4447)     | 18.0% (802 of 4447)    |
+| Any wrong answer passes        | 27.8% (714 of 2564)  | 22.0% (564 of 2564) | 24.5% (1089 of 4447)     | 18.0% (802 of 4447)    |
 | Right answer is flagged        | 23.3% (238 of 1022)  | 22.3% (228 of 1022) | 31.2% (519 of 1664)      | 27.6% (459 of 1664)    |
 
 **Judged wrongly with the tidy table too**
 
 | Answers                        | Open set           | Held-out set        |
 | ------------------------------ | ------------------ | ------------------- |
-| Wrong answers that pass        | 6.8% (174 of 2565) | 17.4% (776 of 4447) |
+| Wrong answers that pass        | 6.8% (174 of 2564) | 17.4% (776 of 4447) |
 | Right answers that are flagged | 6.8% (69 of 1022)  | 1.0% (16 of 1664)   |
 
 **Judged wrongly only because of the page break**
