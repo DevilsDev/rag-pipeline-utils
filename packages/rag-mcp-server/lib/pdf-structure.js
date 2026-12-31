@@ -17,6 +17,7 @@
 const { markdownTable } = require('./tables');
 const {
   linesOf,
+  isDrawn,
   runsOf,
   readTable,
   isTitle,
@@ -38,7 +39,7 @@ const LIST_ITEM = /^(?:[•‣◦▪●○■–—*-]|\(?(?:\d{1,2}|[a-z])[.)])
 // "Table 2. Limits of the Premium policy, in euros."
 const CAPTION =
   /^(?:table|tab\.|schedule|exhibit|annex|appendix)\s+[\dA-Z][\w.-]*[.:)]?(?:\s+\S|$)/i;
-const NOTE = /^(?:[*†‡§]|\(?[\da-z]\)\s|\d\s+\p{L}|(?:notes?|source)\b)/iu;
+const NOTE = /^(?:[*†‡§¹²³]|\(?[\da-z]\)\s|\d\s+\p{L}|(?:notes?|source)\b)/iu;
 const MAX_ABOVE = 3; // lines above a table that can be taken for its rows
 const MAX_NOTES = 4; // lines of notes under a table at the end of a page
 const MAX_BETWEEN = 2; // pages put between the two parts of a table
@@ -85,7 +86,7 @@ function textLines(items) {
     // One large symbol doesn't make a line large
     l.size = [...l.sizes].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0];
   }
-  return lines;
+  return lines.filter((l) => !isDrawn(l.text));
 }
 
 const sizeOf = (line) => Math.round(line.size * 2) / 2;
@@ -109,7 +110,9 @@ function apart(edge, rows, isRunning) {
     const inside = after
       ? Math.abs(next.y - after.y) / Math.max(next.size, after.size)
       : 0;
-    if (gap > 1.3 && gap > 1.3 * inside) break;
+    // The last row of a table isn't on two pages without an amount
+    const footer = !edge[0].top && !/\d/.test(row.cells.at(-1).text);
+    if (gap > 1.3 && gap > (footer ? 1.1 : 1.3) * inside) break;
     found.pop();
   }
   return found;
@@ -290,7 +293,8 @@ function edgeRun(page, atEnd) {
   const lead =
     next &&
     rows[0].level &&
-    rows[0].cells.length === 1 &&
+    isTitle(rows[0]) &&
+    !NOTE.test(rows[0].cells[0].text) &&
     rows[0].y - rows[1].y <= MAX_ROW_GAP * rows[0].size &&
     (!styled ||
       (isAcross(rows[0], 0, [rows[0], ...next]) &&
@@ -300,19 +304,30 @@ function edgeRun(page, atEnd) {
 
 const textRows = (page) => page.rows.filter((row) => !page.running.has(row));
 
-/** The last table of a page when only a few notes are under it. */
-function runAboveNotes(page) {
-  const run = page.runs[page.runs.length - 1];
+/**
+ * The last or first table of a page with only a few lines of text between
+ * it and the page break: `{ run, notes }`, where `notes` says that they look
+ * like footnotes. None of them may name another table.
+ */
+function runPastText(page, atEnd) {
+  const run = page.runs[atEnd ? page.runs.length - 1 : 0];
   if (!run) return null;
   const rows = textRows(page);
-  const under = rows.slice(rows.indexOf(run[run.length - 1]) + 1);
-  if (under.length === 0 || under.length > MAX_NOTES) return null;
-  const heading = page.lines.some(
-    (line) => line.level && under.includes(page.rowOf(line)),
-  );
-  const [first] = under;
-  const small = first.size < 0.95 * run[run.length - 1].size;
-  return !heading && (small || NOTE.test(first.cells[0].text)) ? run : null;
+  const between = atEnd
+    ? rows.slice(rows.indexOf(run[run.length - 1]) + 1)
+    : rows.slice(0, rows.indexOf(run[0]));
+  if (between.length === 0 || between.length > MAX_NOTES) return null;
+  const { cells, size } = between[0];
+  const last = between[between.length - 1].cells.at(-1).text;
+  const notes = size < 0.95 * run[0].size || NOTE.test(cells[0].text);
+  const names =
+    between.some((row) => CAPTION.test(row.cells[0].text)) ||
+    page.lines.some(
+      (line) => line.level && between.includes(page.rowOf(line)),
+    ) ||
+    /:$/.test(last) ||
+    (!notes && isTitle(between[between.length - 1]));
+  return names ? null : { run, notes };
 }
 
 /** Whether a page ends in a line that may name the table on the next one. */
@@ -324,6 +339,7 @@ function endsInTitle(page) {
   const above = rows[rows.length - 2];
   if (above && above.y - last.y > 2 * MAX_ROW_GAP * above.size) return false;
   return (
+    /:$/.test(last.cells.at(-1).text) ||
     isTitle(last) ||
     CAPTION.test(last.cells[0].text) ||
     page.lines.some((line) => line.level && page.rowOf(line) === last)
@@ -335,20 +351,56 @@ function endsInTitle(page) {
  * it. Column names again may start another policy's table: that one has the
  * same rows, and a part that goes on has others.
  */
-function goesOn({ pages, repeated }, i) {
+function goesOn({ pages, repeated }, i, text) {
   if (!repeated[i]) return true;
-  const names = (rows) => rows.map((row) => row[0].toLowerCase());
-  const before = new Set(pages.slice(0, i).flatMap(names));
-  return !names(pages[i]).some((name) => before.has(name));
+  if (text) return false;
+  const all = pages.slice(0, i).flat();
+  // The names under "Premium policy" can be those under "Standard policy"
+  const isGroup = (row) => row[0] && !row.slice(1).some(Boolean);
+  const rows = all.slice(all.findLastIndex(isGroup) + 1);
+  // "Premium | Theft": the first column names the policy of several rows
+  const firsts = rows.map((row) => row[0]);
+  const both = new Set(firsts).size < firsts.length;
+  const nameOf = (row) =>
+    (both ? row.slice(0, 2).join('|') : row[0]).toLowerCase();
+  const before = new Set(rows.map(nameOf));
+  return !pages[i].some((row) => before.has(nameOf(row)));
+}
+
+/**
+ * Whether a table with column names of its own at the top of a page is the
+ * rest of the one that ended the page before: other rows, with a column more
+ * or less, or the same rows, with their other columns.
+ */
+function isRestOf(table, before) {
+  // Column names that an earlier part has start a table of someone else
+  const again = (part) => part.header.join() === table.header.join();
+  for (let part = before; part; part = part.first) {
+    if (again(part)) return false;
+  }
+  const [first, ...names] = table.header.map((name) => name.toLowerCase());
+  const [same, ...known] = before.header.map((name) => name.toLowerCase());
+  if (!first || first !== same || names.join() === known.join()) return false;
+  const shared = names.filter((name) => name && known.includes(name)).length;
+  const rowsOf = ({ rows }) => rows.map((row) => row[0].toLowerCase());
+  const rows = rowsOf(before);
+  const both = rowsOf(table).filter((name) => rows.includes(name)).length;
+  return shared > 0 ? both === 0 : both === table.rows.length;
 }
 
 /** Where some lines are among a page's items, or null when not in one place. */
 function placeOf(page, rows) {
-  const at = new Set(rows.flatMap((row) => row.pieces.map((p) => p.index)));
+  const indexes = (lines) =>
+    lines.flatMap((row) => row.pieces.map((p) => p.index));
+  const at = new Set(indexes(rows));
+  // A page's footer can be anywhere in the order of its text
+  const running = new Set(indexes([...page.running.keys()]));
   const from = Math.min(...at);
   const to = Math.max(...at) + 1;
   for (let i = from; i < to; i++) {
-    if (!at.has(i) && page.items[i].str.trim()) return null;
+    const { str } = page.items[i];
+    if (!at.has(i) && !running.has(i) && str.trim() && !isDrawn(str))
+      return null;
   }
   return { from, to };
 }
@@ -396,7 +448,8 @@ function findTables(pages) {
       const [{ run, ...first }, ...rest] = parts;
       parts = [{ ...first, run: run.slice(table.skipped) }, ...rest];
     }
-    if (parts.some((part, i) => part.apart && !goesOn(table, i))) return false;
+    if (parts.some((p, i) => p.apart && !goesOn(table, i, p.text)))
+      return false;
     const places = parts.map(({ page, run }) => placeOf(page, run));
     if (places.includes(null)) return false;
     let whole = null; // the table on its first page
@@ -416,12 +469,17 @@ function findTables(pages) {
     return true;
   };
   for (let i = 0; i < pages.length - 1; i++) {
-    const noted = edgeRun(pages[i], true) ? null : runAboveNotes(pages[i]);
-    const start = noted || edgeRun(pages[i], true);
+    const edge = edgeRun(pages[i], true);
+    const noted = edge ? null : runPastText(pages[i], true)?.run;
+    const start = edge || noted;
     if (!start || start.some((row) => done.has(row))) continue;
     const parts = [{ page: pages[i], run: start }];
     for (let n = i + 1; n < pages.length; n++) {
-      const next = edgeRun(pages[n], false);
+      let next = edgeRun(pages[n], false);
+      const under = next ? null : runPastText(pages[n], false);
+      // After a sentence, column names start a table of their own
+      const text = under !== null && !under.notes;
+      if (under && parts.length === 1) next = under.run;
       if (!next) {
         // A page put between the two parts, without a table of its own
         const between = n - i <= MAX_BETWEEN && parts.length === 1;
@@ -435,8 +493,8 @@ function findTables(pages) {
         }
         break;
       }
-      const apart = parts.length === 1 && (noted !== null || n > i + 1);
-      parts.push({ page: pages[n], run: next, apart });
+      const apart = parts.length === 1 && Boolean(noted || under || n > i + 1);
+      parts.push({ page: pages[n], run: next, apart, text });
       const rows = pages[n].rows.filter((row) => !pages[n].running.has(row));
       if (!next.includes(rows[rows.length - 1])) break;
     }
@@ -495,8 +553,9 @@ function blocksOf(page) {
   let above = null;
   for (const line of page.lines) {
     const first = line.items[0];
+    const running = page.running.get(page.rowOf(line));
     const table = page.tables.find((t) => t.from <= first && first < t.to);
-    if (table) {
+    if (table && !running) {
       if (!table.placed) {
         table.placed = true;
         const title = blocks[blocks.length - 1];
@@ -515,7 +574,6 @@ function blocksOf(page) {
       above = null;
       continue;
     }
-    const running = page.running.get(page.rowOf(line));
     if (running && !line.level) {
       if (running === 'plain') late.push(line.text);
       else blocks.push({ type: 'text', lines: [line], named: true });
@@ -632,17 +690,36 @@ function readPages(pageItems) {
     }
   }
   let path = [];
+  let ended = null; // the table that the page before ended with
   let before = null; // how the page before ended: { lead, tail }
   const out = pages.map((page) => {
     // What a page without text holds is not known, so nothing goes on over it
     if (page.lines.length === 0) {
       path = [];
       before = null;
+      ended = null;
       return null;
     }
     const { blocks, late } = blocksOf(page);
     // The rest of a table comes under the headings of its first part
-    const [start] = blocks;
+    const start = blocks.find((block) => block.type !== 'text');
+    if (
+      ended &&
+      start === blocks[0] &&
+      start?.type === 'table' &&
+      !start.table.first &&
+      !start.table.title &&
+      isRestOf(start.table, ended)
+    ) {
+      start.table.first = ended;
+      start.table.group ||= ended.lastGroup;
+    }
+    const bottom = blocks[blocks.length - 1];
+    ended = bottom?.type === 'table' ? bottom.table : null;
+    if (ended) {
+      const isGroup = (row) => !row.slice(1).some(Boolean);
+      ended.lastGroup = ended.rows.findLast(isGroup)?.[0] || ended.group;
+    }
     if (start?.type === 'table' && start.table.first?.path) {
       path = start.table.first.path;
     }

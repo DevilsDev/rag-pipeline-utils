@@ -29,6 +29,38 @@ const isAmount = (text) =>
 const isValue = (text) =>
   /\d/.test(text) || /^(?:yes|no|none|[-–—✓✔✗✘×]|n\/?a)$/i.test(text);
 
+/** Whether a text is a line drawn with characters: "-----", "|", "+----+". */
+const isDrawn = (str) =>
+  /^[-=_.*~—–─|+\s]+$/.test(str) &&
+  (/[-=_.*~—–─]{4}/.test(str) || !/[^|\s]/.test(str));
+
+/** The texts in a piece without what is drawn between them, and their place. */
+function drawnCells(str) {
+  if (isDrawn(str)) return [];
+  const text = str.trimEnd();
+  // "500    $" ends in the sign of the next amount
+  const sign = /\s[$€£¥]$/.test(text) ? text.length - 1 : text.length;
+  if (sign === text.length && !/\.{4}|(?:\. ){4}|\|/.test(str)) {
+    return [{ from: 0, text: str }];
+  }
+  const cells = [];
+  const add = (from, to) => {
+    const part = text.slice(from, to);
+    const cell = part.trim();
+    if (cell && !isDrawn(cell)) {
+      cells.push({ from: from + part.indexOf(cell), text: cell });
+    }
+  };
+  let from = 0;
+  for (const { index, 0: drawn } of text.matchAll(/\.{4,}|(?:\. ){4,}|\|/g)) {
+    add(from, index);
+    from = index + drawn.length;
+  }
+  add(from, sign);
+  if (sign < text.length) add(sign);
+  return cells;
+}
+
 /** The page's lines, top to bottom, each with its cells, left to right. */
 function linesOf(items) {
   const pieces = [];
@@ -37,7 +69,13 @@ function linesOf(items) {
     const [a, b, c, d, x, y] = transform;
     const size = Math.hypot(c, d);
     const level = a > 0 && Math.abs(b) < 0.01 * a && size > 0;
-    pieces.push({ str, index, x, y, end: x + width, size, level });
+    // A table can be drawn with characters: "-----", "Theft ..... 500"
+    const wide = width / str.length;
+    for (const { from, text } of drawnCells(str)) {
+      const at = x + from * wide;
+      const end = text === str ? x + width : at + text.length * wide;
+      pieces.push({ str: text, index, x: at, y, end, size, level });
+    }
   });
   pieces.sort((p, q) => q.y - p.y);
   const lines = [];
@@ -257,7 +295,10 @@ const sameText = (a, b) =>
 const repeats = (row, header) =>
   row.slice(1).every((cell, c) => sameText(cell, header[c + 1])) &&
   row.slice(1).some(Boolean) &&
-  (sameText(row[0], header[0]) || /\(?cont/i.test(row[0]));
+  (sameText(row[0], header[0]) ||
+    /\(?cont/i.test(row[0]) ||
+    // "(in US$ 000s) Country", then "Country"
+    (row[0] !== '' && sameText(row[0], header[0].slice(-row[0].length))));
 
 /** Whether a row is one name for the rows under it: "Premium policy | | ". */
 const isGroup = (row) => row[0] !== '' && !row.slice(1).some(Boolean);
@@ -278,6 +319,50 @@ function endsRow(row, before) {
 }
 
 /**
+ * Reads a table that goes on without its column names and with a column
+ * more, which has no name, among or after those of the first page.
+ */
+function readWider([first, ...rest], columns) {
+  const header = byColumn(first[0], columns);
+  const [, ...body] = first;
+  const cells = body.map((line) => byColumn(line, columns));
+  const others = rest.flat().map((line) => byColumn(line, columns));
+  const has = (rows, c) => rows.some((row) => row[c] !== '');
+  const fits = columns.every((_, c) =>
+    header[c]
+      ? has(cells, c) && has(others, c)
+      : c > 0 && !has(cells, c) && has(others, c),
+  );
+  if (!fits || header.some(isAmount) || body.length === 0) return null;
+  return readRows([body, ...rest], columns, null, header);
+}
+
+/**
+ * "Item | Limit | Item | Limit": two lists side by side are read as one, the
+ * left one first.
+ */
+function stacked(table) {
+  const { header, pages } = table;
+  const half = header.length / 2;
+  const twice =
+    half >= 2 &&
+    Number.isInteger(half) &&
+    header.slice(0, half).every((name, c) => name && name === header[c + half]);
+  if (!twice || pages.flat().some(isGroup)) return table;
+  return {
+    ...table,
+    header: header.slice(0, half),
+    pages: pages.map((rows) =>
+      [0, half].flatMap((from) =>
+        rows
+          .map((row) => row.slice(from, from + half))
+          .filter((row) => row.some(Boolean)),
+      ),
+    ),
+  };
+}
+
+/**
  * A table as its rows on each page, or null when it isn't clearly one. A
  * table that goes on over a page is read as a whole, so the rows of every
  * page have the same column names.
@@ -289,9 +374,12 @@ function endsRow(row, before) {
  */
 function readTable(parts) {
   const columns = columnsOf(parts.flat());
-  const table = columns && readRows(parts, columns);
-  if (table) return table;
-  return (parts.length > 1 && readMoved(parts)) || readTall(parts);
+  const table =
+    (columns && readRows(parts, columns)) ||
+    (parts.length > 1 && readMoved(parts)) ||
+    (parts.length > 1 && columns && readWider(parts, columns)) ||
+    readTall(parts);
+  return table && stacked(table);
 }
 
 // A table set again on the next page can have its columns elsewhere
@@ -332,6 +420,39 @@ function readTall(parts) {
   return table && { ...table, skipped };
 }
 
+const centre = ({ x, end }) => (x + end) / 2;
+
+/**
+ * The columns that each name of a line is over, or null when they are not
+ * names over several columns. Such a name is in the middle of its columns,
+ * and the names of a line are over all of the group's columns together.
+ */
+function spansOf(cells, group, columns, pitch) {
+  if (cells.length === 0 || cells.length > group.to - group.from) return null;
+  const off = (cell, from, to) =>
+    Math.abs(
+      centre(cell) - centre({ x: columns[from].x, end: columns[to].end }),
+    );
+  // The best way to divide the columns up to `to` among the names so far
+  let best = new Map([[group.from - 1, { sum: 0, spans: [] }]]);
+  for (const cell of cells) {
+    const longer = new Map();
+    for (const [end, { sum, spans }] of best) {
+      for (let to = end + 1; to <= group.to; to++) {
+        const total = sum + off(cell, end + 1, to);
+        if (total >= (longer.get(to)?.sum ?? Infinity)) continue;
+        const span = { cell, from: end + 1, to };
+        longer.set(to, { sum: total, spans: [...spans, span] });
+      }
+    }
+    best = longer;
+  }
+  const spans = best.get(group.to)?.spans;
+  return spans?.every(({ cell, from, to }) => off(cell, from, to) < pitch / 2)
+    ? spans
+    : null;
+}
+
 /** The names over each column, or null when that isn't clear. */
 function columnNames(lines, columns) {
   const names = columns.map(() => []);
@@ -345,7 +466,8 @@ function columnNames(lines, columns) {
         }
       : { x, end },
   );
-  const centre = ({ x, end }) => (x + end) / 2;
+  const pitch = (columns.at(-1).end - columns[1].x) / (columns.length - 1);
+  // The columns that one name is over: "2007" and, under it, "Limit"
   let groups = [{ from: 1, to: columns.length - 1 }];
   for (const line of lines) {
     let { cells } = line;
@@ -353,52 +475,42 @@ function columnNames(lines, columns) {
       names[0].push(cells[0].text);
       cells = cells.slice(1);
     }
-    // One name over several columns is in their middle, and the names of
-    // the line are over all columns together
-    const over = [];
-    let from = 1;
-    for (const [i, cell] of cells.entries()) {
-      const next = cells[i + 1];
-      let to = from;
-      while (
-        to + 1 < columns.length &&
-        (!next ||
-          centre(columns[to + 1]) - centre(cell) <
-            centre(next) - centre(columns[to + 1]))
-      ) {
-        to += 1;
-      }
-      over.push({ cell, from, to });
-      from = to + 1;
-    }
-    const wide = over.filter(({ from: a, to: b }) => b > a);
-    const pitch = (columns.at(-1).end - columns[1].x) / (columns.length - 1);
-    const clear =
-      from === columns.length &&
-      over.every(({ cell, from: a, to: b }) => {
-        // "Limit" and "Excess" divide what "2007" is over, and don't cross it
-        if (!groups.some((g) => g.from <= a && b <= g.to)) return false;
-        const span = { x: columns[a]?.x, end: columns[b]?.end };
-        return Math.abs(centre(cell) - centre(span)) < 0.5 * pitch;
-      });
-    if (cells.length < columns.length - 1 && clear && wide.length > 0) {
-      groups = over;
-      for (const { cell, from: a, to: b } of over) {
-        for (let c = a; c <= b; c++) names[c].push(cell.text);
-      }
-      continue;
-    }
+    const inside = groups.map(() => []);
     for (const cell of cells) {
-      // Over most of one column, and at most a little of the next
-      const share = ({ x, end }) =>
-        (Math.min(cell.end, end) - Math.max(cell.x, x)) / (end - x);
-      const under = wider.flatMap((c, n) => (share(c) > 0 ? [n] : []));
-      const most = Math.max(0, ...wider.map(share));
-      const main = under.filter((n) => share(wider[n]) > most / 2);
-      if (main.length === 1) under.splice(0, under.length, main[0]);
-      if (under.length !== 1) return null;
-      names[under[0]].push(cell.text);
+      const away = groups.map(({ from, to }) =>
+        Math.abs(
+          centre(cell) - centre({ x: columns[from].x, end: columns[to].end }),
+        ),
+      );
+      const near = groups.findIndex(
+        ({ from, to }) =>
+          centre(cell) >= wider[from].x && centre(cell) <= wider[to].end,
+      );
+      const at = near === -1 ? away.indexOf(Math.min(...away)) : near;
+      inside[at].push(cell);
     }
+    const next = [];
+    for (const [g, group] of groups.entries()) {
+      const over = spansOf(inside[g], group, columns, pitch);
+      if (over) {
+        for (const { cell, from, to } of over) {
+          for (let c = from; c <= to; c++) names[c].push(cell.text);
+          next.push({ from, to });
+        }
+        continue;
+      }
+      next.push(group);
+      for (const cell of inside[g]) {
+        // Over most of one column, and at most a little of the next
+        const share = ({ x, end }) =>
+          (Math.min(cell.end, end) - Math.max(cell.x, x)) / (end - x);
+        const most = Math.max(0, ...wider.map(share));
+        const under = wider.flatMap((c, n) => (share(c) > most / 2 ? [n] : []));
+        if (under.length !== 1) return null;
+        names[under[0]].push(cell.text);
+      }
+    }
+    groups = next;
   }
   const header = names.map((texts) => collapse(texts.join(' ')));
   const own = header.slice(1);
@@ -568,6 +680,7 @@ function runsOf(lines) {
 
 module.exports = {
   linesOf,
+  isDrawn,
   runsOf,
   readTable,
   isTitle,

@@ -191,6 +191,112 @@ describe("layouts around a table", () => {
     }
   });
 
+  // Both policies in one table, a note, then the rest of the second one
+  test.each([
+    ["a footnote", "* Per year and household.", []],
+    ["a sentence", "Amounts apply per claim and include all taxes.", []],
+    ["a footnote on the next page", [], "* Per year and household."],
+  ])("the name of a group holds after %s", async (_, under, above) => {
+    for (const header of [[], [HEADER]]) {
+      const pages = markdownOf(
+        [
+          HEADER,
+          ["Standard policy"],
+          ...STANDARD,
+          ["Premium policy"],
+          PREMIUM[0],
+          ...[under].flat(),
+        ],
+        [...[above].flat(), ...header, ...PREMIUM.slice(1), FILLER],
+      );
+      const contents = pages.map((p) => p.markdown);
+      expect(contents[1]).toContain("| Premium policy |  |  |\n| Glass |");
+      await expectOwner(contents, RIGHT, SWAPPED);
+    }
+  });
+
+  test("a line that introduces another table ends the one before", () => {
+    const pages = markdownOf(
+      [heading("Standard policy"), HEADER, ...STANDARD],
+      ["The Plus policy has these limits, for each claim:", ...PREMIUM],
+    );
+    expect(pages[1]?.markdown ?? "").not.toMatch(/\| Coverage \|/);
+  });
+
+  test("a table keeps its title when its other columns are on the next page", () => {
+    const pages = markdownOf(
+      ["Table 1. The Premium policy", HEADER, ...PREMIUM],
+      [
+        ["Coverage", "Days", "Share"],
+        ["Theft", "12", "10%"],
+        ["Glass", "14", "20%"],
+        ["Storm", "15", "30%"],
+      ],
+      [HEADER, ...STANDARD],
+    );
+    expect(pages[1].markdown).toMatch(/^Table 1\. The Premium policy\n\n\| C/);
+    expect(pages[2]?.markdown).not.toMatch(/Premium/);
+  });
+
+  test("a column that only the next page has is without a name", () => {
+    const [, second] = markdownOf(
+      ["Table 1. The Premium policy", HEADER, ...PREMIUM.slice(0, 2)],
+      [
+        ["Storm", "3,000 euros", "14 euros", "12"],
+        ["Flood", "2,000 euros", "15 euros", "16"],
+      ],
+    );
+    expect(second.markdown).toContain("| Coverage | Limit | Excess |  |");
+    expect(second.markdown).toContain(
+      "| Storm | 3,000 euros | 14 euros | 12 |",
+    );
+  });
+
+  test("two lists side by side are one table", () => {
+    const [{ markdown }] = markdownOf([
+      ["Coverage", "Limit", "Coverage", "Limit"],
+      ["Theft", "500 euros", "Storm", "700 euros"],
+      ["Glass", "150 euros", "Flood", "900 euros"],
+      ["Fire", "800 euros", "", ""],
+    ]);
+    expect(markdown).toBe(
+      [
+        "| Coverage | Limit |",
+        "| --- | --- |",
+        "| Theft | 500 euros |",
+        "| Glass | 150 euros |",
+        "| Fire | 800 euros |",
+        "| Storm | 700 euros |",
+        "| Flood | 900 euros |",
+      ].join("\n"),
+    );
+  });
+
+  test.each([
+    ["dots", (r) => `${r[0].padEnd(20, ".")}${r[1].padStart(16, ".")}`],
+    ["bars", (r) => `| ${r[0].padEnd(18)} | ${r[1].padStart(13)} |`],
+  ])("a table drawn with %s", (_, draw) => {
+    const rows = [["Coverage", "Limit"], ...PREMIUM].map(draw);
+    const line = "-".repeat(36);
+    const [{ markdown }] = markdownOf([rows[0], line, ...rows.slice(1), line]);
+    expect(markdown).toMatch(/^\| Coverage \| Limit \|/);
+    expect(markdown).toContain("| Storm | 3,000 euros |");
+    expect(markdown).not.toMatch(/\.{4}|-{4}/);
+  });
+
+  test("a page's footer in the middle of a table's text", () => {
+    const footer = page(["Head office, Springfield"], { top: 60 });
+    const [one, two] = pagesAsMarkdown([
+      [...page([FILLER, heading("Premium policy"), FILLER]), ...footer],
+      [...page([HEADER]), ...footer, ...page(PREMIUM, { top: 680 })],
+    ]);
+    expect(one.markdown).toMatch(/Springfield$/);
+    expect(two.markdown).toContain(
+      "| Coverage | Limit | Excess |\n| --- | --- | --- |\n| Theft |",
+    );
+    expect(two.markdown).toMatch(/Springfield$/);
+  });
+
   test("the same rows after a page between are another table", () => {
     const pages = markdownOf(
       [heading("Standard policy"), HEADER, ...STANDARD],

@@ -45,8 +45,9 @@ page.
 - **More layouts of PDF tables are read as tables**: column names over several
   lines or over several columns ("Premium" above "Limit" and "Excess"), a
   policy name given once in the first column or in the middle of a row of its
-  own, a currency sign apart from its amount, and a table that goes on with its
-  columns at other positions. Columns whose names can't be told apart get empty
+  own, a currency sign apart from its amount, a table that goes on with its
+  columns at other positions or with a column more, a table drawn with dots,
+  dashes or bars, and two lists side by side. Columns whose names can't be told apart get empty
   names, with the header as text above the table.
 - A short last page of a table (under 50 characters) is indexed. It was left
   out as a page with too little text.
