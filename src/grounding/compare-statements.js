@@ -40,6 +40,7 @@ const {
   withoutTitleDay,
   numbersInTitles,
 } = require('./sibling-tables');
+const { withNumberedColumns } = require('./numbered-columns');
 const { swappedCode } = require('./swapped-code');
 const { exactCell, flat, numbersInGroups, saysMinus } = require('./exact-rows');
 const { cellSaid, saysHeader } = require('./cell-kinds');
@@ -682,6 +683,7 @@ function compareClaim(
   const index = indexOf(sources);
   let text = saidPlainly(withoutMarkers(String(claim || '')));
   text = withDayColumns(withoutTitleDay(text, index.all), index.all);
+  text = withNumberedColumns(text, index.all);
   // The rows of "August 14 at 0830": its numbers are no amounts there
   const when = index.dated.length > 0 ? whenOf(text) : null;
   const then = when

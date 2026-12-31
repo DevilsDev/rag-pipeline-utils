@@ -90,6 +90,9 @@ page.
   "43 mg/L" is compared with a column "Dissolved solids".
 - **"Pty. Ltd." and "Co. KG" no longer end a sentence**, so the amount after
   such a name is compared with the rest of its sentence.
+- **Columns named by numbers or times**, such as "Model | 12 | 24 | 36" for
+  hours ahead or "Plan | 12 months | 24 months": an amount of another column
+  passed, or right answers were flagged.
 - **Columns such as "Market Year Begin: Jan 2007"**: their numbers were read as
   years, so another column's number passed.
 - **Right answers flagged with their own cell**: in a table counted in

@@ -1005,3 +1005,45 @@ describe("rows and columns with names alike", () => {
     }
   });
 });
+
+describe("columns named by plain numbers or times", () => {
+  const table = (over, cell = (n) => n, title = "Mean track error in km") =>
+    `## Errors of the models\n\n${title}\n\n| Model | ${over.join(" | ")} |\n| --- | --- | --- | --- |\n| AXON | ${[27, 52, 88].map(cell).join(" | ")} |\n| BRIO | ${[31, 60, 97].map(cell).join(" | ")} |`;
+
+  test.each([
+    ["12, 24, 36", table([12, 24, 36])],
+    ["with cases", table([12, 24, 36], (n) => `${n} (10)`)],
+    [
+      "hours in the title",
+      table([12, 24, 36], (n) => n, "Error by forecast period in hours"),
+    ],
+    ["12 h, 24 h, 36 h", table(["12 h", "24 h", "36 h"])],
+  ])("%s", async (_, source) => {
+    for (const say of [
+      (n) => `The error of AXON was ${n} km at 24 hours.`,
+      (n) => `AXON's 24-hour error was ${n} km.`,
+    ]) {
+      expect(await grounded(source, say(52))).toBe(true);
+      expect(await grounded(source, say(88))).toBe(false);
+      expect(await grounded(source, say(60))).toBe(false);
+    }
+  });
+
+  test("prices by the length of a contract", async () => {
+    const source =
+      "| Plan | 12 months | 24 months |\n| --- | --- | --- |\n| Basic | €20 | €15 |\n| Plus | €30 | €24 |\n\nStudents who sign for 24 months pay €20 for Basic with a phone.";
+    for (const [answer, right] of [
+      ["With a 24-month contract, Plus costs €24.", true],
+      ["Plus costs €24 for 12 months.", false],
+      ["Students who sign for 24 months pay €20 for Basic with a phone.", true],
+    ]) {
+      expect([answer, await grounded(source, answer)]).toEqual([answer, right]);
+    }
+  });
+
+  test("a first row of amounts is no header", async () => {
+    const source =
+      "| Bolts | 5 | 3 | 8 |\n| --- | --- | --- | --- |\n| Nuts | 2 | 4 | 6 |\n| Pins | 1 | 9 | 7 |";
+    expect(await grounded(source, "Bolts have 5, 3 and 8.")).toBe(true);
+  });
+});

@@ -20,6 +20,7 @@ const { normalizeText } = require('../evaluate/normalize-text');
 const { readable } = require('./layouts');
 const { UNIT_WORDS, numberOf, root, stem } = require('./claim-words');
 const { whenOf, monthsIn, dayColumn } = require('./when');
+const { numberedColumns, isTime, withoutTime } = require('./numbered-columns');
 const { placeOf } = require('./sibling-tables');
 const { codeOf, flat, isNegative } = require('./exact-rows');
 
@@ -1768,6 +1769,11 @@ function tableStatements(rows, headings, lead = '') {
       return daily[c].name;
     });
   }
+  // "Model | 12 | 24 | 36"
+  const numbered = numberedColumns(header, body);
+  if (numbered) {
+    header = header.map((h, c) => (numbered[c] ? numbered[c].name : h));
+  }
   // "1999 Old | 1999 New | Change". With another column between them, the
   // header of a PDF was read wrongly
   const years = header.flatMap((h, c) =>
@@ -1838,13 +1844,18 @@ function tableStatements(rows, headings, lead = '') {
   // "(in US$ 000s) Country" can stand over the names too
   const caption = [header[0] || '', lead, ...headings].join('\n');
   const tableScale = scaleOf(caption);
-  const tableUnit =
+  const titleUnit =
     unitOf(header[0] || '') ||
     // Not the year in "For the year 2004 (dollars in thousands)"
     moneyOf(caption) ||
     rateOf(caption) ||
     headings.map(unitOf).filter(Boolean).pop() ||
     null;
+  // "By forecast period in hours" is what the columns 12, 24 and 36 are
+  const tableUnit =
+    numbered && titleUnit && isTime(titleUnit)
+      ? unitOf(withoutTime(caption))
+      : titleUnit;
   const out = [];
   // The cells of each row and of each column, beside which a cell stands
   const titles = Array.from({ length: columns }, (_, c) =>
@@ -1955,7 +1966,7 @@ function tableStatements(rows, headings, lead = '') {
       const day = dayOf.get(header[c]);
       const text = [
         ...row.filter((_, i) => names[i]),
-        day ? day.text : header[c],
+        day ? day.text : numbered && numbered[c] ? numbered[c].text : header[c],
         row[c],
       ]
         .filter(Boolean)
@@ -1995,6 +2006,7 @@ function tableStatements(rows, headings, lead = '') {
         ...(groupName && { group: groupName }),
         ...(when && { when }),
         ...(day && { day }),
+        ...(numbered && numbered[c] && { numbered: numbered[c] }),
         place,
         ...(isNegative(row[c]) && { minus: true }),
         across,
