@@ -1,0 +1,14 @@
+{
+  "pets": [
+    "## Basic policy\n\n| Treatment | Yearly limit | Excess |\n| --- | --- | --- |\n| Surgery | €4,000 | €250 |\n| Hospital stay | €6,500 | €100 |\n| Dental care | €300 | €45 |\n| Vaccinations | €850 | €20 |\n| X-rays and scans | €1,200 | €60 |\n| Medicines | €1,900 | €35 |\n| Physiotherapy | €420 | €15 |\n| Special diet food | €560 | €25 |",
+    "## Plus policy\n\n| Treatment | Yearly limit | Excess |\n| --- | --- | --- |\n| Surgery | €6,500 | €100 |\n| Hospital stay | €4,000 | €250 |\n| Dental care | €850 | €20 |\n| Vaccinations | €300 | €45 |\n| X-rays and scans | €1,900 | €35 |\n| Medicines | €1,200 | €60 |\n| Physiotherapy | €560 | €25 |\n| Special diet food | €420 | €15 |"
+  ],
+  "bikes": [
+    "## City bikes\n\n| Hire period | Price | Deposit |\n| --- | --- | --- |\n| One hour | $6 | $40 |\n| Half a day | $14 | $50 |\n| One day | $22 | $80 |\n| Weekend | $38 | $110 |\n| One week | $75 | $95 |\n| Two weeks | $128 | $160 |\n| One month | $205 | $210 |\n| Summer season | $390 | $300 |",
+    "## Touring bikes\n\n| Hire period | Price | Deposit |\n| --- | --- | --- |\n| One hour | $9 | $70 |\n| Half a day | $19 | $80 |\n| One day | $31 | $50 |\n| Weekend | $52 | $95 |\n| One week | $96 | $110 |\n| Two weeks | $149 | $210 |\n| One month | $264 | $160 |\n| Summer season | $455 | $350 |"
+  ],
+  "halls": [
+    "## Rates for members\n\n| Room | Hourly rate | Cleaning fee |\n| --- | --- | --- |\n| Main hall | £48 | £65 |\n| Small hall | £31 | £40 |\n| Kitchen | £17 | £30 |\n| Dance studio | £26 | £45 |\n| Pottery room | £23 | £52 |\n| Music room | £35 | £38 |\n| Meeting room | £12 | £18 |\n| Garden terrace | £19 | £24 |",
+    "## Rates for guests\n\n| Room | Hourly rate | Cleaning fee |\n| --- | --- | --- |\n| Main hall | £72 | £90 |\n| Small hall | £44 | £55 |\n| Kitchen | £26 | £45 |\n| Dance studio | £17 | £30 |\n| Pottery room | £35 | £38 |\n| Music room | £23 | £52 |\n| Meeting room | £19 | £24 |\n| Garden terrace | £12 | £18 |"
+  ]
+}

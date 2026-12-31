@@ -75,6 +75,12 @@ jobs:
           node benchmarks/answer-check/generate.js --check
           npm run answer-check:gate
 
+      # The same for the whole way from a PDF file to checkAnswer
+      # (benchmarks/pdf-answers/README.md).
+      - name: PDF to answer check is no worse than the last release
+        if: matrix.node == 22
+        run: npm run pdf-answers:gate
+
       # jest-junit writes ./junit.xml (gitignored) for the artifact below.
       - name: Test
         # The timing-sensitive tests (jest.timing-tests.js) run in the next step
