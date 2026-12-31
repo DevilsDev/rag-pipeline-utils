@@ -23,7 +23,7 @@ const { UNIT_WORDS, numberOf, root, stem } = require('./claim-words');
 const NUMBER_WORD =
   '(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)';
 const UNIT =
-  '(?:days?|nights?|weeks?|months?|years?|hours?|hrs?|minutes?|mins?|seconds?|secs?|euros?|eur|dollars?|usd|pounds?|gbp|francs?|chf|yen|jpy|rupees?|inr|yuan|cny|kron(?:er|or|a|e)|sek|nok|dkk|zloty|pln|cad|aud|nzd|cents?|pence|percent|points?|' +
+  '(?:days?|nights?|weeks?|months?|years?|hours?|hrs?|minutes?|mins?|seconds?|secs?|euros?|eur|dollars?|usd|pounds?|gbp|francs?|chf|yen|jpy|rupees?|inr|yuan|cny|kr|kron(?:er|or|a|e)|sek|nok|dkk|zloty|pln|cad|aud|nzd|cents?|pence|percent|points?|' +
   'mgperkg|mlperkg|gperl|mgperl|kmh|db|decibels?|mph|km|kilomet(?:er|re)s?|cm|centimet(?:er|re)s?|mm|millimet(?:er|re)s?|m|met(?:er|re)s?|miles?|yards?|feet|foot|ft|inch(?:es)?|' +
   'kg|kilograms?|kilos?|mg|milligrams?|mcg|micrograms?|grams?|g|tonnes?|tons?|lbs?|ounces?|oz|' +
   'ml|millilit(?:er|re)s?|cl|dl|lit(?:er|re)s?|l|gallons?|[kmgtp]b|[kmgt]bps|kwh|kw|watts?|w|volts?|v|amps?|hz|[kmg]hz|bar|psi|kcal|calories|degrees?|fahrenheit|clock|dated|' +
@@ -84,6 +84,10 @@ const UNIT_NAMES = {
   sec: 'second',
   amp: 'a',
   hectare: 'ha',
+  krona: 'kr',
+  krone: 'kr',
+  kronor: 'kr',
+  kroner: 'kr',
 };
 const MONEY = '(?:eur|usd|gbp|chf|euros?|dollars?|pounds?)';
 
@@ -106,7 +110,7 @@ const DOTTED = /(?<![\p{L}\p{N}@/.])([A-Za-z][a-z\d]+)\.(?=[a-z][a-z\d]+)/g;
 const VARIANT =
   '(?:Pro|Max|Plus|Mini|Ultra|Lite|Light|XL|XS|SE|Air|Turbo|Sport)';
 const NAMED_NUMBER =
-  /\b(?!(?:Over|Under|About|Around|Only|Within|After|Before|Until|From|With|Than|Least|Most|These|Those|Some)\b)(\p{Lu}\p{Ll}{2,}(?:\s+\p{Ll}{4,})?)\s+(\d{1,3})(?=\s+(?:Pro|Max|Plus|Mini|Ultra|Lite|Light|XL|XS|SE|Air|Turbo|Sport)(?:name)?\b|\s+(?:is|are|was|were|has|have|had|can|must|gets?|costs?|covers?|includes?|pays?|allows?|takes?|lasts?|weighs?|runs?|opens?|closes?|holds?|needs?|requires?|comes|contains?|shows?|gives?|offers?|starts?|ends?|becomes?|answered|\p{Ll}{2,}ed)\b|\s*(?:[.,](?!\d)|[;:)!?]|$))/gu;
+  /\b(?!(?:Over|Under|About|Around|Only|Within|After|Before|Until|From|With|Than|Least|Most|These|Those|Some)\b)(\p{Lu}\p{Ll}{2,}(?:\s+\p{Ll}{4,})?)\s+(\d{1,3})(?=\s+(?:Pro|Max|Plus|Mini|Ultra|Lite|Light|XL|XS|SE|Air|Turbo|Sport)(?:name)?\b|\s+(?:is|are|was|were|has|have|had|can|must|gets?|costs?|covers?|includes?|pays?|allows?|takes?|lasts?|weighs?|runs?|opens?|closes?|holds?|needs?|requires?|comes|contains?|shows?|gives?|offers?|starts?|ends?|becomes?|answered|\p{Ll}{2,}ed)\b|\s*(?:[.,](?!\d)|[;:()!?]|$))/gu;
 // "the Aero 15 reaches…"
 const THE_NAMED = new RegExp(
   `\\b((?:[Tt]he|[Aa]n?|[Oo]ur|[Yy]our|[Tt]his|[Ee]ach)\\s+)(?!First\\b|Last\\b|Next\\b)(\\p{Lu}\\p{Ll}{2,}|\\p{Lu}\\p{Ll}{2,}\\s+\\p{Ll}{4,}(?=\\s+\\d+\\s+(?:we|you|they|it|in|on|of|for|at|with|and|or|by|to|from|while|whereas)\\b))\\s+(\\d{1,3})(?![\\p{L}\\p{N}%€$£]|[.,]\\d|\\s*[%€$£°]|[\\s-]+(?:${UNIT}|EUR|USD|GBP|CHF|JPY|INR|CAD|AUD|NZD|SEK|NOK|DKK|PLN|CNY)\\b)`,
@@ -116,7 +120,7 @@ const THE_NAMED = new RegExp(
 const NOT_A_NAME =
   /\s(?:is|are|was|were|than|over|under|about|around|only|within|after|before|until|from|with|least|most|these|those|some|age|aged|limit|score|total|count|number|price|fee|rate|cost|costs|costing|between|reached|score[ds]?|fell|rose|takes|lasts|weighs|gives|pays|holds|maximum|minimum|guests|people|persons|children|adults|items|pieces|\p{Ll}+(?:ed|ly|ing))$/u;
 const VARIANT_AFTER = new RegExp(
-  `(\\p{L}no\\d{1,6}\\p{Lu}{0,3})\\s+${VARIANT.replace('?:', '')}(?:name)?(?![\\p{L}\\p{N}])`,
+  `(\\p{L}no\\d{1,6}\\p{Lu}{0,3})((?:\\s+${VARIANT}(?:name)?(?![\\p{L}\\p{N}]))+)`,
   'gu',
 );
 // "HX-200", "A4": a code, not an amount
@@ -345,7 +349,12 @@ function plain(text) {
           ? whole
           : `${name}no${n}`,
       )
-      .replace(VARIANT_AFTER, '$1 $2variant')
+      .replace(
+        VARIANT_AFTER,
+        // "Pro Max": two of them
+        (_, name, after) =>
+          `${name}${after.replace(/\s+(\p{L}+?)(?:name)?(?=\s|$)/gu, ' $1variant')}`,
+      )
       // "25 euros/night", "5 mg/kg", "50 km/h"
       .replace(/\bkm\s?\/\s?h\b/gi, 'kmh')
       .replace(RATE, '$1$2per$3')
@@ -491,7 +500,7 @@ const NEGATIONS = new Set(
 const SHORT_UNITS = new Set(
   (
     'mg ml mcg kg km cm mm cl dl lb lbs oz ft kmh mph kwh kw hz khz mhz ghz ' +
-    'kb mb gb tb kbps mbps gbps chf db clock dated degrees fahrenheit ' +
+    'kb mb gb tb kbps mbps gbps chf kr db clock dated degrees fahrenheit ' +
     'm l g w v mmol mol m2 m3 cm2 ha rpm ma mah ah mwh gwh mw gw bar psi volts amps'
   ).split(' '),
 );
@@ -499,6 +508,20 @@ const RATE_WORD = /^(?:[a-z]{1,4}[23]?per[a-z]{1,3}[23]?|timesper[a-z]+)$/;
 
 // One copy of each word, however many statements hold it
 const unique = (words) => [...new Set(words)];
+/**
+ * Each word once, and "examtwice" for one that is there twice: the "exam
+ * date" of the Biology exam isn't its "result date". `text`: the words as
+ * they were written, when `words` can hold one of them again.
+ */
+function withRepeats(words, text = words) {
+  const again = (list) => list.filter((w, i) => list.indexOf(w) !== i);
+  const twice = again(words);
+  const written = twice.length > 0 ? again(text) : [];
+  return unique([
+    ...words,
+    ...twice.filter((w) => written.includes(w)).map((w) => `${w}twice`),
+  ]);
+}
 
 // Units that are words of their own: "the bar closes at 10"
 const ALSO_WORDS = new Set(['bar', 'yard', 'points', 'point', 'pound']);
@@ -526,7 +549,7 @@ function wordsOf(text) {
 }
 
 const VERB =
-  /\b(?:is|are|was|were|be|has|have|had|can|may|must|will|shall|should|do|does|covers?|includes?|insures?|pays?|reimburses?|refunds?|limits?|caps?|costs?|receives?|gets?|allows?|offers?|provides?|grants?|gives?|takes?|lasts?|needs?|requires?|borrows?|earns?|charges?|sets?|carries|carry|comes?|works?|books?(?=\s+up\b)|keeps?|applies|apply|runs?|starts?|ends?|expires?|adds?|contains?|uses?|spends?|claims?(?=\s+up\b)|entitles?|compensates?|goes|go|puts?|states?|says?|lists?|describes?|opens|closes|(?:open|close)(?=\s+(?:at|from|until)\b)|departs?|arrives?|answers?|answered|weighs?|measures|holds|sleeps?|seats?|reach(?:es)?|rose|fell|grew|dropped|employs?|recommends?)\b(?:\s+(?:be|been|not|also|only|always|now|\p{L}+ed|paid|given|set|worth|due|available|entitled))*/iu;
+  /\b(?:is|are|was|were|be|has|have|had|can|may|must|will|shall|should|do|does|covers?|includes?|insures?|pays?|reimburses?|refunds?|limits?|caps?|costs?|receives?|gets?|allows?|offers?|provides?|grants?|gives?|takes?|(?<!\b(?:the|its|their|our|your|at)\s)lasts?|needs?|requires?|borrows?|earns?|charges?|sets?|carries|carry|comes?|works?|books?(?=\s+up\b)|keeps?|applies|apply|runs?|starts?|ends?|expires?|adds?|contains?|uses?|spends?|claims?(?=\s+up\b)|entitles?|compensates?|goes|go|puts?|states?|says?|lists?|describes?|opens|closes|(?:open|close)(?=\s+(?:at|from|until)\b)|departs?|arrives?|answers?|answered|weighs?|measures|holds|sleeps?|seats?|reach(?:es)?|rose|fell|grew|dropped|employs?|recommends?)\b(?:\s+(?:be|been|not|also|only|always|now|\p{L}+ed|paid|given|set|worth|due|available|entitled))*/iu;
 const NEGATION =
   /\b(?:not|no|never|none|without|cannot|excluded|excludes?|exclusions?)\b|n['’]t\b/i;
 // What says that something isn't covered, included, given or allowed
@@ -1210,7 +1233,8 @@ const LIST_MARK = new RegExp(
   'iu',
 );
 // "Table 2: Gold plan"
-const CAPTION = /^\s*(?:table|figure|tab\.|fig\.)\s*\d+\s*[:.–—-]\s+(?=\S)/i;
+const CAPTION =
+  /^\s*(?:[*_:]\s*)?(?:table|figure|tab\.|fig\.)\s*\d+\s*[:.–—-]\s+(?=\S)/i;
 // "Section 5: Checked luggage"
 const SECTION =
   /^\s*(?:section|chapter|part|article|annex|appendix|§)\s*\d+[.:)]?\s+(?=\p{L})/iu;
@@ -1294,7 +1318,11 @@ function headingOf(line, before, after) {
     return { level: after.includes('=') ? 1 : 2, text };
   }
   if (wordCount(text) > 8 || amountsIn(plain(text)).length > 0) return null;
-  if (/:$/.test(text)) return { level: 8, text: text.slice(0, -1) };
+  // "Based on customer reviews:" says where it is from, not what about
+  if (/:$/.test(text)) {
+    const about = text.slice(0, -1).replace(/^based\s+on\s[^,]*,?\s*/i, '');
+    return { level: 8, text: about };
+  }
   const standsAlone = before === undefined || before.trim() === '';
   if (
     standsAlone &&
@@ -1404,7 +1432,7 @@ function tableStatements(rows, headings) {
       if (counted) {
         for (const a of amounts) if (a.unit === null) a.of = counted;
       }
-      const sure = unique([...about, ...wordsOf(cell)]);
+      const sure = withRepeats([...about, ...wordsOf(cell)]);
       out.push(
         ...(amounts.length > 0 ? amounts : [null]).map((amount) => ({
           amount,
@@ -1516,6 +1544,11 @@ const AGAIN =
 const INTRODUCTION =
   /^\s*(?:this|these|the|here|below|the\s+following)\s+(?:\p{L}+\s+)?(?:page|document|section|rules?|limits?|table|chapter|leaflet|terms|conditions|amounts|guide|handbook|is|are)\b/iu;
 
+// "Next is the Holm ferry.", "Then there is the Holm ferry.": what follows is
+// about what comes after the verb
+const PRESENTS =
+  /^\s*(?:(?:and|the|our|first|second|third|fourth|fifth|next|then|last|finally|lastly|also|another|other|one|option|stop|on\s+(?:the|our)\s+list)\b,?\s*)*(?:up\s+)?(?:(?:is|are|comes?|follows?)|there(?:['’]s|\s+(?:is|are))|we\s+have|(?:let['’]s\s+)?(?:turn|move|look|take|consider)(?:\s+(?:to|on\s+to|at))?|now)\s+(?:also\s+)?(?=(?:the|our|a|an)\s|\p{Lu})/iu;
+
 const ONLY_NO = /^\s*no\s*[.!]?\s*$/i;
 
 // "Q: What is the deposit?", "3. How long does it take?"
@@ -1591,6 +1624,11 @@ function sentenceStatements(sentence, headings, state) {
       state.subject = first.before.slice(-1).flatMap((p) => p.words.slice(-1));
     }
   }
+  // The headings' words, without a heading that the sentence itself repeats
+  const unsaid = (sure) =>
+    [...kept.map((h) => wordsOf(plain(h))), likely]
+      .filter((words) => !words.every((w) => sure.includes(w)))
+      .flat();
   const possible = pointsBack && !topic ? state.previous : [];
   // "Connections: 400", "stars: 3.5"
   const named = /^\s*([^:.]{1,60}):\s*[\d.,]+\s*$/.exec(text);
@@ -1622,8 +1660,8 @@ function sentenceStatements(sentence, headings, state) {
     if (MONEY_UNITS.has(amount.unit)) state.money = amount.unit;
     const surely =
       (sure.length > 0 || bare) && inherited.length > 0
-        ? unique([...sure, ...from])
-        : unique(sure);
+        ? withRepeats([...sure, ...from], [...all, ...unsaid(sure)])
+        : withRepeats(sure, all);
     out.push({
       amount,
       sure: surely,
@@ -1654,7 +1692,18 @@ function sentenceStatements(sentence, headings, state) {
     });
   }
   // "This page describes the Standard policy." "These rules apply to interns."
-  if (
+  const presents = amounts.length === 0 ? PRESENTS.exec(text) : null;
+  const presented =
+    presents && !NEGATION.test(text) && !COVERS.test(text)
+      ? phrases(text.slice(presents[0].length)).before.slice(0, 1)
+      : [];
+  if (presented.length > 0) {
+    state.topic = {
+      words: wordList(presented),
+      text: presented[0].text,
+      introduces: true,
+    };
+  } else if (
     amounts.length === 0 &&
     first.verb &&
     first.after.length > 0 &&
@@ -1700,10 +1749,12 @@ function sentenceStatements(sentence, headings, state) {
  *   `holds`: it says that something is
  */
 function readStatements(text, titles = []) {
-  const lines = readable(String(text || ''))
-    // "Q: What is the deposit? A: 50 euros."
-    .replace(/\?([*_]*)[ \t]+(?=[*_]*(?:A|Answer)[*_]*:)/g, '?$1\n')
-    .split(/\r?\n/);
+  const lines = captionsFirst(
+    readable(String(text || ''))
+      // "Q: What is the deposit? A: 50 euros."
+      .replace(/\?([*_]*)[ \t]+(?=[*_]*(?:A|Answer)[*_]*:)/g, '?$1\n')
+      .split(/\r?\n/),
+  );
   const out = [];
   let stack = titles.map((t) => ({ level: 0, text: t }));
   let paragraph = [];
@@ -1815,6 +1866,49 @@ function readStatements(text, titles = []) {
     if (LIST_MARK.test(line)) flush();
     paragraph.push(line);
     if (LIST_MARK.test(line) && !/^\s+\S/.test(lines[i + 1] || '')) flush();
+  }
+  flush();
+  return out;
+}
+
+/**
+ * The lines with each caption above its table. Where tables and captions
+ * take turns, starting with a table and ending with a caption, each caption
+ * belongs to the table above it.
+ */
+function captionsFirst(lines) {
+  const isCaption = (line) => CAPTION.test(line.replace(/[*_]{2,}/g, ''));
+  if (!lines.some(isCaption)) return lines;
+  const out = [];
+  // The current run: its tables and captions, with the blank lines after each
+  let run = [];
+  const flush = () => {
+    const below = !run[0]?.caption && run[run.length - 1]?.caption;
+    for (let i = 0; i < run.length; i += below ? 2 : 1) {
+      if (below) out.push('', ...run[i + 1].lines, '', ...run[i].lines, '');
+      else out.push(...run[i].lines);
+    }
+    run = [];
+  };
+  // Two tables or two captions next to each other end a run
+  const add = (caption, line) => {
+    if (run.length > 0 && run[run.length - 1].caption === caption) flush();
+    run.push({ caption, lines: [line] });
+  };
+  for (const line of lines) {
+    const last = run[run.length - 1];
+    if (line.trim() === '' && last) {
+      last.lines.push(line);
+      last.closed = true;
+    } else if (isCaption(line)) {
+      add(true, line);
+    } else if (cellsOf(line) || SEPARATOR.test(line)) {
+      if (last && !last.caption && !last.closed) last.lines.push(line);
+      else add(false, line);
+    } else {
+      flush();
+      out.push(line);
+    }
   }
   flush();
   return out;

@@ -58,13 +58,13 @@ const GAPS = [
     NOUNS,
   ),
   gap(
-    `\\b${SOURCE}\\s+(?:simply\\s+|completely\\s+|also\\s+)?(?:lacks?${NO_ONE}|omits?${NO_ONE}|leaves?\\s+(?:out${NO_ONE}|open|unanswered)|leaves?\\s+(?!(?:no|nobody|nothing)\\b)(?:[\\w'’-]+\\s+){1,6}?(?:out|unmentioned|unanswered|unaddressed)(?=\\s*(?:[.,;:!?]|$))|skips?${NO_ONE}|fails?\\s+to\\s+${TELL}|neglects?\\s+to\\s+${TELL})\\b`,
-    /lack|omit|lea[vf]|skip|fail|neglect/i,
+    `\\b${SOURCE}\\s+(?:simply\\s+|completely\\s+|also\\s+)?(?:lacks?${NO_ONE}|omits?${NO_ONE}|leaves?\\s+(?:out${NO_ONE}|open|unanswered)|leaves?\\s+(?!(?:no|nobody|nothing)\\b)(?:[\\w'’-]+\\s+){1,6}?(?:out|unmentioned|unanswered|unaddressed)(?=\\s*(?:[.,;:!?]|$))|(?:skips?|overlooks?)${NO_ONE}|fails?\\s+to\\s+${TELL}|neglects?\\s+to\\s+${TELL})\\b`,
+    /lack|omit|lea[vf]|skip|overlook|fail|neglect/i,
     NOUNS,
   ),
   gap(
-    `\\b${SOURCE}\\s+(?:is|are|remains?|stays?)\\s+(?:\\w+ly\\s+)?(?:silent|unclear|vague)\\b`,
-    /silent|unclear|vague/i,
+    `\\b${SOURCE}\\s+(?:is|are|remains?|stays?)\\s+(?:\\w+ly\\s+)?(?:silent|quiet(?=\\s+(?:about|on)\\b)|unclear|vague)\\b`,
+    /silent|quiet|unclear|vague/i,
     NOUNS,
   ),
   gap(
@@ -73,6 +73,16 @@ const GAPS = [
     NOUNS,
   ),
   // Nothing, none, neither, nowhere
+  gap(
+    `^\\W*nowhere\\s+(?:do|does|did)\\s+${SOURCE}\\s+${HEDGE}${TELL}\\b`,
+    /nowhere/i,
+    NOUNS,
+  ),
+  gap(
+    `\\b(?:do|does|did)(?:n['’]t|\\s+not)\\s+(?:appear|feature|figure|come\\s+up)\\s+(?:anywhere\\s+)?in\\s+(?:any\\s+of\\s+)?${SOURCE}\\b`,
+    NOT,
+    NOUNS,
+  ),
   gap(
     `^\\W*(?:nothing|none|nowhere|neither)\\s+(?:of|in)\\s+${SOURCE}\\s+(?:${TELLS}|(?:is|are|do|does)\\b)`,
     /nothing|none|nowhere|neither/i,

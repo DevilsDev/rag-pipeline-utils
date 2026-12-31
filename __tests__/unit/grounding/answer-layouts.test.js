@@ -87,6 +87,48 @@ const AMOUNTS = [
     "The guest fee for Silver is $8.",
   ],
   [
+    "tables with their captions below",
+    "| Item | Fee |\n| --- | --- |\n| Pallet | $30 |\n\nTable 1: Cargo\n\n| Item | Fee |\n| --- | --- |\n| Pallet | $25 |\n\nTable 2: Post",
+    "The pallet fee for Cargo is $30.",
+    "The pallet fee for Cargo is $25.",
+  ],
+  [
+    "captions below, then a caption above",
+    "| Item | Fee |\n| --- | --- |\n| Pallet | $30 |\n\nTable 1: Cargo\n\nTable 2: Air\n\n| Item | Fee |\n| --- | --- |\n| Pallet | $90 |",
+    "The pallet fee for Air is $90.",
+    "The pallet fee for Cargo is $90.",
+  ],
+  [
+    "JSON with codes as names",
+    '{"RX-7":{"shelfLife":"90 days"},"KL-210":{"shelfLife":"400 days"}}',
+    "The RX-7's shelf life is 90 days.",
+    "The RX-7's shelf life is 400 days.",
+  ],
+  [
+    "a version of a version",
+    "The Orbit 5 weighs 180 g. The Orbit 5 Pro weighs 200 g. The Orbit 5 Pro Max weighs 240 g.",
+    "The Orbit 5 Pro weighs 200 g.",
+    "The Orbit 5 Pro weighs 240 g.",
+  ],
+  [
+    "a sentence that presents the next thing",
+    "First is the Dunmore ferry. Its last departure is at 21:30. Next is the Holm ferry. Its last departure is at 19:45.",
+    "The last departure of the Holm ferry is at 19:45.",
+    "The last departure of the Holm ferry is at 21:30.",
+  ],
+  [
+    "bold labels on one line",
+    "**Holm ferry** · **First departure** 05:40 · **Last departure** 22:10\n\n**Lund ferry** · **First departure** 06:15 · **Last departure** 20:50",
+    "The Holm ferry's last departure is 22:10.",
+    "The Holm ferry's first departure is 22:10.",
+  ],
+  [
+    "a word that is in the name and in the label",
+    "| Subject | Exam date | Result date |\n| --- | --- | --- |\n| Biology exam | 14 May | 2 July |\n| Physics exam | 18 May | 6 July |",
+    "The Biology exam's exam date is 14 May.",
+    "The Biology exam's exam date is 2 July.",
+  ],
+  [
     "respectively",
     "The joining fee for Bronze, Silver and Gold is $30, $25 and $20 respectively.",
     "The joining fee for Silver is $25.",
@@ -195,6 +237,12 @@ describe("every way to say it is missing is checked against the sources", () => 
     (t) => `${t[0].toUpperCase()}${t.slice(1)}: not mentioned in the guide.`,
     (t) => `The guide leaves ${t} out.`,
     (t) => `The guide never brings up ${t}.`,
+    (t) => `Nowhere does the guide mention ${t}.`,
+    (t) => `The guide overlooks ${t}.`,
+    (t) => `The guide is quiet on the subject of ${t}.`,
+    (t) => `${t[0].toUpperCase()}${t.slice(1)} don't appear in the guide.`,
+    (t) => `Not stated in the guide: ${t}.`,
+    (t) => `I can't answer that, because the guide doesn't deal with ${t}.`,
   ])("%s", async (say) => {
     expect(await grounded(say("birthday parties"), GUIDE)).toBe(true);
     expect(await grounded(say("dogs"), GUIDE)).toBe(false);

@@ -7,10 +7,10 @@
 
 const MAX_DEPTH = 12;
 
-/** "joining_fee" and "joiningFee" as "joining fee". */
+/** "joining_fee" and "joiningFee" as "joining fee", "RX-7" as it is. */
 const label = (key) =>
   String(key)
-    .replace(/[_-]+/g, ' ')
+    .replace(/_+|(?<=\p{Ll})-+(?=\p{Ll})/gu, ' ')
     .replace(/(\p{Ll})(\p{Lu})/gu, (_, a, b) => `${a} ${b.toLowerCase()}`);
 
 const isPlain = (value) => value === null || typeof value !== 'object';
@@ -114,11 +114,32 @@ function fromHtml(text) {
 
 const HTML = /<(?:table|tr|h[1-6]|li|dt|p|div)\b[^<>]*>/i;
 
+// "**First departure** 05:40", "First departure: 05:40"
+const LABELLED = /^(?:\*\*[^*]+\*\*:?\s*\S|[^:|]{1,60}:\s+\S)/;
+const NAMED = /^(\*\*[^*]+\*\*):?$/;
+
+/** "**Holm ferry** · **First departure** 05:40 · …": a name and its list. */
+function fromOneLine(line) {
+  const parts = line.trim().split(/\s+[·•|]\s+/);
+  if (parts.length < 3 || /^[|·•]/.test(parts[0])) return line;
+  const labelled = NAMED.test(parts[0]) ? parts.slice(1) : parts;
+  if (!labelled.every((part) => LABELLED.test(part))) return line;
+  const items = labelled.map(
+    (part) => `- ${part.replace(/^\*\*([^*]+?):?\*\*:?\s*/, '$1: ')}`,
+  );
+  return ['', ...(labelled === parts ? [] : [parts[0], '']), ...items, ''].join(
+    '\n',
+  );
+}
+
 /** A text in a layout that statements.js reads. */
 function readable(text) {
   const json = fromJson(text);
   if (json !== null) return json;
-  return HTML.test(text) ? fromHtml(text) : text;
+  const plain = HTML.test(text) ? fromHtml(text) : text;
+  return /\s[·•|]\s/.test(plain)
+    ? plain.split('\n').map(fromOneLine).join('\n')
+    : plain;
 }
 
 module.exports = { readable };

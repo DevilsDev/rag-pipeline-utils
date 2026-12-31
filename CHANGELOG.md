@@ -56,8 +56,8 @@ page.
   letter ("Band A") or a number ("Tier 2") is part of what the amount belongs
   to, and "Nova 8 Max" is another product than "Nova 8".
 - **More layouts are read:** questions with their answers, one bold label per
-  line, tables under a caption, "respectively", lists in brackets, and sources
-  passed as JSON or HTML text.
+  line, tables with a caption above or below, "respectively", lists in
+  brackets, and sources passed as JSON or HTML text.
 - **Correct "the documents don't say" answers are grounded** with
   `allowAbstention` in many more wordings: "The rules never mention…", "I
   wasn't able to find anything on…", "… is outside the scope of the handbook",
@@ -78,6 +78,11 @@ page.
   Tables in Markdown files are read correctly.
 - A wrong amount can still pass when it depends on several sentences or a sum,
   or when the sources name the thing in other words.
+- **Plain sentences are the weakest spot.** A wrong name, day or small count
+  in an otherwise correct sentence can pass: "Lessons run on Thursdays" when it
+  is Tuesdays, "Dr Osei leads the lung unit" when someone else does, "Changing
+  the budget takes five votes" when it takes seven. The optional judge
+  doesn't catch these, because it only sees sentences that failed the check.
 
 ## [4.7.0] - 2026-12-31
 

@@ -21,7 +21,7 @@ const {
 } = require('./gap-sentence');
 
 const REPORT =
-  '(?:say|state|mention|specify|contain|cover|include|provide|address|describe|explain|discuss|list|give|tell|indicate|answer|have)';
+  '(?:say|state|mention|specify|contain|cover|include|provide|address|describe|explain|discuss|list|give|tell|indicate|answer|have|deal\\s+with|touch\\s+(?:up)?on|go\\s+into|refer\\s+to|bring\\s+up|speak\\s+(?:of|about))';
 
 // What the sentence says is missing: its last group. Before it, the subject
 // of "The Standard policy doesn't cover…"
@@ -29,6 +29,21 @@ const TOPICS = [
   // "Dogs: not mentioned in the guide." "You won't find dogs in the guide."
   new RegExp(`^()([^:.;]{1,60}):\\s+not\\s+(?:\\w+ly\\s+)?${TOLD}\\b`, 'i'),
   /^\s*(?:unfortunately,?\s+)?you\s+(?:won['’]t|will\s+not|can['’]t|cannot)\s+find()\s+(.*)$/i,
+  // "Not stated in the guide: dogs."
+  new RegExp(
+    `^\\s*not\\s+(?:\\w+ly\\s+)?${TOLD}\\s+(?:in|by)()\\s+[^:.;]{1,60}:\\s+(.*)$`,
+    'i',
+  ),
+  // "That isn't something the guide covers: dogs never come up."
+  /[:,;]()\s+([^:,;]{1,60}?)\s+never\s+comes?\s+up\b/i,
+  // "Nowhere does the guide mention dogs."
+  new RegExp(
+    `^\\W*nowhere\\s+(?:do|does|did)\\s+(.*?\\b${NOUN})\\s+(?:\\w+ly\\s+)?${REPORT}\\b(.*)$`,
+    'i',
+  ),
+  new RegExp(`^(.*?\\b${NOUN})\\s+overlooks?\\s+(.*)$`, 'i'),
+  // "The guide is quiet on the subject of dogs."
+  /\b()(?:silent|quiet)\s+(?:about|on)\s+the\s+(?:subject|topic|matter|question)\s+of\s+(.*)$/i,
   // "The guide leaves dogs out."
   new RegExp(
     `^(.*?\\b${NOUN})\\s+leaves?\\s+(?!out\\b)(.*?)\\s+(?:out|unmentioned|unanswered|unaddressed)\\s*[.!]?$`,
@@ -56,7 +71,7 @@ const TOPICS = [
     'i',
   ),
   new RegExp(
-    `^()(.*?)\\s+(?:do|does)(?:n['’]t|\\s+not)\\s+come\\s+up\\s+in\\b`,
+    `^()(.*?)\\s+(?:do|does)(?:n['’]t|\\s+not)\\s+(?:come\\s+up|appear|feature|figure)\\s+(?:anywhere\\s+)?in\\b`,
     'i',
   ),
   new RegExp(`^()(.*?)\\s+${BE_NOT}\\s+(?:a\\s+)?part\\s+of\\b`, 'i'),
