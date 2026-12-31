@@ -19,6 +19,7 @@ const {
 } = require('../evaluate/scoring');
 const { sourceText, root } = require('./claim-words');
 const { SOURCE, saysGap } = require('./gap-sentence');
+const { otherDetail } = require('./other-detail');
 const { readable } = require('./layouts');
 const {
   readStatements,
@@ -414,13 +415,47 @@ function afterKind(claim) {
  *   `dropsCondition`: it leaves out a condition that comes with an amount
  */
 function compareStatements(claim, sources, options) {
+  const each = forEach(claim);
+  for (const one of each) {
+    const { misplaced } = compareClaim(one, sources, options);
+    if (misplaced) return { ...NOTHING_SAID, misplaced };
+  }
   const whole = compareClaim(claim, sources, options);
-  if (whole.misplaced || whole.confirmed || whole.contradicted) return whole;
+  if (whole.misplaced || whole.contradicted) return whole;
+  // "Entry is free on Mondays" can have the right amount and another day
+  if (whole.confirmed && !/\bfree\b/i.test(claim)) return whole;
+  const said =
+    whole.supportedBy && !whole.confirmed ? null : otherDetail(claim, sources);
+  if (said) {
+    return { ...NOTHING_SAID, contradicted: { sourceSentence: said } };
+  }
+  if (whole.confirmed) return whole;
   const about = afterKind(String(claim || ''));
   if (!about) return whole;
   const rest = compareClaim(about.rest, sources, options);
   return rest.misplaced || (about.example && rest.confirmed) ? rest : whole;
 }
+
+// "The Tarif Go Plus and the Tarif Go Max both cost 12 euros."
+const BOTH_FIRST =
+  /^\W*(?:both\s+)?((?:the|a|an)\s+)?([^,;:.()]{2,50}?)\s+and\s+(?:(?:the|a|an)\s+)?([^,;:.()]{2,50}?)\s+(?:both\s+|each\s+)((?:costs?|has|have|is|are|get|gets|takes?|weighs?|lasts?|offers?|includes?|allows?|pays?|needs?|runs?|holds?|seats?|covers?)\b[^;]*)$/i;
+/** A claim about two things that share an amount, once for each. */
+function forEach(claim) {
+  const match = BOTH_FIRST.exec(String(claim || ''));
+  if (!match || !/\d/.test(match[4]) || /\brespectively\b/i.test(claim)) {
+    return [];
+  }
+  const [, article = '', first, second, rest] = match;
+  return [first, second].map((name) => `${article}${name} ${rest}`);
+}
+
+const NOTHING_SAID = {
+  misplaced: null,
+  contradicted: null,
+  confirmed: false,
+  possible: false,
+  supportedBy: null,
+};
 
 /** compareStatements for a claim as it is written. */
 function compareClaim(
@@ -428,13 +463,7 @@ function compareClaim(
   sources,
   { before, answerText, conditionCheck = true } = {},
 ) {
-  const none = {
-    misplaced: null,
-    contradicted: null,
-    confirmed: false,
-    possible: false,
-    supportedBy: null,
-  };
+  const none = NOTHING_SAID;
   const text = withoutMarkers(String(claim || ''));
   const denies = DENIAL.test(text);
   const index = indexOf(sources);

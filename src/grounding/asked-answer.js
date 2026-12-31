@@ -429,4 +429,11 @@ function givesAskedSize(topic, text) {
   return !kind || !(kind in HOW) || givesSize(kind, text);
 }
 
-module.exports = { answeredBy, givesAskedSize, loose };
+module.exports = {
+  answeredBy,
+  givesAskedSize,
+  clausesIn,
+  wordsOf,
+  form,
+  loose,
+};
