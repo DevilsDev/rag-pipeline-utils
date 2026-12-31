@@ -35,6 +35,8 @@ const STACKBLITZ =
   "https://stackblitz.com/github/DevilsDev/rag-pipeline-utils/tree/main/examples/use-cases?file=check-your-answer.js";
 
 const NEW_IN_4 = [
+  "Tables from CSV, Word, PDF and HTML files keep their columns (4.7.2), so an amount from the wrong column is unsupported.",
+  "A kept PDF page can be tied to its text (4.7.2), so an approval doesn't move to another page.",
   "Each amount is tied to its policy and coverage (4.7.1), so the right amount for the wrong policy is unsupported.",
   'A wrong "not covered" is flagged and more correct ones pass with allowAbstention. Error rates are published with each release.',
   "A scanned PDF page hidden by its header is reported, so you know to run OCR on it.",
@@ -199,9 +201,9 @@ function NewIn4() {
           </div>
           <Link
             className="button button--secondary button--lg"
-            to="/blog/v4-7-1-release"
+            to="/blog/v4-7-2-release"
           >
-            Read the 4.7.1 post
+            Read the 4.7.2 post
           </Link>
         </div>
       </div>

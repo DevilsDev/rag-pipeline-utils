@@ -215,7 +215,7 @@ rag-pipeline ingest ./docs --rebuild
 
   Files are named as `ingest` prints them, relative to the config file, and pages are the PDF's own page numbers, counted from 1. Other short pages stay flagged. The dry run shows a kept page as `indexed: kept by ingest.keepPages (under 50)`, and `ingest` ends with a line for each file with kept pages. A page with no text can't be kept: it needs OCR. `ingest` warns when `keepPages` lists a page the file doesn't have.
 
-  **Tie the approval to the page's text** (coming in 4.7.2). A page number points at another page once someone inserts a cover sheet, so give the text you checked too:
+  **Tie the approval to the page's text** (new in 4.7.2). A page number points at another page once someone inserts a cover sheet, so give the text you checked too:
 
   ```json
   {

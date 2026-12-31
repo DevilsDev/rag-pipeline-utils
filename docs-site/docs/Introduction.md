@@ -188,6 +188,8 @@ Evaluate a test set from the command line with `rag-pipeline eval <dataset>`
 
 ## New in 4.7
 
+- **Tables from CSV, Word, PDF and HTML files keep their columns** (4.7.2), so an amount from the wrong column is unsupported. Ingest these files again after upgrading.
+- **A kept PDF page can be tied to its text** (4.7.2): `keepPages` stops approving a page that has changed. See the [CLI Reference](./CLI.md).
 - **Each amount is tied to its policy and coverage** (4.7.1), also when a heading or a Markdown table names them. An answer that passed on 4.7.0 can fail. See [Evaluation](./Evaluation.md).
 - **A wrong "not covered" is flagged, and more correct ones pass** with `allowAbstention`. Some wrong ones still pass: see the error rates in [Benchmarks](./Benchmarks.md).
 - **A scan hidden by its header is reported**: `ingest` lists a page when an image covers much of it and its only text is in the header or footer. See the [CLI Reference](./CLI.md).

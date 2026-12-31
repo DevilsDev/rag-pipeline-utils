@@ -226,7 +226,7 @@ const docs = await loadDocuments("./docs", {
 // metadata: { source: "docs/handbook.pdf", chunk: 1, page: 2, kept: true, keptReason: "Section divider, checked" }
 ```
 
-A page number points at another page once the file changes. Add the page's `text` (coming in 4.7.2), and the page is kept only while it still says that:
+A page number points at another page once the file changes. Add the page's `text` (new in 4.7.2), and the page is kept only while it still says that:
 
 ```js no-run
 import { loadDocuments } from "@devilsdev/rag-pipeline-utils";

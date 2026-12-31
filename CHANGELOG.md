@@ -16,11 +16,21 @@ page.
 
 ## [Unreleased]
 
+## [4.7.2] - 2026-12-31
+
+A patch release. No API is removed and no config needs to change. Some verdicts
+of `checkAnswer` differ from 4.7.1.
+
 - **Ingest CSV, HTML, Word and PDF files with tables again** after upgrading.
   An index built by an earlier version keeps the old chunks, so the fix below
   doesn't reach it. Markdown and text files, and files without tables, give
   the same chunks as before. The MCP server reads its folder at each start and
   needs nothing.
+- **Add the page's text to your `keepPages` entries.** Without it, an entry
+  still approves whatever page has that number.
+- **4.7.1 was worse than 4.7.0 on ordinary paragraphs** with
+  `allowAbstention`: in our hidden test, 121 of 240 wrong answers passed, and
+  89 on 4.7.0.
 
 ### Added
 
