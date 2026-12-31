@@ -59,6 +59,8 @@ const asRate = (match) => {
     .findIndex((m) => m !== undefined);
   return `${RATE_WORDS[at][1]}per${PER_WORDS[by][1]}`;
 };
+const ONE_OF =
+  /(?<![\p{L}\p{N}.,-])(?:one|1)-(?!(?:third|half|quarter|fifth|tenth|on|to|by|off|time|way)\b|\p{L}+no\b)(\p{L}{3,})(?=\s+\p{L})/giu;
 const IS_UNIT = new RegExp(`^${UNIT}$`, 'iu');
 const NUMBER = `(?:\\d+(?:[.,]\\d+)*(?:\\s+(?:thousand|million|billion)\\b)?|${NUMBER_WORD}(?:[\\s-]+(?:and\\s+)?${NUMBER_WORD})*)`;
 // A number, then its unit, with at most one word between ("ten working
@@ -399,6 +401,8 @@ function plain(text) {
       )
       // "25 euros/night", "5 mg/kg", "50 km/h"
       .replace(/\bkm\s?\/\s?h\b/gi, 'kmh')
+      // "A one-bedroom flat" isn't one with two
+      .replace(ONE_OF, (_, noun) => `one${noun.toLowerCase()} ${noun}`)
       // "12.4 milligrams per liter"
       .replace(PER, (...match) => asRate(match))
       .replace(RATE, '$1$2per$3')

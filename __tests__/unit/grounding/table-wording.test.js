@@ -659,3 +659,61 @@ describe("a unit written against its number, or in the header", () => {
     },
   );
 });
+
+describe("things named after one of something", () => {
+  const source = (one, two) =>
+    ["Oak", "Elm"].map((name, i) => ({
+      id: name,
+      content: `# ${name} centre\n\nA ${one} costs ${i ? 9 : 3} euros.\n\nA ${two} costs ${i ? 3 : 9} euros.`,
+    }));
+  test.each([
+    ["one-hour lesson", "two-hour lesson"],
+    ["one-hour ticket", "day ticket"],
+    ["one-bedroom flat", "two-bedroom flat"],
+    ["one-day course", "five-day course"],
+    ["1-year warranty", "2-year warranty"],
+  ])("%s and %s", async (one, two) => {
+    const passes = async (thing, n) =>
+      (
+        await checkAnswer({
+          answer: `At the Oak centre, a ${thing} costs ${n} euros.`,
+          sources: source(one, two),
+          evaluate: false,
+        })
+      ).grounded;
+    expect(await passes(one, 3)).toBe(true);
+    expect(await passes(one, 9)).toBe(false);
+    expect(await passes(two, 9)).toBe(true);
+    expect(await passes(two, 3)).toBe(false);
+  });
+});
+
+describe("the same table in two files, cut into parts", () => {
+  const ROWS = [
+    ["Theft", 500, 900],
+    ["Fire", 700, 1200],
+    ["Storm", 300, 650],
+    ["Flood", 400, 820],
+  ];
+  const table = (rows, at) =>
+    `| Cover | Limit (euros) |\n| --- | --- |\n${rows
+      .map((r) => `| ${r[0]} | ${r[at]} |`)
+      .join("\n")}`;
+  const sources = ["Standard", "Premium"].flatMap((name, i) => [
+    `## ${name} policy\n\n${table(ROWS.slice(0, 2), i + 1)}`,
+    table(ROWS.slice(2), i + 1),
+  ]);
+  test.each(ROWS)("%s", async (cover, standard, premium) => {
+    for (const [name, n] of [
+      ["Standard", standard],
+      ["Premium", premium],
+    ]) {
+      const { grounded: passes } = await checkAnswer({
+        answer: `Under the ${name} policy, the limit for ${cover.toLowerCase()} is ${n} euros.`,
+        sources: sources.map((content, i) => ({ id: `f${i}`, content })),
+        evaluate: false,
+      });
+      expect(passes).toBe(true);
+    }
+  });
+});

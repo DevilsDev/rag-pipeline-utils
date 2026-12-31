@@ -60,6 +60,9 @@ page.
   sources, and so are other units such as m, cm, ml, GB and W. Another product's
   "9kg" passed for one of "14 kg", and the right "14kg" was flagged when the
   source had a space.
+- **"A one-bedroom flat" is another thing than one with two bedrooms**, and a
+  one-hour ticket another than a day ticket, so the price of one is unsupported
+  for the other. "10h" is read as 10 hours, and "12EUR" as 12 EUR.
 - **Columns in metres, litres, grams and other units written out**: with
   "Depth (metres)", another row's or column's number passed.
 - **Tables that only their titles tell apart**: an amount from "Total tobacco"

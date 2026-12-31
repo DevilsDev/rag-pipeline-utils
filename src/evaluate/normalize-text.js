@@ -16,19 +16,22 @@ const NON_ASCII = /[^\x00-\x7F]/;
 // Between a number and its unit: "14kg", "2.5m", "10-12cm". Case matters, so
 // not in "5G" or "4K"; nor in a name such as "B12m", nor in "$14m"
 const GLUED_UNIT =
-  /(?<=(?<![\p{L}\p{N}.,$€£-]|[$€£]\s)-?\d[\d.,-]{0,14})(?<=\d)(?=(?:k?g|m[gl]|mcg|[µμ]g|[ckm]?m[23]?|[cd]?[lL]|oz|lbs?|ft|k?Wh|[kM]?W|[GM]Wh|[km]?V|[kMG]?Hz|[KkMGT]B|[MG]bps|mAh|mph|rpm|psi|kcal|dB|ha|kmh|days?|weeks?|months?|years?|hours?|minutes?|seconds?|h(?:ou)?rs?|mins?|secs?|miles?|met(?:er|re)s?|(?:lit|kilomet|centimet|millimet)(?:er|re)s?|(?:kilo|milli)?grams?|kilos?)(?![\p{L}\p{N}]))/gu;
+  /(?<=(?<![\p{L}\p{N}.,$€£-]|[$€£]\s)-?\d[\d.,-]{0,14})(?<=\d)(?=(?:k?g|m[gl]|mcg|[µμ]g|[ckm]?m[23]?|[cd]?[lL]|oz|lbs?|ft|k?Wh|[kM]?W|[GM]Wh|[km]?V|[kMG]?Hz|[KkMGT]B|[MG]bps|mAh|mph|rpm|psi|kcal|dB|ha|kmh|days?|weeks?|months?|years?|hours?|minutes?|seconds?|h(?:ou)?rs?|mins?|secs?|miles?|met(?:er|re)s?|(?:lit|kilomet|centimet|millimet)(?:er|re)s?|(?:kilo|milli)?grams?|kilos?|euros?|EUR|USD|GBP|CHF|SEK|NOK|DKK)(?![\p{L}\p{N}]))|(?<=(?<![\p{L}\p{N}])(?:EUR|USD|GBP|CHF))(?=\d)/gu;
+// "10h" and "10 h", not "8h30"
+const HOURS =
+  /(?<=(?<![\p{L}\p{N}.,:/])\d{1,4}(?:[.,]\d{1,2})?) ?h(?![\p{L}\p{N}/'’])/gu;
 
 /**
  * @param {string} text
  * @returns {string} The text with format characters removed, in NFKC, and a
- *   space between a number and its unit
+ *   space between a number and its unit; "10h" is "10 hours"
  */
 function normalizeText(text) {
   let source = String(text);
   if (NON_ASCII.test(source)) {
     source = source.replace(FORMAT_CHARS, '').normalize('NFKC');
   }
-  return source.replace(GLUED_UNIT, ' ');
+  return source.replace(GLUED_UNIT, ' ').replace(HOURS, ' hours');
 }
 
 /**

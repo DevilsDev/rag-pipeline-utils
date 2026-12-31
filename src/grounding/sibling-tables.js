@@ -66,12 +66,13 @@ function siblingCell(claim, words, from, all, differs) {
   if (!many) return undefined;
   const held = ({ statement: s }) =>
     words.filter((w) => s.sure.includes(w)).length;
-  // The cells of the claim's own row and column in a table it names
+  // The cells of the claim's own row in a table it names. Without that row,
+  // the table can go on in a part of the file that lacks its title
   const closest = (inTable) => {
-    const same = inTable.filter(({ statement: s }) =>
-      rows.some((g) => g.statement.label === s.label),
+    const cells = inTable.filter(({ statement: s }) =>
+      giving.some((g) => flat(g.statement.label) === flat(s.label)),
     );
-    const cells = same.length > 0 ? same : inTable;
+    if (cells.length === 0) return undefined;
     const most = Math.max(0, ...cells.map(held));
     const best = cells.filter((s) => held(s) === most);
     return most >= Math.max(...giving.map(held)) &&
