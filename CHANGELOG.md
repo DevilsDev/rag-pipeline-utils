@@ -58,6 +58,8 @@ page.
   names ("Hours | 12 | 24 | 36"), and rows whose cells are each in the middle of
   the row's height. Columns whose names
   can't be told apart get empty names, with the header as text above the table.
+- The header of a page is no longer added to the last amounts of a table on the
+  page before.
 - The items of a bulleted list in a PDF are no longer read as a table.
 - A line with the page number ("Report 12 … Page 5 of 9") is no longer read as a
   row of the table next to it.

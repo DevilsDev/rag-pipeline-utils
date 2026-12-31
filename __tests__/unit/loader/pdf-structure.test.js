@@ -1205,6 +1205,113 @@ describe("column names in PDF tables", () => {
     expect(text).toContain("| 42015 | Ilverton | QC QILV |");
   });
 
+  test("the header of the next page is no part of the last row", () => {
+    const next = (page) => [
+      {
+        cells: [
+          ["Regional Test, local", 160, 260],
+          [page, 400, 406],
+        ],
+      },
+      { gap: 12, cells: [["List of means", 170, 250]] },
+    ];
+    const [first] = pagesAsMarkdown([
+      placed([row("Cover", "Limit", "Excess", "Limit 2", "Excess 2"), ...rows]),
+      placed([...next("2"), { ...rows[0], gap: 60 }, ...rows.slice(1)]),
+    ]);
+    expect(first.markdown).toContain("| Storm | 700 | 90 | 800 | 40 |");
+  });
+
+  test("the next page repeats only the first line of the column names", () => {
+    const groups = {
+      cells: [
+        ["Men", 210, 230],
+        ["Women", 365, 395],
+      ],
+    };
+    const names = {
+      ...row("Work", "People", "Share", "People", "Share"),
+      gap: 12,
+    };
+    // Over the first of its two columns
+    const over = {
+      cells: [
+        ["Men", 160, 200],
+        ["Women", 320, 360],
+      ],
+    };
+    const [, second] = pagesAsMarkdown([
+      placed([groups, names, ...rows]),
+      placed([
+        over,
+        row("None", "71", "37", "12", "58"),
+        row("Total", "95", "99", "23", "98"),
+      ]),
+    ]);
+    expect(second.markdown).toContain(
+      "| Work | Men People | Men Share | Women People | Women Share |",
+    );
+    expect(second.markdown).toContain("| None | 71 | 37 | 12 | 58 |");
+  });
+
+  test("two names of a list side by side that are close together", () => {
+    const line = (...cells) => ({ gap: 14, cells });
+    const list = (x, [code, name, area, unit]) => [
+      [code, x, x + 30],
+      [name, x + 45, x + 85],
+      [area, x + 130, x + 146],
+      [unit, x + 160, x + 185],
+    ];
+    const row = (a, b) => line(...list(50, a), ...list(280, b));
+    const names = ["code", "name", "area", "unit"];
+    const header = [...list(50, names).slice(0, 2), ...list(280, names)];
+    const text = tableOf([
+      line(...header, ["area", 180, 203], ["unit", 206, 225]),
+      row(
+        ["41026", "Aldmoor", "QA", "QALD"],
+        ["42015", "Ilverton", "QC", "QILV"],
+      ),
+      row(
+        ["41071", "Brinford", "QA", "QBRI"],
+        ["42040", "Jorvale", "QD", "QJOR"],
+      ),
+      row(["41098", "Cape", "QA", "QCAP"], ["42077", "Kelby", "QD", "QKEL"]),
+    ]);
+    expect(text).toContain("| code | name | area | unit |\n");
+    expect(text).toContain("| 41026 | Aldmoor | QA | QALD |");
+    expect(text).toContain("| 42015 | Ilverton | QC | QILV |");
+  });
+
+  test("numbers of rows in a column without a name are part of the row's name", () => {
+    const amounts = (...texts) =>
+      texts.map((text, i) => [text, 190 + i * 80, 230 + i * 80]);
+    const numbered = (number, name, ...texts) => ({
+      gap: 14,
+      cells: [[number, 50, 61], [name, 73, 125], ...amounts(...texts)],
+    });
+    const lines = (first) => [
+      { cells: [...first, ["Product", 73, 107], ...amounts("2008", "2009")] },
+      {
+        cells: [
+          ["Total Craft Trade", 50, 130],
+          ...amounts("135,504", "120,553"),
+        ],
+      },
+      numbered("01", "Sawn Timber", "25,866", "30,095"),
+      numbered("02", "Paper, Card", "17,430", "18,735"),
+      numbered("03", "Hand Tools", "29,550", "23,425"),
+    ];
+    const text = tableOf(lines([]));
+    expect(text).toContain("| Product | 2008 | 2009 |");
+    expect(text).toContain("| Total Craft Trade | 135,504 | 120,553 |");
+    expect(text).toContain("| 01 Sawn Timber | 25,866 | 30,095 |");
+
+    const [header, , ...body] = lines([["No.", 50, 64]]);
+    expect(tableOf([header, ...body])).toContain(
+      "| 01 | Sawn Timber | 25,866 | 30,095 |",
+    );
+  });
+
   test("row names that go on under their amounts, from the first row", () => {
     const line = (name, end, ...amounts) => ({
       gap: 14,

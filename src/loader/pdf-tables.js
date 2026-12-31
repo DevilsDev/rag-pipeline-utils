@@ -540,7 +540,11 @@ const isGroup = (row) => row[0] !== '' && !row.slice(1).some(Boolean);
  * " | 150 euros | 400 euros" after "Glass | | ".
  */
 function endsRow(row, before) {
-  if (row[0] === '') return isGroup(before) || !row.slice(1).every(Boolean);
+  if (row[0] === '') {
+    // Not a page's header after an amount: "25.6 | 2005 Regional Test"
+    const goesOn = row.every((cell, c) => !cell || !isAmount(before[c]));
+    return isGroup(before) || (goesOn && !row.slice(1).every(Boolean));
+  }
   return (
     isGroup(row) &&
     !isGroup(before) &&
@@ -728,6 +732,82 @@ function stacked(table) {
 }
 
 /**
+ * The names of lists side by side, in as many cells for each list: "code |
+ * area unit | code | area | unit" has two names too close for two cells.
+ */
+function withEvenNames(line) {
+  const { cells } = line;
+  if (cells.length < 3 || cells.some(({ text }) => isAmount(text))) return line;
+  const all = cells.flatMap(({ text }) => text.split(' '));
+  for (const lists of [2, 3]) {
+    const width = all.length / lists;
+    if (width < 2 || all.some((word, i) => word !== all[i % width])) continue;
+    // Where a cell starts, in any of the lists
+    const starts = new Set([0]);
+    let at = 0;
+    for (const { text } of cells) {
+      starts.add(at % width);
+      at += text.split(' ').length;
+    }
+    at = 0;
+    const even = cells.flatMap(({ x, end, text }) => {
+      const wide = (end - x) / text.length;
+      const split = [];
+      for (const { index, 0: word } of text.matchAll(/\S+/g)) {
+        const to = x + (index + word.length) * wide;
+        if (split.length === 0 || starts.has(at % width)) {
+          split.push({ x: x + index * wide, end: to, text: word });
+        } else {
+          const last = split[split.length - 1];
+          last.text += ` ${word}`;
+          last.end = to;
+        }
+        at += 1;
+      }
+      return split;
+    });
+    return even.length > cells.length ? { ...line, cells: even } : line;
+  }
+  return line;
+}
+
+/**
+ * Rows whose numbers "01", "02" are in a column without a name, with the
+ * number as part of the row's name.
+ */
+function withNumbers(parts) {
+  const isNumbered = ({ cells }) =>
+    cells.length > 2 &&
+    /^\d{1,3}[.)]?$/.test(cells[0].text) &&
+    /^\p{L}/u.test(cells[1].text) &&
+    cells.slice(2).some(({ text }) => isAmount(text));
+  const lines = parts.flat();
+  const rows = lines.filter(isNumbered);
+  if (rows.length < 3) return parts;
+  const numbers = rows.map(({ cells }) => parseInt(cells[0].text, 10));
+  if (numbers.some((n, i) => i > 0 && n <= numbers[i - 1])) return parts;
+  const [{ cells: first, size }] = rows;
+  const isInPlace = ({ cells }) =>
+    Math.abs(cells[1].x - first[1].x) < 0.5 * size && cells[0].end < first[1].x;
+  if (!rows.every(isInPlace)) return parts;
+  // "No." is the name of a column
+  const isName = ({ cells }) =>
+    cells.length > 1 && cells[0].end < first[1].x && !/^\d/.test(cells[0].text);
+  if (lines.slice(0, lines.indexOf(rows[0])).some(isName)) return parts;
+  return parts.map((part) =>
+    part.map((line) => {
+      if (!isNumbered(line)) return line;
+      const [number, name, ...rest] = line.cells;
+      const text = `${number.text} ${name.text}`;
+      return {
+        ...line,
+        cells: [{ x: number.x, end: name.end, text }, ...rest],
+      };
+    }),
+  );
+}
+
+/**
  * A table as its rows on each page, or null when it isn't clearly one. A
  * table that goes on over a page is read as a whole, so the rows of every
  * page have the same column names.
@@ -737,7 +817,8 @@ function stacked(table) {
  *   `groups` the name in the table that the first of them come under, or ""
  *   `repeated` says whether the page has the column names
  */
-function readTable(parts) {
+function readTable(run) {
+  const parts = withNumbers(run.map((lines) => lines.map(withEvenNames)));
   const bands = parts.map(inBands);
   const isSame = bands.every((lines, i) => lines === parts[i]);
   const banded = isSame ? null : readTitled(bands);
@@ -1534,6 +1615,12 @@ function readLines(parts, columns, own, known, spaced) {
         if (!rows[0].slice(1).some((cell) => isValue(cell) || !cell))
           return null;
       }
+      // Only the first line of names on two: "Men | | Women | "
+      const isPart = (row) =>
+        row?.[0] === '' &&
+        row.filter(Boolean).length > 1 &&
+        row.every((cell, c) => !cell || header[c].startsWith(`${cell} `));
+      if (isPart(rows[0])) rows.shift();
       if (before && rows.length > 0 && endsRow(rows[0], before)) {
         const rest = rows.shift();
         rest.forEach(
