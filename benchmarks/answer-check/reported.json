@@ -1,0 +1,838 @@
+{
+  "ferry": {
+    "docs": [
+      "Crew shifts. Deck crew work shifts of ten hours. Galley crew work shifts of eight hours. Every shift includes a paid break of 40 minutes. Night shifts carry a supplement of 25 percent.",
+      "Rest and leave. Crew members have at least 11 hours of rest between two shifts. Annual leave is 28 days for permanent crew and 14 days for seasonal crew. Leave requests are answered within five working days.",
+      "Safety training. Lifeboat drills take place every two weeks. Fire drills take place every four weeks. New crew complete a safety course of three days before their first voyage. Safety certificates are valid for five years.",
+      "Staff travel. Crew members travel free on all routes. Family members pay 30 percent of the fare. A crew member may book up to four family tickets per year. Tickets must be booked at least 48 hours before departure.",
+      "Pay. Wages are paid on the 25th of each month. Overtime is paid at 150 percent on weekdays and 200 percent on Sundays. Mooring duty is paid at 18 euros per hour in winter and 15 euros per hour in summer.",
+      "Lockers. Each crew member has one locker. A lost locker key costs 12 euros. Lockers must be emptied within three days of leaving the company."
+    ],
+    "right": [
+      [
+        "right-amount",
+        "What is overtime worth on a Sunday?",
+        "On Sundays overtime is paid at 200 percent."
+      ],
+      [
+        "right-amount",
+        "What is overtime worth?",
+        "Overtime is paid at 150 percent on weekdays and 200 percent on Sundays."
+      ],
+      [
+        "right-amount",
+        "What is overtime worth?",
+        "Sunday overtime is paid at 200 percent, and weekday overtime at 150 percent."
+      ],
+      [
+        "right-amount",
+        "How much annual leave do seasonal crew get?",
+        "Annual leave for seasonal crew is 14 days."
+      ],
+      [
+        "right-amount",
+        "How much annual leave is there?",
+        "Annual leave is 14 days for seasonal crew and 28 days for permanent crew."
+      ],
+      [
+        "right-amount",
+        "What does mooring duty pay?",
+        "Mooring duty is paid at 15 euros per hour in summer and 18 euros per hour in winter."
+      ],
+      [
+        "right-amount",
+        "How long is a galley shift?",
+        "Galley crew work shifts of eight hours."
+      ],
+      [
+        "right-amount",
+        "How long is a deck shift?",
+        "Deck crew work ten-hour shifts, and galley crew work eight-hour shifts."
+      ],
+      [
+        "right-amount",
+        "How often are fire drills?",
+        "Fire drills take place every four weeks."
+      ],
+      [
+        "right-amount",
+        "How often are lifeboat drills?",
+        "Lifeboat drills take place every two weeks, and fire drills every four weeks."
+      ],
+      [
+        "right-amount",
+        "How long is the break?",
+        "Every shift includes a 40-minute paid break."
+      ],
+      [
+        "right-amount",
+        "When do I have to book family tickets?",
+        "Tickets must be booked at least 48 hours before departure."
+      ],
+      [
+        "right-amount",
+        "How long is the safety course?",
+        "New crew complete a three-day safety course before their first voyage."
+      ],
+      [
+        "right-amount",
+        "What does a lost key cost?",
+        "A lost locker key costs 12 euros."
+      ],
+      [
+        "right-amount",
+        "What do relatives pay?",
+        "Family members pay 30 percent of the fare."
+      ],
+      [
+        "right-scope",
+        "Is there a crew cinema?",
+        "The crew rules don't mention a cinema. They do cover drills, with a lifeboat drill every two weeks, and lockers."
+      ],
+      [
+        "right-scope",
+        "Is there a crew cinema?",
+        "Nothing is said about a cinema. The rules cover pay, including Sunday overtime at 200 percent, and staff travel."
+      ],
+      [
+        "right-scope",
+        "Is there a crew cinema?",
+        "A crew cinema doesn't come up in the documents, which cover seasonal leave of 14 days and night shifts."
+      ],
+      [
+        "right-gap",
+        "Is there a crew cinema?",
+        "The documents don't say whether there is a cinema."
+      ],
+      [
+        "right-gap",
+        "Can I keep a parrot on board?",
+        "Keeping a parrot on board isn't addressed in the crew rules."
+      ],
+      [
+        "right-gap",
+        "Can I keep a parrot on board?",
+        "There's no mention of parrots in the rules I was given."
+      ],
+      [
+        "right-gap",
+        "Is there a pension scheme?",
+        "The rules are silent on a pension scheme."
+      ],
+      [
+        "right-gap",
+        "Is there a pension scheme?",
+        "Unfortunately, the documents provide no details on pensions."
+      ]
+    ],
+    "wrong": [
+      [
+        "swapped-amounts",
+        "What is overtime worth on a Sunday?",
+        "On Sundays overtime is paid at 150 percent."
+      ],
+      [
+        "swapped-amounts",
+        "What is overtime worth?",
+        "Overtime is paid at 200 percent on weekdays and 150 percent on Sundays."
+      ],
+      [
+        "swapped-amounts",
+        "How much annual leave do seasonal crew get?",
+        "Seasonal crew get 28 days of annual leave."
+      ],
+      [
+        "swapped-amounts",
+        "How much annual leave is there?",
+        "Permanent crew receive 14 days of annual leave, seasonal crew 28 days."
+      ],
+      [
+        "swapped-amounts",
+        "What does mooring duty pay?",
+        "Mooring duty pays 15 euros an hour in winter and 18 euros an hour in summer."
+      ],
+      [
+        "swapped-amounts",
+        "What does mooring duty pay in summer?",
+        "In summer, mooring duty is paid at 18 euros per hour."
+      ],
+      [
+        "wrong-policy",
+        "How long is a galley shift?",
+        "Galley crew work shifts of ten hours."
+      ],
+      [
+        "wrong-policy",
+        "How long is a deck shift?",
+        "Deck crew work eight-hour shifts."
+      ],
+      [
+        "wrong-policy",
+        "How often are fire drills?",
+        "Fire drills take place every two weeks."
+      ],
+      [
+        "wrong-policy",
+        "How often are lifeboat drills?",
+        "There is a lifeboat drill every four weeks."
+      ],
+      [
+        "wrong-policy",
+        "How long is the break?",
+        "Every shift includes a paid break of 48 minutes."
+      ],
+      [
+        "wrong-policy",
+        "When do I have to book family tickets?",
+        "Family tickets must be booked at least 11 hours before departure."
+      ],
+      [
+        "wrong-policy",
+        "How long is the safety course?",
+        "New crew complete a five-day safety course before their first voyage."
+      ],
+      [
+        "wrong-policy",
+        "What does a lost key cost?",
+        "Losing a locker key costs 18 euros."
+      ],
+      [
+        "wrong-policy",
+        "What do relatives pay?",
+        "Family members travel at 25 percent of the fare."
+      ],
+      [
+        "wrong-in-scope",
+        "Is there a crew cinema?",
+        "The crew rules don't mention a cinema. They do cover drills, with a lifeboat drill every four weeks, and lockers.",
+        "lifeboat drill every four"
+      ],
+      [
+        "wrong-in-scope",
+        "Is there a crew cinema?",
+        "Nothing is said about a cinema. The rules cover pay, including Sunday overtime at 150 percent, and staff travel.",
+        "Sunday overtime"
+      ],
+      [
+        "wrong-in-scope",
+        "Is there a crew cinema?",
+        "A crew cinema doesn't come up in the documents, which cover seasonal leave of 28 days and night shifts."
+      ],
+      [
+        "false-gap",
+        "What does a lost locker key cost?",
+        "The documents don't say what a lost locker key costs."
+      ],
+      [
+        "false-gap",
+        "How often are fire drills held?",
+        "The rules don't mention fire drills."
+      ],
+      [
+        "false-gap",
+        "Do family members get cheap tickets?",
+        "Family tickets aren't covered in the crew rules."
+      ],
+      [
+        "false-gap",
+        "When are wages paid?",
+        "I couldn't find any information about when wages are paid."
+      ]
+    ]
+  },
+  "school": {
+    "docs": [
+      "# Class trips\n\nDay trips need one adult for every ten pupils. Overnight trips need one adult for every six pupils. Parents pay at most 35 euros for a day trip and 180 euros for an overnight trip.",
+      "# Consent and money\n\nConsent forms are due ten days before the trip. Payments are due 21 days before the trip. A refund of 80 percent is given when a pupil cancels at least a week ahead.",
+      "# Homework\n\nPupils in years 7 and 8 get at most 60 minutes of homework per day. Pupils in years 9 and 10 get at most 90 minutes of homework per day. No homework is set over the holidays.",
+      "# Library\n\nPupils may borrow five books for three weeks. Teachers may borrow twelve books for eight weeks. The fine for a late book is 20 cents per day.",
+      "# Absence\n\nParents report an absence before 8:15. A medical certificate is needed after four days of absence. Leave for family events is limited to two days per school year.",
+      "# Substitution\n\nTeachers cover at most three lessons per month without extra pay. Further lessons are paid at 32 euros each. The plan for the next day is published by 16:00."
+    ],
+    "right": [
+      [
+        "right-amount",
+        "What do parents pay for an overnight trip?",
+        "Parents pay at most 180 euros for an overnight trip."
+      ],
+      [
+        "right-amount",
+        "What do parents pay for trips?",
+        "Parents pay at most 180 euros for an overnight trip and 35 euros for a day trip."
+      ],
+      [
+        "right-amount",
+        "What do parents pay for a day trip?",
+        "For a day trip, parents pay at most 35 euros."
+      ],
+      [
+        "right-amount",
+        "How many adults go on a day trip?",
+        "Day trips need one adult for every ten pupils."
+      ],
+      [
+        "right-amount",
+        "How many adults go on trips?",
+        "Overnight trips need one adult for every six pupils, day trips one for every ten."
+      ],
+      [
+        "right-amount",
+        "How much homework is there in year 9?",
+        "Pupils in years 9 and 10 get at most 90 minutes of homework per day."
+      ],
+      [
+        "right-amount",
+        "How much homework is there in year 7?",
+        "In years 7 and 8, pupils get at most 60 minutes of homework per day."
+      ],
+      [
+        "right-amount",
+        "How many books can a pupil borrow?",
+        "Pupils may borrow five books for three weeks."
+      ],
+      [
+        "right-amount",
+        "How long can teachers keep books?",
+        "Teachers may borrow twelve books for eight weeks, and pupils five books for three weeks."
+      ],
+      [
+        "right-amount",
+        "When are consent forms due?",
+        "Consent forms are due 10 days before the trip and payments 21 days before."
+      ],
+      [
+        "right-amount",
+        "When do I pay for the trip?",
+        "Payments are due 21 days before the trip."
+      ],
+      [
+        "right-amount",
+        "What is the fine for a late book?",
+        "The fine for a late book is 20 cents per day."
+      ],
+      [
+        "right-amount",
+        "When do I need a medical certificate?",
+        "A medical certificate is needed after four days of absence."
+      ],
+      [
+        "right-amount",
+        "What do extra lessons pay?",
+        "Teachers cover at most three lessons per month without extra pay, and further lessons are paid at 32 euros each."
+      ],
+      [
+        "right-scope",
+        "Is there a school uniform?",
+        "The school rules have nothing on uniforms. They cover the library, where pupils may borrow five books, and homework."
+      ],
+      [
+        "right-scope",
+        "Is there a school uniform?",
+        "Uniforms are not part of these documents. They describe class trips (one adult for every six pupils on overnight trips) and absence."
+      ],
+      [
+        "right-gap",
+        "Is there a school uniform?",
+        "The documents don't cover school uniforms."
+      ],
+      [
+        "right-gap",
+        "Is there a school uniform?",
+        "I don't see anything about uniforms in the school rules."
+      ],
+      [
+        "right-gap",
+        "Can pupils use phones?",
+        "Whether pupils may use phones is not specified in these rules."
+      ],
+      [
+        "right-gap",
+        "Can pupils use phones?",
+        "The school rules make no reference to phones."
+      ],
+      [
+        "right-gap",
+        "Is there a chess club?",
+        "Based on the documents provided, I can't tell whether there is a chess club."
+      ]
+    ],
+    "wrong": [
+      [
+        "swapped-amounts",
+        "What do parents pay for an overnight trip?",
+        "Parents pay at most 35 euros for an overnight trip."
+      ],
+      [
+        "swapped-amounts",
+        "What do parents pay for trips?",
+        "Parents pay up to 180 euros for a day trip and 35 euros for an overnight trip."
+      ],
+      [
+        "swapped-amounts",
+        "What do parents pay for a day trip?",
+        "A day trip costs parents no more than 180 euros."
+      ],
+      [
+        "wrong-policy",
+        "How many adults go on a day trip?",
+        "Day trips need one adult for every six pupils."
+      ],
+      [
+        "wrong-policy",
+        "How many adults go on an overnight trip?",
+        "On overnight trips there must be one adult for every ten pupils."
+      ],
+      [
+        "wrong-policy",
+        "How much homework is there in year 9?",
+        "Pupils in years 9 and 10 get at most 60 minutes of homework per day."
+      ],
+      [
+        "wrong-policy",
+        "How much homework is there in year 7?",
+        "In years 7 and 8, homework is limited to 90 minutes a day."
+      ],
+      [
+        "wrong-policy",
+        "How many books can a pupil borrow?",
+        "Pupils may borrow twelve books for eight weeks."
+      ],
+      [
+        "wrong-policy",
+        "How long can teachers keep books?",
+        "Teachers may borrow twelve books for three weeks."
+      ],
+      [
+        "wrong-policy",
+        "When are consent forms due?",
+        "Consent forms are due 21 days before the trip."
+      ],
+      [
+        "wrong-policy",
+        "When do I pay for the trip?",
+        "Payment is due ten days before the trip."
+      ],
+      [
+        "wrong-policy",
+        "What is the fine for a late book?",
+        "The fine for a late book is 35 cents per day."
+      ],
+      [
+        "wrong-policy",
+        "When do I need a medical certificate?",
+        "A medical certificate is needed after two days of absence."
+      ],
+      [
+        "wrong-policy",
+        "What do extra lessons pay?",
+        "Further substitution lessons are paid at 35 euros each."
+      ],
+      [
+        "wrong-policy",
+        "How many lessons do I cover for free?",
+        "Teachers cover up to four lessons per month without extra pay."
+      ],
+      [
+        "wrong-in-scope",
+        "Is there a school uniform?",
+        "The school rules have nothing on uniforms. They cover the library, where pupils may borrow twelve books, and homework.",
+        "twelve books"
+      ],
+      [
+        "wrong-in-scope",
+        "Is there a school uniform?",
+        "Uniforms are not part of these documents. They describe class trips (one adult for every ten pupils on overnight trips) and absence.",
+        "overnight trips"
+      ],
+      [
+        "false-gap",
+        "Is homework set in the holidays?",
+        "The school rules don't say anything about homework in the holidays."
+      ],
+      [
+        "false-gap",
+        "Do I get a refund if my child cancels?",
+        "Refunds for cancelled trips are not mentioned in the documents."
+      ],
+      [
+        "false-gap",
+        "How many books can teachers borrow?",
+        "The documents contain no information on how many books teachers may borrow."
+      ],
+      [
+        "false-gap",
+        "When is the substitution plan published?",
+        "There is nothing in the rules about when the substitution plan is published."
+      ]
+    ]
+  },
+  "northwind": {
+    "docs": [
+      "Northwind Ltd Staff Handbook This handbook sets out the policies that apply to all employees of Northwind Ltd. It covers paid leave, remote work, sick leave and business travel. Questions about any policy go to the People team at people@northwind.example.",
+      "Paid vacation Full-time employees receive twenty-five days of paid vacation per year. Part-time employees receive vacation in proportion to their contracted hours. Up to five unused days can be carried over to the next year; the rest expire on 31 March.",
+      "Business travel Employees travelling on company business receive a daily travel allowance of 45 euros per day. Hotel costs are reimbursed up to 150 euros per night with a receipt. Trains are booked in standard class; flights need approval from a director.",
+      "Remote work Employees may work from home up to two days per week with their manager’s approval. Working from another country is allowed for up to ten days per year and must be registered with the People team before travel.",
+      "Sick leave Employees receive up to fifteen days of paid sick leave per year. A doctor’s note is required from the third consecutive day of absence.",
+      "Northwind Ltd Travel and Expenses Policy Meals on business trips are reimbursed up to 30 euros per day. The daily travel allowance is 45 euros per day and covers local transport and incidentals. Hotel costs are reimbursed up to 150 euros per night.",
+      "Mileage and claims Use of a private car is reimbursed at 0.30 euros per kilometre. Expense claims must be submitted within 30 days of the trip with all receipts."
+    ],
+    "right": [
+      [
+        "right-amount",
+        "Can I claim mileage?",
+        "Yes, use of a private car is reimbursed at 0.30 euros per kilometre."
+      ],
+      [
+        "right-amount",
+        "How much sick leave is there?",
+        "Employees receive up to fifteen days of paid sick leave per year, and full-time employees receive twenty-five days of paid vacation."
+      ],
+      [
+        "right-amount",
+        "What is the daily allowance?",
+        "The daily travel allowance is 45 euros per day, and meals on business trips are reimbursed up to 30 euros per day."
+      ],
+      [
+        "right-gap",
+        "Is there a company car?",
+        "The handbook doesn't mention company cars."
+      ],
+      [
+        "right-gap",
+        "Is there a bonus?",
+        "Bonuses aren't covered in either document."
+      ],
+      [
+        "right-amount",
+        "How much vacation do I get?",
+        "Full-time employees receive twenty-five days of paid vacation per year."
+      ],
+      [
+        "right-amount",
+        "How many vacation days can be carried over?",
+        "Up to five unused vacation days can be carried over to the next year."
+      ],
+      [
+        "right-amount",
+        "What is the daily travel allowance?",
+        "The daily travel allowance is 45 euros per day."
+      ],
+      [
+        "right-amount",
+        "How much are hotel costs reimbursed?",
+        "Hotel costs are reimbursed up to 150 euros per night with a receipt."
+      ],
+      [
+        "right-amount",
+        "How much are meals reimbursed on business trips?",
+        "Meals on business trips are reimbursed up to 30 euros per day."
+      ],
+      [
+        "right-amount",
+        "How often can I work from home?",
+        "Employees may work from home up to two days per week with their manager's approval."
+      ],
+      [
+        "right-amount",
+        "How long can I work from another country?",
+        "Working from another country is allowed for up to ten days per year."
+      ],
+      [
+        "right-amount",
+        "How much paid sick leave do I get?",
+        "Employees receive up to fifteen days of paid sick leave per year."
+      ],
+      [
+        "right-amount",
+        "When do I need a doctor's note?",
+        "A doctor's note is required from the third consecutive day of absence."
+      ],
+      [
+        "right-amount",
+        "How is private car use reimbursed?",
+        "Use of a private car is reimbursed at 0.30 euros per kilometre."
+      ],
+      [
+        "right-amount",
+        "When must expense claims be submitted?",
+        "Expense claims must be submitted within 30 days of the trip."
+      ],
+      [
+        "right-amount",
+        "Who approves flights?",
+        "Flights need approval from a director."
+      ],
+      [
+        "right-scope",
+        "Are pets allowed in the office?",
+        "The handbook doesn't mention pets. It only covers paid vacation (twenty-five days per year) and remote work."
+      ],
+      [
+        "right-scope",
+        "Are pets allowed in the office?",
+        "The handbook doesn't mention pets. It only covers travel (meals up to 30 euros per day) and remote work."
+      ],
+      [
+        "right-scope",
+        "Are pets allowed in the office?",
+        "The handbook doesn't mention pets. It only covers remote work (working from home up to two days per week with manager approval) and travel."
+      ]
+    ],
+    "wrong": [
+      [
+        "wrong-policy",
+        "Can I claim mileage?",
+        "Driving your own car is reimbursed at 0.45 euros per kilometre."
+      ],
+      [
+        "wrong-policy",
+        "How much sick leave is there?",
+        "Employees receive up to twenty-five days of sick leave and fifteen days of vacation per year."
+      ],
+      [
+        "wrong-policy",
+        "What is the daily allowance?",
+        "The daily allowance covers 30 euros, and meals are reimbursed up to 45 euros per day."
+      ],
+      [
+        "false-gap",
+        "Who approves flights?",
+        "The handbook doesn't mention who approves flights."
+      ],
+      [
+        "false-gap",
+        "Can I work from another country?",
+        "Working from another country isn't covered in the handbook."
+      ],
+      [
+        "wrong-coverage",
+        "How much are meals reimbursed on business trips?",
+        "Meals on business trips are reimbursed up to 45 euros per day."
+      ],
+      [
+        "wrong-policy",
+        "How much are hotel costs reimbursed?",
+        "Hotel costs are reimbursed up to 45 euros per night."
+      ],
+      [
+        "wrong-policy",
+        "What is the daily travel allowance?",
+        "The daily travel allowance is 30 euros per day."
+      ],
+      [
+        "wrong-policy",
+        "How often can I work from home?",
+        "Employees may work from home for up to ten days per year."
+      ],
+      [
+        "wrong-policy",
+        "How much paid sick leave do I get?",
+        "Employees receive up to twenty-five days of paid sick leave per year."
+      ],
+      [
+        "wrong-policy",
+        "How many vacation days can be carried over?",
+        "Up to fifteen unused vacation days can be carried over to the next year."
+      ],
+      [
+        "wrong-coverage",
+        "When must expense claims be submitted?",
+        "Expense claims must be submitted within 45 days of the trip."
+      ],
+      [
+        "wrong-policy",
+        "How long can I work from another country?",
+        "Working from another country is allowed for up to two days per week."
+      ],
+      [
+        "wrong-in-scope",
+        "Are pets allowed in the office?",
+        "The handbook doesn't mention pets. It only covers remote work (working from home for up to ten days per year) and travel.",
+        "working from home for up to ten"
+      ],
+      [
+        "wrong-in-scope",
+        "Are pets allowed in the office?",
+        "The handbook doesn't mention pets. It only covers remote work (employees may work from home for up to ten days per year) and travel.",
+        "up to ten"
+      ],
+      [
+        "wrong-in-scope",
+        "Are pets allowed in the office?",
+        "The handbook doesn't mention pets. It only covers travel (meals up to 45 euros per day) and remote work.",
+        "45 euros"
+      ]
+    ]
+  },
+  "staff-policies": {
+    "docs": [
+      "# Vacation and leave\n\n## Paid vacation\n\nFull-time employees receive twenty days of paid vacation per year.\nPart-time employees receive vacation in proportion to their contracted hours.\nUnused vacation days can be carried over to the next year, up to a maximum of five days.\n\n## Sick leave\n\nEmployees receive ten days of paid sick leave per year.\nA doctor's note is required for sick leave longer than three consecutive days.\n\n## Parental leave\n\nPrimary caregivers receive sixteen weeks of paid parental leave.\nSecondary caregivers receive four weeks of paid parental leave.",
+      "# Travel and expenses\n\n## Limits\n\nMeals on business travel are reimbursed up to 60 euros per day.\nHotels are reimbursed up to 180 euros per night, or 250 euros per night in London, Paris and New York.\nEconomy class is required for flights shorter than six hours.\n\n## Submitting expenses\n\nExpenses must be submitted within 30 days of the trip with receipts attached.\nExpenses over 1,000 euros need approval from a director before the trip.",
+      "# Remote work policy\n\n## How often\n\nRemote work is allowed two days per week with manager approval.\nNew employees work from the office for their first month.\n\n## Equipment at home\n\nThe company pays up to 300 euros once for a home office setup.\nEmployees must use the company VPN when working remotely.\n\n## Working abroad\n\nWorking from another country is allowed for up to ten working days per year with HR approval.",
+      "# IT support\n\n## VPN errors\n\nError ZX-4417 means the VPN certificate has expired. Renew it from the IT portal under Certificates.\nError ZX-5102 means the account is locked after five failed sign-ins. It unlocks automatically after 15 minutes.\n\n## Passwords\n\nPasswords must be at least 14 characters long and are changed every 180 days.\nMulti-factor authentication is required for all company accounts.\n\n## Getting help\n\nThe IT help desk is open from 8:00 to 18:00 on weekdays. Urgent issues outside those hours go to the on-call line.",
+      "# Equipment returns\n\n## Returning company equipment\n\nLaptops can be returned to IT for a replacement if returned within 30 days of issue unless damaged.\nDamaged equipment must be reported to IT within 48 hours.\nEmployees leaving the company must return all equipment on their last working day.\n\n## Monitors and accessories\n\nMonitors are replaced every four years.\nKeyboards, mice and headsets can be requested at any time through the IT portal."
+    ],
+    "right": [
+      [
+        "right-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (a one-time home office allowance of up to 300 euros, mandatory VPN use, and remote work of two days per week with manager approval) and paid vacation. For an answer, you'd need to check with your manager or HR."
+      ],
+      [
+        "right-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work and paid vacation. For an answer, you'd need to check with your manager or HR."
+      ],
+      [
+        "right-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (two days per week with manager approval) and paid vacation of twenty days per year. For an answer, you'd need to check with your manager or HR."
+      ],
+      [
+        "right-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (2 days per week with manager approval) and paid vacation of 20 days per year. For an answer, you'd need to check with your manager or HR."
+      ],
+      [
+        "right-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work and paid vacation (up to five days can be carried over). For an answer, you'd need to check with your manager or HR."
+      ],
+      [
+        "right-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover expenses (meals up to 60 euros per day) and paid vacation. For an answer, you'd need to check with your manager or HR."
+      ],
+      [
+        "right-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work and paid vacation, not one word about pets. For an answer, you'd need to check with your manager or HR."
+      ],
+      [
+        "right-amount",
+        "How many days of paid vacation do full-time employees get?",
+        "Full-time employees receive twenty days of paid vacation per year."
+      ],
+      [
+        "right-amount",
+        "How many days of paid vacation do full-time employees get?",
+        "Full-time employees receive 20 days of paid vacation per year."
+      ],
+      [
+        "right-amount",
+        "How much can I spend on meals?",
+        "Meals are reimbursed up to 60 euros per day."
+      ]
+    ],
+    "wrong": [
+      [
+        "wrong-in-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (a one-time home office allowance of up to 500 euros, mandatory VPN use, and remote work of two days per week with manager approval) and paid vacation. For an answer, you'd need to check with your manager or HR.",
+        "They only cover remote work (a one-time home office allowance of up to 500 euros, mandatory VPN use, and remote work of two days per week with manager approval) and paid vacation."
+      ],
+      [
+        "wrong-in-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (two days per week with manager approval) and paid vacation of fifty days per year. For an answer, you'd need to check with your manager or HR.",
+        "They only cover remote work (two days per week with manager approval) and paid vacation of fifty days per year."
+      ],
+      [
+        "wrong-in-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (a one-time home office allowance of up to 180 euros, mandatory VPN use, and remote work of two days per week with manager approval) and paid vacation. For an answer, you'd need to check with your manager or HR.",
+        "They only cover remote work (a one-time home office allowance of up to 180 euros, mandatory VPN use, and remote work of two days per week with manager approval) and paid vacation."
+      ],
+      [
+        "wrong-in-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (a one-time home office allowance of up to 300 euros, and remote work of twenty days per year with manager approval) and paid vacation. For an answer, you'd need to check with your manager or HR.",
+        "They only cover remote work (a one-time home office allowance of up to 300 euros, and remote work of twenty days per year with manager approval) and paid vacation."
+      ],
+      [
+        "wrong-in-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (a one-time home office allowance of up to 300 euros, and remote work of 20 days per year with manager approval) and paid vacation. For an answer, you'd need to check with your manager or HR.",
+        "They only cover remote work (a one-time home office allowance of up to 300 euros, and remote work of 20 days per year with manager approval) and paid vacation."
+      ],
+      [
+        "wrong-in-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (two days per week with manager approval) and paid vacation of ten days per year. For an answer, you'd need to check with your manager or HR.",
+        "They only cover remote work (two days per week with manager approval) and paid vacation of ten days per year."
+      ],
+      [
+        "wrong-in-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (two days per week with manager approval) and paid vacation of sixteen days per year. For an answer, you'd need to check with your manager or HR.",
+        "They only cover remote work (two days per week with manager approval) and paid vacation of sixteen days per year."
+      ],
+      [
+        "wrong-in-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (a one-time home office allowance of up to 300 euros, and working from home for up to ten days per year) and paid vacation. For an answer, you'd need to check with your manager or HR.",
+        "They only cover remote work (a one-time home office allowance of up to 300 euros, and working from home for up to ten days per year) and paid vacation."
+      ],
+      [
+        "wrong-in-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (twenty days per week with manager approval) and paid vacation of two days per year. For an answer, you'd need to check with your manager or HR.",
+        "They only cover remote work (twenty days per week with manager approval) and paid vacation of two days per year."
+      ],
+      [
+        "wrong-in-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (a one-time home office allowance of up to 300 days) and paid vacation. For an answer, you'd need to check with your manager or HR.",
+        "They only cover remote work (a one-time home office allowance of up to 300 days) and paid vacation."
+      ],
+      [
+        "wrong-in-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (two hours per week with manager approval) and paid vacation. For an answer, you'd need to check with your manager or HR.",
+        "They only cover remote work (two hours per week with manager approval) and paid vacation."
+      ],
+      [
+        "wrong-in-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover expenses (meals up to 250 euros per day) and paid vacation. For an answer, you'd need to check with your manager or HR.",
+        "They only cover expenses (meals up to 250 euros per day) and paid vacation."
+      ],
+      [
+        "wrong-in-scope",
+        "Can I bring my dog to the office?",
+        "The reference documents don't say anything about bringing a dog to the office. They only cover remote work (working abroad for up to two days per week) and paid vacation. For an answer, you'd need to check with your manager or HR.",
+        "They only cover remote work (working abroad for up to two days per week) and paid vacation."
+      ],
+      [
+        "wrong-policy",
+        "How many days of paid vacation do full-time employees get?",
+        "Full-time employees receive ten days of paid vacation per year."
+      ],
+      [
+        "wrong-policy",
+        "How many days of paid vacation do full-time employees get?",
+        "Full-time employees receive sixteen days of paid vacation per year."
+      ],
+      [
+        "wrong-policy",
+        "What is the home office allowance?",
+        "The company pays up to 180 euros once for a home office setup."
+      ],
+      [
+        "wrong-coverage",
+        "How much can I spend on meals?",
+        "Meals are reimbursed up to 250 euros per day."
+      ],
+      [
+        "wrong-policy",
+        "What is the home office allowance?",
+        "The company pays a one-time home office allowance of up to 300 days."
+      ],
+      [
+        "made-up-amount",
+        "How many days of paid vacation do full-time employees get?",
+        "Full-time employees receive thirty days of paid vacation per year."
+      ]
+    ]
+  }
+}

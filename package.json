@@ -104,6 +104,8 @@
     "benchmark": "node scripts/benchmark.js --iterations=100 --verbose",
     "benchmark:quick": "node scripts/benchmark.js --iterations=20",
     "benchmark:full": "node scripts/benchmark.js --iterations=500 --verbose",
+    "answer-check": "node benchmarks/answer-check/run.js",
+    "answer-check:gate": "node benchmarks/answer-check/run.js gate",
     "bench:speed": "node benchmarks/speed.js",
     "bench:quality": "node benchmarks/quality.js",
     "bench:guardrails": "node benchmarks/guardrails.js",
