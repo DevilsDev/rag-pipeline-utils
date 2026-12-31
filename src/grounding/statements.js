@@ -1478,7 +1478,7 @@ function lastCounted(title) {
 
 // "(in thousands)", "millions of dollars", "$ thousands". Not "thousands of visitors"
 const SCALE =
-  /\b(?:in|expressed\s+in|figures\s+in)\s+(?:(?:us|u\.s\.|constant|current|\d{4})\s+)*(?:(?:dollars?|euros?|pounds?)\s+in\s+)?(thousand|million|billion)s?\b|\b(thousand|million|billion)s?\s+of\s+(?:(?:us|u\.s\.|constant|current|\d{4})\s+)*(?:dollars?|euros?|pounds?)\b|[$€£]\s?(thousand|million|billion)s?\b|[$€£]\s?['’]?000(?:['’]?s)?(?![\d,.])/i;
+  /\b(?:in|expressed\s+in|figures\s+in)\s+(?:(?:us|u\.s\.|constant|current|\d{4})\s+)*(?:(?:dollars?|euros?|pounds?)\s+in\s+)?(thousand|million|billion)s?\b|\b(thousand|million|billion)s?\s+of\s+(?:(?:us|u\.s\.|constant|current|\d{4})\s+)*(?:(?:dollars?|euros?|pounds?)\b|[$€£])|[$€£]\s?(thousand|million|billion)s?\b|[$€£]\s?['’]?000(?:['’]?s)?(?![\d,.])/i;
 const SCALES = { thousand: 3, million: 6, billion: 9 };
 /** The power of ten that a title gives the numbers of its table, or null. */
 function scaleOf(title) {
@@ -1487,6 +1487,13 @@ function scaleOf(title) {
   // "(US$ 000s)"
   const word = match[1] || match[2] || match[3] || 'thousand';
   return SCALES[word.toLowerCase()];
+}
+/** The money that a title with a scale counts in: "(Dollars in Thousands)". */
+function moneyOf(title) {
+  if (scaleOf(title) === null) return null;
+  if (/\bdollars?\b|\$/i.test(title)) return 'dollar';
+  if (/\beuros?\b|€/i.test(title)) return 'euro';
+  return /\bpounds?\b|£/i.test(title) ? 'pound' : null;
 }
 const SCALED_UNITS = new Set([null, 'dollar', 'euro', 'pound']);
 /** An amount of a table "in thousands" written out, or null. */
@@ -1542,17 +1549,28 @@ function tableStatements(rows, headings, lead = '') {
     ...headings.flatMap((h) => wordsOf(plain(h))),
     ...wordsOf(plain(lead)).filter((word) => !inside.has(word)),
   ];
-  const tableScale = scaleOf([lead, ...headings].join('\n'));
+  // "(in US$ 000s) Country" can stand over the names too
+  const caption = [header[0] || '', lead, ...headings].join('\n');
+  const tableScale = scaleOf(caption);
   const tableUnit =
     unitOf(header[0] || '') ||
+    // Not the year in "For the year 2004 (dollars in thousands)"
+    moneyOf(caption) ||
     headings.map(unitOf).filter(Boolean).pop() ||
     null;
   const out = [];
+  // The cells of each row and of each column, beside which a cell stands
+  const titles = Array.from({ length: columns }, (_, c) =>
+    plain(header[c] || ''),
+  );
+  const columnCells = Array.from({ length: columns }, () => []);
   let group = [];
   let above = [];
   for (const row of body) {
     const filled = row.filter((c) => c !== '');
     if (filled.length === 1 && row[0] && columns > 2 && !holds(row[0])) {
+      // Another policy's rows are no neighbors of these
+      columnCells.forEach((_, c) => (columnCells[c] = []));
       // As the claims are read: "Plus policy" is a name, not "plus"
       group = wordsOf(plain(row[0]));
       continue;
@@ -1574,10 +1592,15 @@ function tableStatements(rows, headings, lead = '') {
       bounds.push(...named.map(rowKey));
       extra.push(...wordsOf(plain(header[c] || '')));
     }
+    const across = [];
+    const label = row
+      .filter((_, c) => names[c])
+      .map(plain)
+      .join(' ');
     for (let c = 0; c < columns; c++) {
       if (names[c] || row[c] === undefined) continue;
       const cell = cellText(row[c]);
-      const title = plain(header[c] || '');
+      const title = titles[c];
       const about = [
         ...inherited,
         ...group,
@@ -1587,7 +1610,11 @@ function tableStatements(rows, headings, lead = '') {
         ...numberLabels(title),
         ...periodOf(header[c]),
       ];
-      const unit = unitOf(header[c] || '') || unitOf(row[0] || '') || tableUnit;
+      const unit =
+        moneyOf(header[c] || '') ||
+        unitOf(header[c] || '') ||
+        unitOf(row[0] || '') ||
+        tableUnit;
       const text = [...row.filter((_, i) => names[i]), header[c], row[c]]
         .filter(Boolean)
         .join(' | ');
@@ -1607,23 +1634,28 @@ function tableStatements(rows, headings, lead = '') {
       }
       const isNo = CELL_NO.test(cell.trim());
       const sure = withRepeats([...about, ...(isNo ? [] : wordsOf(cell))]);
-      out.push(
-        ...(amounts.length > 0 ? amounts : [null]).map((amount) => ({
-          amount,
-          sure,
-          maybe: sure,
-          own: unique(labels),
-          cell: true,
-          title: wordsOf(title),
-          ...(bounds.length > 0 && { rows: bounds }),
-          negated: isNo,
-          denies: isNo,
-          holds:
-            amount !== null ||
-            /^(?:yes|✓|✔|covered|included|unlimited)\b/i.test(cell.trim()),
-          text,
-        })),
-      );
+      const cells = (amounts.length > 0 ? amounts : [null]).map((amount) => ({
+        amount,
+        sure,
+        maybe: sure,
+        own: unique(labels),
+        cell: true,
+        title: wordsOf(title),
+        header: title,
+        label,
+        across,
+        down: columnCells[c],
+        ...(bounds.length > 0 && { rows: bounds }),
+        negated: isNo,
+        denies: isNo,
+        holds:
+          amount !== null ||
+          /^(?:yes|✓|✔|covered|included|unlimited)\b/i.test(cell.trim()),
+        text,
+      }));
+      across.push(...cells);
+      columnCells[c].push(...cells);
+      out.push(...cells);
     }
     if (names.every(Boolean)) {
       const sure = unique([...inherited, ...group, ...labels, ...extra]);
@@ -1683,13 +1715,16 @@ function clausesOf(sentence) {
   return out;
 }
 
+// "the year ended June 30, 2004"
+const DATE =
+  /\b(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:,\s*\d{4})?\b|\b\d{1,2}\s+(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\b/gi;
 /** A paragraph of one sentence without amounts, which can name a table. */
 function leadOf(block) {
   const text = block.join(' ').trim();
   return wordCount(text) <= 45 &&
     !LIST_MARK.test(block[0]) &&
     splitSentences(text).length === 1 &&
-    amountsIn(plain(text)).length === 0
+    amountsIn(plain(text.replace(DATE, ' '))).length === 0
     ? text
     : '';
 }

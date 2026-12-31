@@ -33,6 +33,7 @@ const {
   NEGATION,
   DENIAL,
 } = require('./statements');
+const { cellSaid, saysHeader } = require('./cell-kinds');
 
 // Metadata that says what a whole chunk is about
 const TITLE_KEYS = ['title', 'heading', 'section', 'headings'];
@@ -392,6 +393,10 @@ function differs(a, b) {
   );
 }
 
+/** Whether two amounts can stand in one column. */
+const alike = (a, b) =>
+  a.unit === b.unit || (a.unit in HOURS && b.unit in HOURS);
+
 const specific = (words) => [...words].filter((word) => !GENERIC.has(word));
 
 // What a name is a name of: a "Standard" column is "the Standard policy"
@@ -535,8 +540,11 @@ const REWORDED = [
     '$1 customers',
   ],
 ];
+// "$30 billion in constant 2004 dollars": the 2004 is no amount
+const MONEY_OF_YEAR =
+  /\b(in\s+|(?:constant|current|real|nominal)\s+)(?:19|20)\d\d\s+((?:US\s+)?(?:dollars?|euros?|pounds?))\b/gi;
 function saidPlainly(claim) {
-  if (/\d/.test(claim)) return claim;
+  if (/\d/.test(claim)) return claim.replace(MONEY_OF_YEAR, '$1$2');
   const plainly = REWORDED.reduce(
     (text, [pattern, words]) => text.replace(pattern, words),
     claim,
@@ -714,6 +722,10 @@ function compareClaim(
             words.filter((w) => common.includes(w) || may.includes(w)).length &&
           own.every((w) => common.includes(w) || may.includes(w)),
       );
+    // "Hiring one for two weeks costs $210": what it says is said of $210
+    const alone = amounts.every(
+      (a) => a.amount === stated || !alike(a.amount, stated),
+    );
     const other =
       about.find(({ statement }) => {
         const given = statement.amount;
@@ -732,7 +744,13 @@ function compareClaim(
         return (
           // No source gives the amount: only a statement on all of it
           common.length >= (giving.length > 0 ? most : words.length) &&
-          fewer(common, statement.maybe)
+          fewer(common, statement.maybe) &&
+          // "The Student plan costs €19, plus the joining fee"
+          !(
+            alone &&
+            statement.across &&
+            giving.some((s) => saysHeader(text, s.statement, statement))
+          )
         );
       }) ||
       // "Storm damage: not covered", for an answer that gives a limit
@@ -750,9 +768,9 @@ function compareClaim(
       longerName(text, words, amount, holding, giving, about) ||
       shorterName(text, words, maybe, amount, given, index, sources) ||
       rival(words, giving, index) ||
+      (alone && anotherKind(text, words, amount, giving)) ||
       (amounts.length === 1 &&
         (outdone(text, words, amount, holding, index, sources) ||
-          paidPart(text, words, amount, giving, about) ||
           otherColumn(words, giving, about))) ||
       shorterColumn(words, amount, holding, about) ||
       byKind(words, sure, amount, giving, byWord);
@@ -842,58 +860,24 @@ function otherColumn(words, giving, about) {
   );
 }
 
-// "We pay up to 35 euros", "Theft is covered up to 50 euros"
-const PAID_UP_TO =
-  /\b(?:(?:we|insurers?|insurance|polic(?:y|ies)|plans?|tariffs?|cover)\s+(?:will\s+)?(?:pays?|covers?|reimburses?|refunds?|insures?)|(?:is|are)\s+(?:covered|paid|insured|reimbursed|refunded))\b[^.;]*?\b(?:up\s+to|at\s+most|a\s+maximum\s+of|no\s+more\s+than)\b/i;
-const OWN_PART = new Set(
-  ['excess', 'deductible', 'copayment', 'copay', 'premium', 'surcharge'].map(
-    root,
-  ),
-);
-const PAID_PART = new Set(
-  ['limit', 'maximum', 'cover', 'coverage', 'insured', 'benefit', 'sum'].map(
-    root,
-  ),
-);
-const DEPOSIT = new Set(['deposit', 'bond'].map(root));
-const PRICE = new Set(
-  ['price', 'cost', 'rate', 'fee', 'rent', 'charge'].map(root),
-);
-// What a claim says, the columns it isn't about, and those it is about
-const PARTS = [
-  [PAID_UP_TO, OWN_PART, PAID_PART],
-  [/\b(?:costs?|price|priced)\b/i, DEPOSIT, PRICE],
-];
 /**
  * The cell a claim is about by what it says, when its amount is another
  * column's: "Theft is covered up to 50 euros", with a limit of 500 and an
  * excess of 50; "A bike costs 40 euros", which is the deposit.
  */
-function paidPart(text, words, amount, giving, about) {
-  const [, wrong, right] =
-    PARTS.find(
-      ([said, kind]) => said.test(text) && !words.some((w) => kind.has(w)),
-    ) || [];
-  if (!wrong) return undefined;
-  const titled = (s, kind) =>
-    s.statement.cell && s.statement.title.some((w) => kind.has(w));
-  const from = giving.filter((s) =>
-    s.statement.own.some((w) => words.includes(w)),
-  );
-  if (from.length === 0 || !from.every((s) => titled(s, wrong))) {
-    return undefined;
-  }
-  return about.find(
-    (s) =>
-      s.statement.amount &&
-      titled(s, right) &&
-      differs(s.statement.amount, amount) &&
-      from.some(
-        (g) =>
-          g.index === s.index &&
-          g.statement.own.join() === s.statement.own.join(),
-      ),
-  );
+function anotherKind(text, words, amount, giving) {
+  // The entries on what the claim names, but for the column
+  // or, in a table on its side, for the row
+  const named = giving.map(({ statement: { sure, title = [] } }) => {
+    const held = words.filter((w) => sure.includes(w));
+    const inTitle = held.filter((w) => title.includes(w)).length;
+    return Math.max(inTitle, held.length - inTitle);
+  });
+  const most = Math.max(0, ...named);
+  if (most === 0) return undefined;
+  const from = giving.filter((_, i) => named[i] === most);
+  if (!from.every((s) => s.statement.cell)) return undefined;
+  return cellSaid(text, from, amount, differs);
 }
 
 /**

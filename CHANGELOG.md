@@ -30,9 +30,11 @@ page.
 - **More of a table's surroundings are read.** A long caption or sentence right
   above a table now says whose amounts it holds, and so does a row such as
   "Plus policy" on its own, so another policy's amount is unsupported.
-- **An excess given as what is paid, or a deposit as the price, is
-  unsupported**: "Theft is covered up to 50 euros", with a limit of 500 and an
-  excess of 50.
+- **An amount is tied to its column, also when the answer words it another
+  way.** "Theft is covered up to 50 euros" is unsupported when 50 euros is the
+  excess and the limit is 500, and so is "The Condor weighs 3.2 kg", its
+  maximum load. This covers common kinds of columns, such as limits, prices,
+  deposits, weights, times, budgets and results.
 - **Tables "in thousands" or "in millions"**: "$210,000" is no longer flagged
   when the table says 210 and its title "dollars in thousands".
 

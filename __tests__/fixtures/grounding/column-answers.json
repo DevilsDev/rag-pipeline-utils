@@ -1,0 +1,1418 @@
+[
+  {
+    "title": "Home insurance: what we pay",
+    "head": "Damage",
+    "columns": [
+      "Yearly limit",
+      "Excess"
+    ],
+    "rows": [
+      {
+        "label": "Water damage",
+        "phrase": "water damage",
+        "values": [
+          "€8,000",
+          "€150"
+        ]
+      },
+      {
+        "label": "Theft",
+        "phrase": "theft",
+        "values": [
+          "€5,200",
+          "€200"
+        ]
+      },
+      {
+        "label": "Broken glass",
+        "phrase": "broken glass",
+        "values": [
+          "€900",
+          "€40"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "We pay up to {v} a year for {r}.",
+        "{R} is covered up to {v} a year.",
+        "You can claim at most {v} a year for {r}.",
+        "For {r}, the most we pay out is {v}."
+      ],
+      [
+        "For {r}, you pay the first {v} yourself.",
+        "The excess for {r} is {v}.",
+        "Customers pay {v} themselves for {r}.",
+        "Your own share for {r} is {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Tool hire",
+    "head": "Tool",
+    "columns": [
+      "Day rate",
+      "Deposit"
+    ],
+    "rows": [
+      {
+        "label": "Floor sander",
+        "phrase": "the floor sander",
+        "values": [
+          "£34",
+          "£120"
+        ]
+      },
+      {
+        "label": "Tile cutter",
+        "phrase": "the tile cutter",
+        "values": [
+          "£21",
+          "£75"
+        ]
+      },
+      {
+        "label": "Pressure washer",
+        "phrase": "the pressure washer",
+        "values": [
+          "£28",
+          "£90"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "Hiring {r} costs {v} a day.",
+        "You pay {v} a day for {r}.",
+        "{R} can be rented for {v} a day.",
+        "Renting {r} for a day will set you back {v}."
+      ],
+      [
+        "You get {v} back when you return {r}.",
+        "A deposit of {v} is due for {r}.",
+        "We hold {v} as security for {r}.",
+        "You leave a deposit of {v} for {r}."
+      ]
+    ]
+  },
+  {
+    "title": "Our vans",
+    "head": "Van",
+    "columns": [
+      "Payload",
+      "Empty weight"
+    ],
+    "rows": [
+      {
+        "label": "Mover S",
+        "phrase": "the Mover S",
+        "values": [
+          "620 kg",
+          "1,480 kg"
+        ]
+      },
+      {
+        "label": "Mover L",
+        "phrase": "the Mover L",
+        "values": [
+          "1,150 kg",
+          "2,050 kg"
+        ]
+      },
+      {
+        "label": "City Box",
+        "phrase": "the City Box",
+        "values": [
+          "480 kg",
+          "1,210 kg"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} can carry {v}.",
+        "The payload of {r} is {v}.",
+        "You can load up to {v} into {r}.",
+        "{R} takes loads of up to {v}."
+      ],
+      [
+        "{R} weighs {v} empty.",
+        "{R} weighs {v}.",
+        "The empty weight of {r} is {v}.",
+        "Without a load, {r} weighs {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Evening courses",
+    "head": "Course",
+    "columns": [
+      "Course fee",
+      "Materials"
+    ],
+    "rows": [
+      {
+        "label": "Pottery",
+        "phrase": "the pottery course",
+        "values": [
+          "$180",
+          "$45"
+        ]
+      },
+      {
+        "label": "Oil painting",
+        "phrase": "the oil painting course",
+        "values": [
+          "$210",
+          "$60"
+        ]
+      },
+      {
+        "label": "Spanish",
+        "phrase": "the Spanish course",
+        "values": [
+          "$150",
+          "$25"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "The fee for {r} is {v}.",
+        "{R} costs {v}, plus materials.",
+        "You pay {v} to attend {r}.",
+        "Tuition for {r} is {v}."
+      ],
+      [
+        "Materials for {r} cost {v}.",
+        "You pay {v} for materials in {r}.",
+        "Expect to spend {v} on materials for {r}.",
+        "{R} needs materials worth {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Mobile plans",
+    "head": "Plan",
+    "columns": [
+      "Monthly price",
+      "Connection fee"
+    ],
+    "rows": [
+      {
+        "label": "Flex",
+        "phrase": "the Flex plan",
+        "values": [
+          "€12",
+          "€25"
+        ]
+      },
+      {
+        "label": "Family",
+        "phrase": "the Family plan",
+        "values": [
+          "€38",
+          "€10"
+        ]
+      },
+      {
+        "label": "Travel",
+        "phrase": "the Travel plan",
+        "values": [
+          "€22",
+          "€15"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} costs {v} a month.",
+        "You pay {v} per month for {r}.",
+        "The monthly price of {r} is {v}.",
+        "{R} is {v} a month."
+      ],
+      [
+        "Connecting {r} costs {v} once.",
+        "The connection fee for {r} is {v}.",
+        "There is a one-off charge of {v} for {r}.",
+        "{R} has a one-time fee of {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Contracts by grade",
+    "head": "Grade",
+    "columns": [
+      "Probation",
+      "Notice period"
+    ],
+    "rows": [
+      {
+        "label": "Technician",
+        "phrase": "technicians",
+        "values": [
+          "3 months",
+          "6 weeks"
+        ]
+      },
+      {
+        "label": "Engineer",
+        "phrase": "engineers",
+        "values": [
+          "6 months",
+          "8 weeks"
+        ]
+      },
+      {
+        "label": "Manager",
+        "phrase": "managers",
+        "values": [
+          "9 months",
+          "12 weeks"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "Probation lasts {v} for {r}.",
+        "{R} are on probation for {v}.",
+        "The trial period for {r} is {v}.",
+        "The probation of {r} is {v}."
+      ],
+      [
+        "{R} must give {v} notice.",
+        "The notice period for {r} is {v}.",
+        "{R} can resign with {v} notice.",
+        "{R} have to announce their departure {v} ahead."
+      ]
+    ]
+  },
+  {
+    "title": "Delivery options",
+    "head": "Service",
+    "columns": [
+      "Delivery time",
+      "Return window"
+    ],
+    "rows": [
+      {
+        "label": "Standard",
+        "phrase": "standard delivery",
+        "values": [
+          "5 days",
+          "30 days"
+        ]
+      },
+      {
+        "label": "Express",
+        "phrase": "express delivery",
+        "values": [
+          "2 days",
+          "14 days"
+        ]
+      },
+      {
+        "label": "Freight",
+        "phrase": "freight delivery",
+        "values": [
+          "9 days",
+          "21 days"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "With {r}, parcels arrive within {v}.",
+        "{R} takes {v}.",
+        "The delivery time for {r} is {v}.",
+        "Orders sent by {r} reach you in {v}."
+      ],
+      [
+        "Items sent by {r} can be returned within {v}.",
+        "You have {v} to send back items from {r}.",
+        "The return window for {r} is {v}.",
+        "Returns after {r} are accepted for {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Tickets",
+    "head": "Ticket",
+    "columns": [
+      "Adults",
+      "Children"
+    ],
+    "rows": [
+      {
+        "label": "Day ticket",
+        "phrase": "a day ticket",
+        "values": [
+          "€18",
+          "€9"
+        ]
+      },
+      {
+        "label": "Evening ticket",
+        "phrase": "an evening ticket",
+        "values": [
+          "€12",
+          "€6"
+        ]
+      },
+      {
+        "label": "Year pass",
+        "phrase": "a year pass",
+        "values": [
+          "€65",
+          "€30"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} costs {v} for adults.",
+        "Adults pay {v} for {r}.",
+        "A grown-up pays {v} for {r}.",
+        "An adult's price for {r} is {v}."
+      ],
+      [
+        "{R} costs {v} for children.",
+        "Children pay {v} for {r}.",
+        "Kids pay {v} for {r}.",
+        "For a child, {r} costs {v}."
+      ]
+    ]
+  },
+  {
+    "title": "City budget by department",
+    "head": "Department",
+    "columns": [
+      "Budget",
+      "Spent"
+    ],
+    "rows": [
+      {
+        "label": "Parks",
+        "phrase": "Parks",
+        "values": [
+          "$420,000",
+          "$395,000"
+        ]
+      },
+      {
+        "label": "Libraries",
+        "phrase": "Libraries",
+        "values": [
+          "$610,000",
+          "$587,000"
+        ]
+      },
+      {
+        "label": "Roads",
+        "phrase": "Roads",
+        "values": [
+          "$1,300,000",
+          "$1,410,000"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "The budget of {r} was {v}.",
+        "{R} was allocated {v}.",
+        "{R} had a budget of {v}.",
+        "The city planned {v} for {r}."
+      ],
+      [
+        "{R} spent {v}.",
+        "Actual spending by {r} was {v}.",
+        "The money spent by {r} came to {v}.",
+        "{R} used {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Meeting rooms",
+    "head": "Room",
+    "columns": [
+      "Seated",
+      "Standing"
+    ],
+    "rows": [
+      {
+        "label": "Oak room",
+        "phrase": "the Oak room",
+        "values": [
+          "24 people",
+          "40 people"
+        ]
+      },
+      {
+        "label": "Elm room",
+        "phrase": "the Elm room",
+        "values": [
+          "60 people",
+          "110 people"
+        ]
+      },
+      {
+        "label": "Attic",
+        "phrase": "the attic",
+        "values": [
+          "16 people",
+          "30 people"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} seats {v}.",
+        "{R} has seats for {v}.",
+        "{V} can sit in {r}.",
+        "Seated, {r} holds {v}."
+      ],
+      [
+        "{R} holds {v} standing.",
+        "{V} can stand in {r}.",
+        "For a standing reception, {r} fits {v}.",
+        "Standing, {r} has room for {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Travel cover",
+    "head": "Benefit",
+    "columns": [
+      "Maximum cover",
+      "Deductible"
+    ],
+    "rows": [
+      {
+        "label": "Lost luggage",
+        "phrase": "lost luggage",
+        "values": [
+          "$2,500",
+          "$100"
+        ]
+      },
+      {
+        "label": "Trip cancellation",
+        "phrase": "trip cancellation",
+        "values": [
+          "$6,000",
+          "$250"
+        ]
+      },
+      {
+        "label": "Medical care abroad",
+        "phrase": "medical care abroad",
+        "values": [
+          "$90,000",
+          "$300"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "The policy pays as much as {v} for {r}.",
+        "{R} is insured for up to {v}.",
+        "The maximum cover for {r} is {v}.",
+        "The insurer reimburses up to {v} for {r}."
+      ],
+      [
+        "The deductible for {r} is {v}.",
+        "You bear {v} of the cost of {r} yourself.",
+        "{V} of any claim for {r} is on you.",
+        "We deduct {v} from claims for {r}."
+      ]
+    ]
+  },
+  {
+    "title": "Flats to let",
+    "head": "Flat",
+    "columns": [
+      "Monthly rent",
+      "Bond"
+    ],
+    "rows": [
+      {
+        "label": "Harbour studio",
+        "phrase": "the Harbour studio",
+        "values": [
+          "£780",
+          "£1,560"
+        ]
+      },
+      {
+        "label": "Mill loft",
+        "phrase": "the Mill loft",
+        "values": [
+          "£1,150",
+          "£2,300"
+        ]
+      },
+      {
+        "label": "Garden flat",
+        "phrase": "the Garden flat",
+        "values": [
+          "£960",
+          "£1,900"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "The rent for {r} is {v} a month.",
+        "Tenants pay {v} a month for {r}.",
+        "{R} lets for {v} a month.",
+        "{R} costs {v} per month."
+      ],
+      [
+        "The bond for {r} is {v}.",
+        "Tenants leave {v} as a refundable deposit for {r}.",
+        "You put down {v} as security on {r}.",
+        "A bond of {v} applies to {r}."
+      ]
+    ]
+  },
+  {
+    "title": "Drone models",
+    "head": "Model",
+    "columns": [
+      "Weight",
+      "Maximum load"
+    ],
+    "rows": [
+      {
+        "label": "Skylark",
+        "phrase": "the Skylark",
+        "values": [
+          "1.8 kg",
+          "0.6 kg"
+        ]
+      },
+      {
+        "label": "Condor",
+        "phrase": "the Condor",
+        "values": [
+          "7.4 kg",
+          "3.2 kg"
+        ]
+      },
+      {
+        "label": "Swift",
+        "phrase": "the Swift",
+        "values": [
+          "0.9 kg",
+          "0.2 kg"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} weighs {v}.",
+        "The weight of {r} is {v}.",
+        "{R} has a mass of {v}.",
+        "At {v}, {r} is easy to transport."
+      ],
+      [
+        "{R} can lift {v}.",
+        "{R} carries up to {v}.",
+        "The maximum load of {r} is {v}.",
+        "{R} can transport {v} of cargo."
+      ]
+    ]
+  },
+  {
+    "title": "Gym memberships",
+    "head": "Membership",
+    "columns": [
+      "Monthly fee",
+      "Joining fee"
+    ],
+    "rows": [
+      {
+        "label": "Off-peak",
+        "phrase": "the off-peak membership",
+        "values": [
+          "€24",
+          "€15"
+        ]
+      },
+      {
+        "label": "Full",
+        "phrase": "the full membership",
+        "values": [
+          "€42",
+          "€30"
+        ]
+      },
+      {
+        "label": "Student",
+        "phrase": "the student membership",
+        "values": [
+          "€19",
+          "€5"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} costs {v} a month.",
+        "The monthly fee for {r} is {v}.",
+        "Members pay {v} every month for {r}.",
+        "{R} is billed at {v} monthly."
+      ],
+      [
+        "Joining costs {v} for {r}.",
+        "You pay {v} once to sign up for {r}.",
+        "The joining fee for {r} is {v}.",
+        "Signing up for {r} costs a one-time {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Appliances",
+    "head": "Appliance",
+    "columns": [
+      "Warranty",
+      "Repair time"
+    ],
+    "rows": [
+      {
+        "label": "Dishwasher",
+        "phrase": "the dishwasher",
+        "values": [
+          "36 months",
+          "2 weeks"
+        ]
+      },
+      {
+        "label": "Oven",
+        "phrase": "the oven",
+        "values": [
+          "24 months",
+          "1 week"
+        ]
+      },
+      {
+        "label": "Freezer",
+        "phrase": "the freezer",
+        "values": [
+          "60 months",
+          "3 weeks"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} comes with a warranty of {v}.",
+        "{R} is guaranteed for {v}.",
+        "The warranty on {r} lasts {v}.",
+        "{R} is under warranty for {v}."
+      ],
+      [
+        "Repairing {r} takes {v}.",
+        "A repair of {r} is done within {v}.",
+        "The repair time for {r} is {v}.",
+        "It takes {v} to fix {r}."
+      ]
+    ]
+  },
+  {
+    "title": "Fares",
+    "head": "Route",
+    "columns": [
+      "Single",
+      "Return"
+    ],
+    "rows": [
+      {
+        "label": "Ashford",
+        "phrase": "the trip to Ashford",
+        "values": [
+          "£14",
+          "£24"
+        ]
+      },
+      {
+        "label": "Belmont",
+        "phrase": "the trip to Belmont",
+        "values": [
+          "£9",
+          "£16"
+        ]
+      },
+      {
+        "label": "Crowley",
+        "phrase": "the trip to Crowley",
+        "values": [
+          "£21",
+          "£37"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "A single ticket for {r} costs {v}.",
+        "A one-way ticket for {r} is {v}.",
+        "The single fare for {r} is {v}.",
+        "One way, {r} costs {v}."
+      ],
+      [
+        "A return ticket for {r} costs {v}.",
+        "The return fare for {r} is {v}.",
+        "A round trip on {r} costs {v}.",
+        "There and back, {r} costs {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Sales by region",
+    "head": "Region",
+    "columns": [
+      "Target",
+      "Actual"
+    ],
+    "rows": [
+      {
+        "label": "North",
+        "phrase": "the North region",
+        "values": [
+          "$2.4 million",
+          "$2.1 million"
+        ]
+      },
+      {
+        "label": "South",
+        "phrase": "the South region",
+        "values": [
+          "$1.8 million",
+          "$1.9 million"
+        ]
+      },
+      {
+        "label": "Coast",
+        "phrase": "the Coast region",
+        "values": [
+          "$3.1 million",
+          "$3.6 million"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "The target for {r} was {v}.",
+        "{R} was supposed to sell {v}.",
+        "{R} aimed for {v}.",
+        "Planned sales in {r} were {v}."
+      ],
+      [
+        "{R} actually sold {v}.",
+        "Actual sales in {r} were {v}.",
+        "{R} achieved {v}.",
+        "{R} ended up with {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Results by year",
+    "head": "Division",
+    "columns": [
+      "Revenue",
+      "Profit"
+    ],
+    "rows": [
+      {
+        "label": "Paper",
+        "phrase": "the Paper division",
+        "values": [
+          "€54 million",
+          "€6 million"
+        ]
+      },
+      {
+        "label": "Glass",
+        "phrase": "the Glass division",
+        "values": [
+          "€38 million",
+          "€3 million"
+        ]
+      },
+      {
+        "label": "Metal",
+        "phrase": "the Metal division",
+        "values": [
+          "€71 million",
+          "€9 million"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} had revenue of {v}.",
+        "{R} turned over {v}.",
+        "Sales in {r} were {v}.",
+        "{R} took in {v}."
+      ],
+      [
+        "{R} made a profit of {v}.",
+        "{R} earned a profit of {v}.",
+        "The profit of {r} was {v}.",
+        "{R} was {v} in the black."
+      ]
+    ]
+  },
+  {
+    "title": "Garage prices",
+    "head": "Job",
+    "columns": [
+      "Parts",
+      "Labour"
+    ],
+    "rows": [
+      {
+        "label": "Brake pads",
+        "phrase": "new brake pads",
+        "values": [
+          "$85",
+          "$120"
+        ]
+      },
+      {
+        "label": "Exhaust",
+        "phrase": "a new exhaust",
+        "values": [
+          "$240",
+          "$150"
+        ]
+      },
+      {
+        "label": "Clutch",
+        "phrase": "a new clutch",
+        "values": [
+          "$310",
+          "$480"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "Parts for {r} cost {v}.",
+        "The parts for {r} come to {v}.",
+        "You pay {v} for the parts of {r}.",
+        "The components for {r} cost {v}."
+      ],
+      [
+        "Labour for {r} costs {v}.",
+        "The work on {r} costs {v}.",
+        "Fitting {r} costs {v} in labour.",
+        "The mechanic charges {v} for fitting {r}."
+      ]
+    ]
+  },
+  {
+    "title": "Freezer types",
+    "head": "Type",
+    "columns": [
+      "Lowest temperature",
+      "Highest temperature"
+    ],
+    "rows": [
+      {
+        "label": "Lab chest",
+        "phrase": "the lab chest",
+        "values": [
+          "-86 °C",
+          "-50 °C"
+        ]
+      },
+      {
+        "label": "Shop cabinet",
+        "phrase": "the shop cabinet",
+        "values": [
+          "-24 °C",
+          "-12 °C"
+        ]
+      },
+      {
+        "label": "Ice box",
+        "phrase": "the ice box",
+        "values": [
+          "-18 °C",
+          "-6 °C"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} cools down to {v}.",
+        "The lowest temperature of {r} is {v}.",
+        "{R} gets as cold as {v}.",
+        "The minimum temperature of {r} is {v}."
+      ],
+      [
+        "{R} never gets warmer than {v}.",
+        "The highest temperature of {r} is {v}.",
+        "The maximum temperature of {r} is {v}.",
+        "{R} warms up to {v} at most."
+      ]
+    ]
+  },
+  {
+    "title": "Car parks",
+    "head": "Car park",
+    "columns": [
+      "Hourly rate",
+      "Lost ticket"
+    ],
+    "rows": [
+      {
+        "label": "Station",
+        "phrase": "the Station car park",
+        "values": [
+          "£2.40",
+          "£18"
+        ]
+      },
+      {
+        "label": "Harbour",
+        "phrase": "the Harbour car park",
+        "values": [
+          "£3.10",
+          "£22"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "Parking at {r} costs {v} an hour.",
+        "You pay {v} per hour at {r}.",
+        "An hour at {r} is {v}."
+      ],
+      [
+        "Losing your ticket at {r} costs {v}.",
+        "If you lose the ticket at {r}, you pay {v}.",
+        "A lost ticket at {r} costs {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Loans",
+    "head": "Loan",
+    "columns": [
+      "Minimum amount",
+      "Maximum amount"
+    ],
+    "rows": [
+      {
+        "label": "Car loan",
+        "phrase": "a car loan",
+        "values": [
+          "€3,000",
+          "€40,000"
+        ]
+      },
+      {
+        "label": "Home loan",
+        "phrase": "a home loan",
+        "values": [
+          "€25,000",
+          "€500,000"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "You can borrow from {v} with {r}.",
+        "{R} starts at {v}.",
+        "You must borrow at least {v} with {r}."
+      ],
+      [
+        "You can borrow up to {v} with {r}.",
+        "{R} is capped at {v}.",
+        "With {r}, you can borrow {v} at most."
+      ]
+    ]
+  },
+  {
+    "title": "Ferry timetable",
+    "head": "Ferry",
+    "columns": [
+      "Crossing time",
+      "Check-in"
+    ],
+    "rows": [
+      {
+        "label": "Holm",
+        "phrase": "the Holm ferry",
+        "values": [
+          "90 minutes",
+          "45 minutes"
+        ]
+      },
+      {
+        "label": "Vik",
+        "phrase": "the Vik ferry",
+        "values": [
+          "35 minutes",
+          "20 minutes"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} takes {v}.",
+        "The crossing on {r} lasts {v}.",
+        "{R} needs {v} to cross."
+      ],
+      [
+        "You have to check in {v} before {r} leaves.",
+        "Be there {v} before {r} departs.",
+        "Check-in for {r} closes {v} before departure."
+      ]
+    ]
+  },
+  {
+    "title": "Swimming pool",
+    "head": "Pool",
+    "columns": [
+      "Length",
+      "Depth"
+    ],
+    "rows": [
+      {
+        "label": "Sports pool",
+        "phrase": "the sports pool",
+        "values": [
+          "50 m",
+          "2.2 m"
+        ]
+      },
+      {
+        "label": "Teaching pool",
+        "phrase": "the teaching pool",
+        "values": [
+          "12 m",
+          "0.9 m"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} is {v} long.",
+        "{R} measures {v} from end to end.",
+        "The length of {r} is {v}."
+      ],
+      [
+        "{R} is {v} deep.",
+        "The water in {r} is {v} deep.",
+        "The depth of {r} is {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Pay by job",
+    "head": "Job",
+    "columns": [
+      "Salary",
+      "Bonus"
+    ],
+    "rows": [
+      {
+        "label": "Nurse",
+        "phrase": "a nurse",
+        "values": [
+          "$71,000",
+          "$2,500"
+        ]
+      },
+      {
+        "label": "Cook",
+        "phrase": "a cook",
+        "values": [
+          "$44,000",
+          "$1,200"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} earns {v} a year.",
+        "The salary of {r} is {v}.",
+        "{R} is paid {v}."
+      ],
+      [
+        "{R} gets a bonus of {v}.",
+        "{R} can receive {v} on top of the salary.",
+        "The bonus for {r} is {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Recipes",
+    "head": "Dish",
+    "columns": [
+      "Preparation",
+      "Cooking"
+    ],
+    "rows": [
+      {
+        "label": "Lasagne",
+        "phrase": "the lasagne",
+        "values": [
+          "40 minutes",
+          "55 minutes"
+        ]
+      },
+      {
+        "label": "Fish pie",
+        "phrase": "the fish pie",
+        "values": [
+          "25 minutes",
+          "35 minutes"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "Preparing {r} takes {v}.",
+        "{R} needs {v} of preparation.",
+        "It takes {v} to prepare {r}."
+      ],
+      [
+        "{R} cooks for {v}.",
+        "{R} bakes for {v}.",
+        "{R} is in the oven for {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Water use",
+    "head": "Area",
+    "columns": [
+      "Households",
+      "Industry"
+    ],
+    "rows": [
+      {
+        "label": "Upper valley",
+        "phrase": "the upper valley",
+        "values": [
+          "3.1 million litres",
+          "5.4 million litres"
+        ]
+      },
+      {
+        "label": "Lower valley",
+        "phrase": "the lower valley",
+        "values": [
+          "6.2 million litres",
+          "1.7 million litres"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "Households in {r} used {v}.",
+        "Homes in {r} used {v}.",
+        "Private use in {r} came to {v}."
+      ],
+      [
+        "Industry in {r} used {v}.",
+        "Factories in {r} used {v}.",
+        "Industrial use in {r} came to {v}."
+      ]
+    ]
+  },
+  {
+    "title": "E-bikes",
+    "head": "Model",
+    "columns": [
+      "Range",
+      "Charging time"
+    ],
+    "rows": [
+      {
+        "label": "Trail 5",
+        "phrase": "the Trail 5",
+        "values": [
+          "110 km",
+          "5 hours"
+        ]
+      },
+      {
+        "label": "Metro",
+        "phrase": "the Metro",
+        "values": [
+          "70 km",
+          "3 hours"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} goes {v} on one charge.",
+        "The range of {r} is {v}.",
+        "{R} covers {v} before it needs charging."
+      ],
+      [
+        "Charging {r} takes {v}.",
+        "{R} is full after {v}.",
+        "The battery of {r} charges in {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Exam results",
+    "head": "Subject",
+    "columns": [
+      "Passed",
+      "Failed"
+    ],
+    "rows": [
+      {
+        "label": "Biology",
+        "phrase": "Biology",
+        "values": [
+          "84 students",
+          "16 students"
+        ]
+      },
+      {
+        "label": "History",
+        "phrase": "History",
+        "values": [
+          "61 students",
+          "9 students"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{V} passed {r}.",
+        "{V} were successful in {r}.",
+        "In {r}, {v} passed."
+      ],
+      [
+        "{V} failed {r}.",
+        "{V} didn't pass {r}.",
+        "In {r}, {v} failed."
+      ]
+    ]
+  },
+  {
+    "title": "Internet tariffs",
+    "head": "Tariff",
+    "columns": [
+      "Download",
+      "Upload"
+    ],
+    "rows": [
+      {
+        "label": "Home 100",
+        "phrase": "the Home 100 tariff",
+        "values": [
+          "100 Mbps",
+          "40 Mbps"
+        ]
+      },
+      {
+        "label": "Home 500",
+        "phrase": "the Home 500 tariff",
+        "values": [
+          "500 Mbps",
+          "120 Mbps"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} downloads at {v}.",
+        "The download speed of {r} is {v}.",
+        "With {r}, you download at up to {v}."
+      ],
+      [
+        "{R} uploads at {v}.",
+        "The upload speed of {r} is {v}.",
+        "With {r}, you can send files at {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Hotel prices",
+    "head": "Room",
+    "columns": [
+      "Per night",
+      "Breakfast"
+    ],
+    "rows": [
+      {
+        "label": "Double room",
+        "phrase": "the double room",
+        "values": [
+          "€95",
+          "€14"
+        ]
+      },
+      {
+        "label": "Suite",
+        "phrase": "the suite",
+        "values": [
+          "€180",
+          "€19"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} costs {v} a night.",
+        "You pay {v} per night for {r}.",
+        "A night in {r} costs {v}."
+      ],
+      [
+        "Breakfast with {r} costs {v}.",
+        "Guests in {r} pay {v} for breakfast.",
+        "For {r}, breakfast is {v}."
+      ]
+    ]
+  },
+  {
+    "title": "Licences",
+    "head": "Edition",
+    "columns": [
+      "First year",
+      "Renewal"
+    ],
+    "rows": [
+      {
+        "label": "Team",
+        "phrase": "the Team edition",
+        "values": [
+          "$490",
+          "$350"
+        ]
+      },
+      {
+        "label": "Studio",
+        "phrase": "the Studio edition",
+        "values": [
+          "$1,250",
+          "$900"
+        ]
+      }
+    ],
+    "say": [
+      [
+        "{R} costs {v} in the first year.",
+        "You pay {v} for {r} in year one.",
+        "The first year of {r} costs {v}."
+      ],
+      [
+        "Renewing {r} costs {v}.",
+        "{R} is renewed for {v}.",
+        "After the first year, {r} costs {v}."
+      ]
+    ]
+  }
+]

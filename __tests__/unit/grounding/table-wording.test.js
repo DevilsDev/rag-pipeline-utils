@@ -136,10 +136,108 @@ describe("a table in thousands", () => {
     });
   });
 
+  test("a year in the title is no unit", async () => {
+    const source = table(
+      "Budget by agency for the year ended June 30, 2004 (dollars in thousands)",
+    ).replace("$210", "210");
+    expect(
+      await grounded(source, "The travel budget of Roads is $210,000."),
+    ).toBe(true);
+    expect(
+      await grounded(source, "The travel budget of Parks is $210,000."),
+    ).toBe(false);
+  });
+
+  test("in the header, in dollars of a year", async () => {
+    const source =
+      "| Fiscal year | Aid in billions of constant 2004 $s |\n| --- | --- |\n| 1956 | $30.59 |\n| 1957 | $29.53 |";
+    const answer = (amount) =>
+      `In 1956, aid came to ${amount} billion in constant 2004 dollars.`;
+    expect(await grounded(source, answer("$30.59"))).toBe(true);
+    expect(await grounded(source, answer("$29.53"))).toBe(false);
+  });
+
   test("only where the table says so", async () => {
     const source = table("Budget by agency, seen by thousands of visitors");
     expect(
       await grounded(source, "The travel budget of Roads is $210,000."),
     ).toBe(false);
+  });
+});
+
+describe("an amount from the column that a claim isn't about", () => {
+  const table = (head, ...rows) =>
+    [head, "| --- | --- | --- |", ...rows].join("\n");
+  const TREATMENTS = table(
+    "| Treatment | Yearly limit | Excess |",
+    "| Dental care | €300 | €45 |",
+    "| Surgery | €4,000 | €250 |",
+  );
+  const PLANS = table(
+    "| Plan | Monthly price | Joining fee |",
+    "| Full | €42 | €30 |",
+    "| Student | €19 | €5 |",
+  );
+  const DRONES = table(
+    "| Model | Weight | Maximum load |",
+    "| Skylark | 1.8 kg | 0.6 kg |",
+    "| Condor | 7.4 kg | 3.2 kg |",
+  );
+  const FREEZERS = table(
+    "| Type | Lowest temperature | Highest temperature |",
+    "| Lab chest | -86 °C | -50 °C |",
+    "| Ice box | -18 °C | -6 °C |",
+  );
+  const SALES = table(
+    "| Region | Target | Actual |",
+    "| North | $2.4 million | $2.1 million |",
+    "| South | $1.8 million | $1.9 million |",
+  );
+  // The same on its side: a column per policy
+  const ON_ITS_SIDE =
+    "| | Basic | Plus |\n| --- | --- | --- |\n| Yearly limit | €300 | €850 |\n| Excess | €45 | €20 |";
+
+  test.each([
+    [
+      TREATMENTS,
+      "You can claim at most {} a year for surgery.",
+      "€4,000",
+      "€250",
+    ],
+    [
+      TREATMENTS,
+      "For dental care, you pay the first {} yourself.",
+      "€45",
+      "€300",
+    ],
+    [PLANS, "The Full plan costs {} a month.", "€42", "€30"],
+    [PLANS, "You pay {} once to sign up for the Student plan.", "€5", "€19"],
+    [DRONES, "The Condor weighs {}.", "7.4 kg", "3.2 kg"],
+    [DRONES, "The Skylark can lift {}.", "0.6 kg", "1.8 kg"],
+    [FREEZERS, "The lab chest cools down to {}.", "-86 °C", "-50 °C"],
+    [SALES, "The North region aimed for {}.", "$2.4 million", "$2.1 million"],
+    [
+      SALES,
+      "The South region ended up with {}.",
+      "$1.9 million",
+      "$1.8 million",
+    ],
+    [ON_ITS_SIDE, "The Plus policy pays up to {} a year.", "€850", "€20"],
+    [ON_ITS_SIDE, "The Basic policy has an excess of {}.", "€45", "€300"],
+  ])("%#: %s %s", async (source, answer, right, wrong) => {
+    expect(await grounded(source, answer.replace("{}", right))).toBe(true);
+    expect(await grounded(source, answer.replace("{}", wrong))).toBe(false);
+  });
+
+  test.each([
+    [TREATMENTS, "You pay €45 of each dental care bill."],
+    [PLANS, "The Student plan costs €19, plus the joining fee."],
+    [PLANS, "The Full plan costs €42 a month, plus the joining fee."],
+    [
+      SALES,
+      "The North region was meant to sell more, but reached $2.1 million.",
+    ],
+  ])("%#: a right answer that hints at both: %s %s", async (source, answer) => {
+    expect(await grounded(source, answer)).toBe(true);
   });
 });
