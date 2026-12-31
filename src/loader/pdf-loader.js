@@ -2,15 +2,15 @@
  * Loader for PDF (.pdf) documents
  */
 
-const fs = require('fs/promises');
-const path = require('path');
-const { missingPeer } = require('../utils/optional-peer');
-const { inspectPages, closePdf } = require('./pdf-page-content');
-const { textWithTables } = require('./pdf-tables');
+const fs = require("fs/promises");
+const path = require("path");
+const { missingPeer } = require("../utils/optional-peer");
+const { inspectPages, closePdf } = require("./pdf-page-content");
+const { textWithTables } = require("./pdf-tables");
 
 const UNPDF_HINT =
-  'PDFLoader: loading .pdf files needs unpdf, an optional peer dependency. ' +
-  'Run `npm install unpdf` in your project.';
+  "PDFLoader: loading .pdf files needs unpdf, an optional peer dependency. " +
+  "Run `npm install unpdf` in your project.";
 
 const MAX_LEN = 1_000_000;
 
@@ -24,9 +24,9 @@ const MIN_BODY_CHARS = 50;
 // and loads when a PDF is read, not on import.
 async function importUnpdf() {
   try {
-    return await import('unpdf');
+    return await import("unpdf");
   } catch (error) {
-    throw missingPeer(error, 'unpdf', UNPDF_HINT);
+    throw missingPeer(error, "unpdf", UNPDF_HINT);
   }
 }
 
@@ -47,7 +47,7 @@ function readError(filePath, page, error) {
   return wrapped;
 }
 
-const collapse = (text) => text.replace(/\s+/g, ' ').trim();
+const collapse = (text) => text.replace(/\s+/g, " ").trim();
 
 /** The characters of a page's text that are not in its header or footer. */
 function bodyChars(items, page) {
@@ -73,7 +73,7 @@ async function readPage(pdf, pageNumber, before) {
   const content = await page.getTextContent();
   const items = content.items.filter((item) => item.str != null);
   const text = collapse(
-    items.map((item) => item.str + (item.hasEOL ? '\n' : '')).join(''),
+    items.map((item) => item.str + (item.hasEOL ? "\n" : "")).join(""),
   );
   return {
     text,
@@ -114,7 +114,7 @@ class PDFLoader {
    * @param {string} filePath - Path to .pdf file
    * @returns {Promise<Array<{ metadata: { page: number, chars: number, noText?: true, blank?: true, likelyScan?: true, textOnly?: true, truncated?: true, cut?: number }, text: string, chunk(): string[] }>>}
    *   One entry per page, pages counted from 1. `text` is all of the page's
- *   text, whitespace collapsed, also past the character cap
+   *   text, whitespace collapsed, also past the character cap
    * @throws {Error} code MISSING_DEPENDENCY when the optional `unpdf` peer
    *   dependency is not installed; otherwise an error whose message names
    *   the file, and the page when one page failed (`error.file`,
@@ -187,7 +187,7 @@ class PDFLoader {
    * @returns {string[]}
    */
   _chunkTables(markdown, maxLen = 500) {
-    const { chunkMarkdown } = require('../chunking/strategies/markdown');
+    const { chunkMarkdown } = require("../chunking/strategies/markdown");
     return chunkMarkdown(markdown, { chunkSize: maxLen }).map((c) => c.text);
   }
 
@@ -199,8 +199,8 @@ class PDFLoader {
    */
   _chunkText(input, maxLen = 500) {
     if (!input || !String(input).trim()) return [];
-    const { ChunkingEngine } = require('../chunking/chunking-engine');
-    const engine = new ChunkingEngine({ strategy: 'sentence', maxLen });
+    const { ChunkingEngine } = require("../chunking/chunking-engine");
+    const engine = new ChunkingEngine({ strategy: "sentence", maxLen });
     return engine.chunk(input);
   }
 }
