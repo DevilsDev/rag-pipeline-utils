@@ -33,14 +33,21 @@ page.
 - **An amount is tied to its column, also when the answer words it another
   way.** "Theft is covered up to 50 euros" is unsupported when 50 euros is the
   excess and the limit is 500, and so is "The Condor weighs 3.2 kg", its
-  maximum load, or "The double room costs $25", its resort fee. This covers common kinds of columns, such as limits, prices,
-  deposits, weights, times, budgets and results.
+  maximum load, or "The double room costs $25", its resort fee. This
+  covers common kinds of columns, such as limits, prices, deposits, weights,
+  times, budgets and results.
 - **Rows that only a code, a group or a sign tells apart**: an amount of
   "AHU#2" for "AHU#1", of station 5 for station 4, of the "Morning" rows for
   the afternoon, or 65 where the table says -65, is unsupported.
 - **Tables "in thousands" or "in millions"**: "$210,000" is no longer flagged
   when the table says 210 and its title "dollars in thousands", "($000)" or
   "(USD thousand)", and "4.3 million tons" when the title says "(1,000 tons)".
+  The scale can also stand on a line of its own between the title and the table.
+- **"The documents don't say" is unsupported when a table does say it**, also
+  for a row with a size in its name ("a price for two weeks"), a year, or
+  another word for the column ("how much it weighs").
+- **A code column before the names of the rows** no longer hides the names, so
+  an amount from another row is unsupported there too.
 
 ## [4.7.2] - 2026-12-31
 

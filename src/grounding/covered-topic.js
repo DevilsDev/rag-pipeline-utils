@@ -8,7 +8,8 @@
 const { extractNumbers, tokenize, STOPWORDS } = require('../evaluate/scoring');
 const { root, stem, UNIT_WORDS, numberOf } = require('./claim-words');
 const { compareStatements, indexOf, unnamed } = require('./compare-statements');
-const { GENERIC, plain } = require('./statements');
+const { GENERIC, plain, amountsIn, wordsOf } = require('./statements');
+const { isMainPrice, isOtherKind } = require('./cell-kinds');
 const {
   answeredBy,
   clausesIn,
@@ -205,6 +206,16 @@ const MATTERS = new Set([
   ...'refund compensate offer grant exclude free'.split(' ').map(root),
 ]);
 const FREE = root('free');
+const WEIGH = root('weigh');
+const WEIGHT = root('weight');
+// Verbs for what a table only gives as an amount, and nouns for its rows
+const GIVEN = new Set(
+  'spend spent give gave given send sent sending total parcel package trip journey'
+    .split(' ')
+    .map(root),
+);
+const WHAT_WAS = /^\s*what\s+(?!happen)/i;
+const ONE = /\bone\s+(?=(?:minute|hour|day|night|week|month|year)\b)/gi;
 const MONEY = new Set(['euro', 'dollar', 'pound', 'cent', 'chf']);
 
 // Words that say what kind of answer is missing, not on what
@@ -397,7 +408,10 @@ function sourcesAnswer(sentence, sources, question) {
     !/\bwhat\s+happens\b/i.test(sentence) &&
     mentioned(topic, sources);
   if (verbatim) return verbatim;
-  if (extractNumbers(plain(topic)).values.length > 0) return null;
+  // "…a price for two weeks", which only a row called "Two weeks" can hold
+  const numbers = extractNumbers(plain(topic)).values.length;
+  const sized = numbers > 0 ? sizesIn(topic) : [];
+  if (sized.length !== numbers) return null;
   const { all, vocabulary } = indexOf(sources);
   let asks = (ASKS.find(([, pattern]) => pattern.test(topic)) || [null])[0];
   const plainer = named.filter(
@@ -427,13 +441,28 @@ function sourcesAnswer(sentence, sources, question) {
     return null;
   }
   const words = [...new Set([...named, ...policy])];
-  const main = words.filter((w) => !GENERIC.has(w) && !unnamed(w, vocabulary));
+  const main = words
+    // "how much it weighs", for a column called "Weight"
+    .map((w) =>
+      w === WEIGH && !vocabulary.has(w) && vocabulary.has(WEIGHT) ? WEIGHT : w,
+    )
+    .filter(
+      (w) =>
+        !GENERIC.has(w) &&
+        !unnamed(w, vocabulary) &&
+        // The "kg" of "up to 5 kg"
+        !sized.some((size) => size.endsWith(` ${w}`)) &&
+        // "how much Defense spent on foreign aid"
+        (vocabulary.has(w) || !GIVEN.has(w)),
+    );
   // "…whether members are paid", "…refunds for season tickets"
   const verbs = words.filter((w) => MATTERS.has(w));
   if (main.length === 0) return null;
   // "…how to store the tablets", when they say "Store the tablets…"
   const howTo = /\bhow\s+to\s+(\p{L}+)/iu.exec(topic);
-  if (asks === 'open' && !howTo) return null;
+  // "…what Defense gave in 2003" asks for the one cell with that row and column
+  const oneCell = asks === 'open' && WHAT_WAS.test(topic);
+  if (asks === 'open' && !howTo && !oneCell) return null;
   const whether = /\b(?:whether|if)\b/i.test(topic);
   if (whether && words.length < 2) return null;
 
@@ -453,9 +482,24 @@ function sourcesAnswer(sentence, sources, question) {
         (s.cell || LABELLED.test(plain(s.text))) &&
         s.amount.unit === labelled[0].amount.unit,
     );
+  const single = sized.length > 0 ? [] : sizesIn(topic.replace(ONE, '1 '));
   const many = /\bhow\s+many\b|\bnumber\s+of\b/i.test(topic);
   for (const { statement } of all) {
     if (!holds(statement)) continue;
+    if (sized.length > 0 && !isRowOf(statement, sized, cost, named)) continue;
+    if (oneCell && !isCellOf(statement, main)) continue;
+    if (statement.cell && statement.header) {
+      // "…for one week", for the rows "1 day" and "2 days"
+      if (single.length > 0 && !isUnsizedOr(statement.label, single)) continue;
+      // "…what the premium costs", for "Excess"
+      if (
+        cost &&
+        isOtherKind(statement.header) &&
+        !wordsOf(plain(statement.header)).every((w) => named.includes(w))
+      ) {
+        continue;
+      }
+    }
     // A sentence that names somebody is read by answeredBy
     if (
       asks === 'who' &&
@@ -496,7 +540,7 @@ function sourcesAnswer(sentence, sources, question) {
     const own = new Set([...statement.own].map(loose));
     const mentioned =
       statement.amount !== null &&
-      ((asks === null && !whether) || underHeading);
+      ((asks === null && !whether) || underHeading || sized.length > 0);
     if (!mentioned && !looseWords.some((w) => own.has(w))) continue;
     // "The Basic policy doesn't cover storm damage" is what they say
     if (policy.length > 0 && statement.negated) {
@@ -541,6 +585,44 @@ function sourcesAnswer(sentence, sources, question) {
     return statement.text;
   }
   return null;
+}
+
+/** "2 week" for "two weeks" */
+function sizesIn(text) {
+  return amountsIn(plain(text))
+    .filter(({ value }) => value !== null)
+    .map(({ value, unit }) => `${value} ${unit}`);
+}
+
+/** Whether a row is called by these sizes, or by none at all. */
+function isUnsizedOr(label, sizes) {
+  const own = sizesIn(String(label || ''));
+  return own.length === 0 || own.every((size) => sizes.includes(size));
+}
+
+/** Whether a table cell is the one whose row and column are both named. */
+function isCellOf({ cell, label, header, amount }, words) {
+  if (!cell || !label || !header || amount === null) return false;
+  const inBoth = [label, header].map((name) => wordsOf(plain(name)));
+  return inBoth.every(
+    (own) => own.length > 0 && own.every((w) => words.includes(w)),
+  );
+}
+
+/**
+ * Whether a table cell is in the row of just these sizes and, where a price
+ * is asked for, holds one: not the deposit beside it.
+ */
+function isRowOf({ cell, label, header }, sizes, cost, named) {
+  if (!cell || !label || !header) return false;
+  const own = sizesIn(label);
+  return (
+    own.length === sizes.length &&
+    own.every((size) => sizes.includes(size)) &&
+    (!cost ||
+      isMainPrice(header) ||
+      wordsOf(plain(header)).every((w) => named.includes(w)))
+  );
 }
 
 // "lost property", not "the price of a towel"

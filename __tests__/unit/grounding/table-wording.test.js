@@ -350,3 +350,66 @@ test("a table that counts things in thousands", async () => {
   expect(await grounded(source, say("4,300,000"))).toBe(true);
   expect(await grounded(source, say("1.41 million"))).toBe(false);
 });
+
+describe("a scale on a line of its own, below the title", () => {
+  const table =
+    "| Agency | 2003 | 2004 |\n| --- | --- | --- |\n| Defense | 3,900 | 4,300 |\n| Labor | 210 | 305 |";
+  const say = (n) => `In 2004, Defense spent $${n} million on foreign aid.`;
+
+  test.each([
+    "# Foreign aid by agency, fiscal years 2003-2005\n\nAmounts in millions of dollars (unaudited)",
+    "Table 12. Foreign aid by agency\n\nFigures in millions of US dollars (see note 1)",
+    "What the agencies spent on foreign aid\nValues are in millions of dollars (rounded)",
+    "What the agencies spent on foreign aid\n\nBudget authority in millions of dollars (discretionary)",
+  ])("%j", async (above) => {
+    expect(await grounded(`${above}\n\n${table}`, say("4,300"))).toBe(true);
+    expect(await grounded(`${above}\n\n${table}`, say("305"))).toBe(false);
+  });
+});
+
+test("a code column before the names of the rows", async () => {
+  const source =
+    "| | Description | 2002 | 2003 |\n| --- | --- | --- | --- |\n| Oilseeds 1206 | SUNFLOWER SEEDS | 85,715 | 291,965 |\n| 1205 | RAPE SEEDS | 19,665 | 25,961 |\n| 1201 | 1201 SOYBEANS | 83 | 1,076 |";
+  const say = (n) =>
+    `In 2002, exports of sunflower seeds were ${n} metric tons.`;
+  expect(await grounded(source, say("85,715"))).toBe(true);
+  expect(await grounded(source, say("19,665"))).toBe(false);
+});
+
+describe("what the documents don't say, about a table", () => {
+  const HALLS =
+    "# Room hire\n\n| Hours | Small hall | Large hall |\n| --- | --- | --- |\n| 2 hours | $40 | $75 |\n| 4 hours | $70 | $130 |\n| 1 day | $120 | $220 |";
+  const BIKES =
+    "# Touring bikes\n\n| Hire period | Price | Deposit |\n| --- | --- | --- |\n| One day | $31 | $50 |\n| Two weeks | $149 | $210 |";
+  const DEPOSITS =
+    "# Touring bikes\n\n| Hire period | Deposit |\n| --- | --- |\n| One day | $50 |\n| Two weeks | $210 |";
+  const AID =
+    "# Foreign aid by agency, in millions of dollars\n\n| Agency | 2003 | 2004 |\n| --- | --- | --- |\n| Defense | 4,100 | 4,300 |\n| Labor | 290 | 305 |";
+  const TENTS =
+    "# Tents\n\n| Tent | Weight | Price |\n| --- | --- | --- |\n| Lyra 2 | 2.1 kg | $240 |\n| Corvus 3 | 3.4 kg | $310 |";
+
+  test.each([
+    [BIKES, "give a price for hiring a touring bike for two weeks", false],
+    [BIKES, "give a price for hiring a touring bike for three weeks", true],
+    [DEPOSITS, "give a price for hiring a touring bike for two weeks", true],
+    [HALLS, "say what the small hall costs for two hours", false],
+    [HALLS, "say what the small hall costs for three hours", true],
+    [HALLS, "say what the large hall costs for one day", false],
+    [HALLS, "say what the large hall costs for one week", true],
+    [HALLS, "give the deposit for the large hall for 4 hours", true],
+    [AID, "say how much Defense spent on foreign aid in 2004", false],
+    [AID, "say what Labor spent on foreign aid in 2003", false],
+    [AID, "say how much Defense spent on foreign aid in 2009", true],
+    [AID, "say what Defense spent on roads in 2004", true],
+    [TENTS, "say how much the Lyra 2 weighs", false],
+    [TENTS, "say how high the Lyra 2 is", true],
+  ])("%j: %s", async (source, gap, right) => {
+    const { grounded: passes } = await checkAnswer({
+      answer: `The documents don't ${gap}.`,
+      sources: [source],
+      allowAbstention: true,
+      evaluate: false,
+    });
+    expect(passes).toBe(right);
+  });
+});

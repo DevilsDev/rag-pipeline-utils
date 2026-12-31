@@ -1570,6 +1570,23 @@ function namesIn(lead) {
   return wordsOf(names.join(' '));
 }
 
+/** What the lines right above a table say of all of it. */
+function leadWords(lead) {
+  const lines = lead.split('\n').filter((line) => !isScaleLine(line));
+  // A title: with a scale or a bracket below it, or "Table 12. …"
+  const titled = lead.includes('\n');
+  return lines.flatMap((line) =>
+    titled || CAPTION.test(line.replace(/[*_]{2,}/g, ''))
+      ? wordsOf(plain(line))
+      : namesIn(line),
+  );
+}
+
+/** "1201 Soybeans": a name behind its code, not an amount of anything. */
+const isCodedName = (cell) =>
+  /^\s*\d{4,}\s+\p{L}{3}[\p{L}\s,()'’-]*$/u.test(cell) &&
+  amountsIn(cellText(cell)).every((a) => a.unit === null || a.counted);
+
 /**
  * The statements of a table: each cell that isn't a name, with its row's
  * names and its column's header.
@@ -1590,11 +1607,16 @@ function tableStatements(rows, headings, lead = '') {
   const unnamedRow =
     body.length === 1 && header.length > 1 && body[0].every((c) => holds(c));
   for (let c = 0; c < columns; c++) {
+    const plainNames = body.filter(
+      (r) => /\p{L}{3}/u.test(r[c] || '') && !holds(r[c]),
+    ).length;
     names[c] =
       (c === 0 && !unnamedRow) ||
       !body.some(
         (r) =>
-          holds(r[c] || '') ||
+          (holds(r[c] || '') &&
+            // "1201 SOYBEANS", beside "SUNFLOWER SEEDS"
+            !(plainNames * 2 >= body.length && isCodedName(r[c]))) ||
           (r[c] && (CELL_NO.test(r[c]) || /^(?:yes|✓|✔)$/i.test(r[c]))),
       );
   }
@@ -1607,7 +1629,7 @@ function tableStatements(rows, headings, lead = '') {
   );
   const inherited = [
     ...headings.flatMap((h) => wordsOf(plain(h))),
-    ...namesIn(lead).filter((word) => !inside.has(word)),
+    ...leadWords(lead).filter((word) => !inside.has(word)),
   ];
   // "(in US$ 000s) Country" can stand over the names too
   const caption = [header[0] || '', lead, ...headings].join('\n');
@@ -1785,16 +1807,35 @@ function clausesOf(sentence) {
 
 // "the year ended June 30, 2004"
 const DATE =
-  /\b(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:,\s*\d{4})?\b|\b\d{1,2}\s+(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\b/gi;
+  /\b(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:,\s*\d{4})?\b|\b\d{1,2}\s+(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\b|\b(?:19|20)\d\d\s*[-–/]\s*(?:(?:19|20)\d\d|\d\d)\b/gi;
 /** A paragraph of one sentence without amounts, which can name a table. */
 function leadOf(block) {
   const text = block.join(' ').trim();
+  // "Table 12. Outlays by agency" is one sentence
+  const named = text.replace(/[*_]{2,}/g, '').replace(CAPTION, '');
   return wordCount(text) <= 45 &&
     !LIST_MARK.test(block[0]) &&
-    splitSentences(text).length === 1 &&
-    amountsIn(plain(text.replace(DATE, ' ').replace(SCALE, ' '))).length === 0
+    splitSentences(named).length === 1 &&
+    (scaleOf(text) !== null ||
+      amountsIn(plain(named.replace(DATE, ' '))).length === 0)
     ? text
     : '';
+}
+
+/** "Amounts in millions of dollars (unaudited)", between title and table. */
+function isScaleLine(line) {
+  const text = plain(line)
+    .replace(/^#+\s*/, '')
+    .trim();
+  return (
+    wordCount(text) <= 14 &&
+    !LIST_MARK.test(line) &&
+    /^[([]?\s*(?:(?:all|the|dollar|budget)\s+)*(?:amounts?|figures?|values?|numbers?|data|dollars?|euros?|pounds?|expressed|stated|shown|in|thousands?|millions?|billions?|[$€£])(?![\p{L}\d])/iu.test(
+      text,
+    ) &&
+    scaleOf(text) !== null &&
+    amountsIn(text.replace(SCALE, ' ').replace(/\([^)]*\)/g, ' ')).length === 0
+  );
 }
 
 // A sentence that is only a name: "Crew shifts."
@@ -2185,7 +2226,13 @@ function readStatements(text, titles = []) {
     if (paragraph.length === 0) return;
     const block = paragraph;
     paragraph = [];
-    lead = leadOf(block);
+    const scaled = block.length > 1 && isScaleLine(block.at(-1));
+    const own = scaled
+      ? `${leadOf(block.slice(0, -1))}\n${block.at(-1)}`
+      : leadOf(block);
+    // "(unaudited)" on a line of its own, below the title or the scale
+    const adds = scaleOf(own) !== null || /^[([].{1,60}[)\]]$/.test(own);
+    lead = lead && adds ? `${lead}\n${own}` : own;
     // "Theft: 500 euros" on one line, "**Fire:** 700 euros" on the next
     const keyed = block.filter((l) => KEYED.test(l)).length;
     const units = [];
@@ -2276,6 +2323,10 @@ function readStatements(text, titles = []) {
         i = flat.end - 1;
         continue;
       }
+    }
+    if (paragraph.length === 0 && isScaleLine(line)) {
+      lead = lead ? `${lead}\n${line}` : line;
+      continue;
     }
     const heading = headingOf(
       line,

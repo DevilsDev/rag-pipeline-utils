@@ -495,4 +495,10 @@ function saysHeader(claim, cell, other) {
   return own > fit(other.header, text, words, common, shared);
 }
 
-module.exports = { cellSaid, saysHeader };
+/** Whether a header names another kind of amount than a price: "Excess". */
+const isOtherKind = (header) => {
+  const kinds = kindsOf(header);
+  return kinds.length > 0 && !kinds.some((k) => k[2] || PERIODS.includes(k));
+};
+
+module.exports = { cellSaid, saysHeader, isMainPrice, isOtherKind };
