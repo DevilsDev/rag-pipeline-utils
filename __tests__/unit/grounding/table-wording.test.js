@@ -413,3 +413,91 @@ describe("what the documents don't say, about a table", () => {
     expect(passes).toBe(right);
   });
 });
+
+test.each([
+  "## Values in millions of dollars (net): foreign aid by agency",
+  "Congress passes a budget. It has thirteen parts.\nForeign aid by agency, 2003-2004\nOutlays in millions of dollars (net)",
+])("a scale beside the title: %j", async (above) => {
+  const source = `${above}\n\n| | 2003 | 2004 |\n| --- | --- | --- |\n| Defense | 3,900 | 4,300 |\n| Labor | 210 | 305 |`;
+  const say = (n) => `Foreign aid by Labor was $${n} million in 2004.`;
+  expect(await grounded(source, say("305"))).toBe(true);
+  expect(await grounded(source, say("4,300"))).toBe(false);
+});
+
+describe("rows named by a date and a time", () => {
+  test.each([
+    [
+      "in two columns",
+      "| Date | Time | Temperature (°C) |\n| --- | --- | --- |\n| 8/14/2003 | 0830 | 12.4 |\n| 8/14/2003 | 1415 | 15.1 |\n| 8/15/2003 | 0830 | 11.8 |",
+    ],
+    [
+      "with the date written once",
+      "| Date | Time | Temperature (°C) |\n| --- | --- | --- |\n| 14 Aug 2003 | 8:30 | 12.4 |\n| | 14:15 | 15.1 |\n| 15 Aug 2003 | 8:30 | 11.8 |",
+    ],
+    [
+      "in one column",
+      "| Sample | Temperature (°C) |\n| --- | --- |\n| 2003-08-14 08:30 | 12.4 |\n| 2003-08-14 14:15 | 15.1 |\n| 2003-08-15 08:30 | 11.8 |",
+    ],
+    [
+      "under each date",
+      "| Time | Temperature (°C) | pH |\n| --- | --- | --- |\n| Aug 14 | | |\n| 8:30 am | 12.4 | 6.9 |\n| 2:15 pm | 15.1 | 7.2 |\n| Aug 15 | | |\n| 8:30 am | 11.8 | 6.7 |",
+    ],
+  ])("%s", async (_, source) => {
+    const say = (when, n) => `The temperature ${when} was ${n} °C.`;
+    const morning = "on August 14 at 8:30 am";
+    expect(await grounded(source, say(morning, 12.4))).toBe(true);
+    expect(await grounded(source, say("at 1415 on August 14", 15.1))).toBe(
+      true,
+    );
+    expect(await grounded(source, say(morning, 15.1))).toBe(false);
+    expect(await grounded(source, say(morning, 11.8))).toBe(false);
+  });
+});
+
+describe("years that are each split into two columns", () => {
+  const rows =
+    "| --- | --- | --- | --- | --- |\nBELOW| Japan | 512 | 31 | 498 | 44 |\n| Canada | 120 | 410 | 133 | 455 |";
+  test.each([
+    [
+      "| Country | 2003 | | 2004 | |",
+      "| | Imports | Exports | Imports | Exports |\n",
+    ],
+    [
+      "| | 2003 | 2003 | 2004 | 2004 |",
+      "| Country | Imports | Exports | Imports | Exports |\n",
+    ],
+    ["| | 2003: imports | 2003: exports | 2004: imports | 2004: exports |", ""],
+  ])("%s", async (head, below) => {
+    const source = `${head}\n${rows.replace("BELOW", below)}`;
+    const say = (n) => `Japan's exports in 2003 were ${n}.`;
+    expect(await grounded(source, say(31))).toBe(true);
+    for (const other of [512, 498, 44, 410]) {
+      expect(await grounded(source, say(other))).toBe(false);
+    }
+  });
+});
+
+describe("what the documents don't say, about places in a table", () => {
+  const HALLS =
+    "# Room hire\n\n| Venue | Half day | Full day |\n| --- | --- | --- |\n| Library hall | $60 | $110 |\n| Town hall | $120 | $200 |";
+  const POOLS =
+    "# Swimming pools\n\n| Pool | Length | Lanes |\n| --- | --- | --- |\n| Elm Street | 25 m | 6 |\n| Riverside | 50 m | 8 |";
+  test.each([
+    [HALLS, "give a price for booking half a day in the library hall", false],
+    [HALLS, "say what it costs to rent the town hall for a full day", false],
+    [HALLS, "give the half-day rate for the library hall", false],
+    [HALLS, "give a price for cleaning the library hall", true],
+    [HALLS, "give the monthly rate for the library hall", true],
+    [HALLS, "say how many people the library hall holds", true],
+    [POOLS, "say how long the pool at Elm Street is", false],
+    [POOLS, "say how deep the pool at Elm Street is", true],
+  ])("%j: %s", async (source, gap, right) => {
+    const { grounded: passes } = await checkAnswer({
+      answer: `The documents don't ${gap}.`,
+      sources: [source],
+      allowAbstention: true,
+      evaluate: false,
+    });
+    expect(passes).toBe(right);
+  });
+});

@@ -33,6 +33,7 @@ const {
   NEGATION,
   DENIAL,
 } = require('./statements');
+const { whenOf, isOtherTime, isThen } = require('./when');
 const { exactCell } = require('./exact-rows');
 const { cellSaid, saysHeader } = require('./cell-kinds');
 
@@ -184,6 +185,8 @@ function indexOf(sources) {
     ),
     rows: [...new Set(all.flatMap(({ statement: s }) => s.rows || []))],
     names: namesOf(list),
+    // The cells of rows named by a date or a time
+    dated: all.filter(({ statement: s }) => s.when && s.amount),
   };
   indexed.set(list, index);
   return index;
@@ -582,9 +585,15 @@ function compareClaim(
   { before, answerText, conditionCheck = true } = {},
 ) {
   const none = NOTHING_SAID;
-  const text = saidPlainly(withoutMarkers(String(claim || '')));
-  const denies = DENIAL.test(text);
   const index = indexOf(sources);
+  let text = saidPlainly(withoutMarkers(String(claim || '')));
+  // The rows of "August 14 at 0830": its numbers are no amounts there
+  const when = index.dated.length > 0 ? whenOf(text) : null;
+  const then = when
+    ? index.dated.filter(({ statement }) => isThen(when, statement.when))
+    : [];
+  if (then.length > 0 && /\d/.test(when.rest)) text = when.rest;
+  const denies = DENIAL.test(text);
   const read = claimStatements(
     withRows(withPeriods(text, index.periods), index.rows),
     before,
@@ -683,7 +692,8 @@ function compareClaim(
         ? given.filter((s) => !another(s))
         : given;
     const holding =
-      words.length > (amount.unit === null ? 1 : 0)
+      words.length >
+      (amount.unit === null && !giving.some((g) => then.includes(g)) ? 1 : 0)
         ? giving.filter((s) => words.every((w) => s.statement.sure.includes(w)))
         : [];
     const extra = ({ statement }) =>
@@ -711,6 +721,15 @@ function compareClaim(
     // A number without a unit ("open from 9 to 5") says little: only when
     // enough else is named
     const swapped =
+      (then.length > 0 &&
+        giving.length > 0 &&
+        giving.every(
+          ({ statement: s }) => s.when && isOtherTime(when, s.when),
+        ) &&
+        (then.find((s) =>
+          giving.some((g) => g.statement.header === s.statement.header),
+        ) ||
+          then[0])) ||
       exactCell(text, words, amount, giving, index.all, differs) ||
       (words.length > 0 &&
         (otherCode(words, amount, giving, byWord) ||

@@ -6,7 +6,13 @@
  */
 
 const { extractNumbers, tokenize, STOPWORDS } = require('../evaluate/scoring');
-const { root, stem, UNIT_WORDS, numberOf } = require('./claim-words');
+const {
+  root,
+  stem,
+  UNIT_WORDS,
+  numberOf,
+  sourceText,
+} = require('./claim-words');
 const { compareStatements, indexOf, unnamed } = require('./compare-statements');
 const { GENERIC, plain, amountsIn, wordsOf } = require('./statements');
 const { isMainPrice, isOtherKind } = require('./cell-kinds');
@@ -139,7 +145,7 @@ const VALUES = new Map(
   Object.entries({
     amount:
       'allowance entitlement quota ceiling cap figure amount value number payout maximum',
-    cost: 'price cost fee charge',
+    cost: 'price cost fee charge rate fare',
     duration: 'duration length period',
   }).flatMap(([kind, words]) =>
     words.split(' ').map((word) => [root(word), kind]),
@@ -149,7 +155,7 @@ const COSTS = 'price cost fee charge pay rent premium sell buy'
   .split(' ')
   .map(root);
 const COST_ASKED =
-  /\b(?:cost|prices?|priced|fees?|charges?)\b|\b(?:how|what|which)\b.*\bcosts\b|\bthe\s+costs\b/i;
+  /\b(?:cost|prices?|priced|fees?|fares?|charges?)\b|\b(?:how|what|which)\b.*\bcosts\b|\bthe\s+costs\b/i;
 const LIMITS = 'limit cover insure reimburse refund maximum'
   .split(' ')
   .map(root);
@@ -210,10 +216,62 @@ const WEIGH = root('weigh');
 const WEIGHT = root('weight');
 // Verbs for what a table only gives as an amount, and nouns for its rows
 const GIVEN = new Set(
-  'spend spent give gave given send sent sending total parcel package trip journey'
+  'spend spent give gave given send sent sending total parcel package trip journey entry entrance admission crossing'
     .split(' ')
     .map(root),
 );
+const OF_A_TIME =
+  /\b(\p{L}{3,}|\d+)-(minute|hour|day|night|week|month|year)\b/iu;
+const PERIOD_OF = new Map(
+  Object.entries({
+    hourly: 'hour',
+    daily: 'da(?:y|ily)',
+    weekly: 'week',
+    monthly: 'month',
+    yearly: 'year|annual',
+    annual: 'year|annual',
+  }).map(([word, said]) => [root(word), new RegExp(`\\b(?:${said})`, 'i')]),
+);
+const HOW_IS =
+  /\bhow\s+(long|high|tall|wide|deep|heavy|far|fast|old|big|large)\s.*\s(?:is|are|was|were)\W*$/i;
+const HOW = new Map(
+  Object.entries({
+    long: 'length',
+    high: 'height',
+    tall: 'height',
+    wide: 'width',
+    deep: 'depth',
+    heavy: 'weight',
+    far: 'distance',
+    fast: 'speed',
+    old: 'age',
+    big: 'size area',
+    large: 'size area',
+  }).map(([how, words]) => [how, words.split(' ').map(root)]),
+);
+// Of these a table gives no price just because it names the thing
+const ANOTHER_SERVICE =
+  /^(?:clean|repair|insur|cancel|return|replac|chang|extend|deliver|decorat|park|ship|mend|fix|servic|maintain|inspect|test|upgrad|renew|insulat|paint|mov|stor|heat|light|sell|build|los|break|damag)/i;
+/**
+ * The verb for having what a table names: "to rent the library hall",
+ * "booking half a day", "visiting Castle Hill". Tables only name the thing.
+ */
+function usedOn(topic, vocabulary, all) {
+  const match =
+    /\b(?:to\s+(\p{L}{3,})|(\p{L}{3,}ing))\s+(?:(?:the|an?|into)\s+)?(\p{L}[\p{L}-]*)/iu.exec(
+      topic,
+    );
+  if (!match) return null;
+  const [, base, ing, next] = match;
+  const verb = root((base || ing).toLowerCase());
+  const thing = root(next.toLowerCase());
+  return !vocabulary.has(verb) &&
+    !ANOTHER_SERVICE.test(base || ing) &&
+    (/^half$/i.test(next) ||
+      all.some(({ statement: s }) => s.cell && s.sure.includes(thing)))
+    ? verb
+    : null;
+}
 const WHAT_WAS = /^\s*what\s+(?!happen)/i;
 const ONE = /\bone\s+(?=(?:minute|hour|day|night|week|month|year)\b)/gi;
 const MONEY = new Set(['euro', 'dollar', 'pound', 'cent', 'chf']);
@@ -408,6 +466,11 @@ function sourcesAnswer(sentence, sources, question) {
     !/\bwhat\s+happens\b/i.test(sentence) &&
     mentioned(topic, sources);
   if (verbatim) return verbatim;
+  // "the half-day rate"
+  if (OF_A_TIME.test(topic)) {
+    topic = topic.replace(OF_A_TIME, '$1 $2,');
+    named = contentOf(topic);
+  }
   // "…a price for two weeks", which only a row called "Two weeks" can hold
   const numbers = extractNumbers(plain(topic)).values.length;
   const sized = numbers > 0 ? sizesIn(topic) : [];
@@ -415,9 +478,26 @@ function sourcesAnswer(sentence, sources, question) {
   const { all, vocabulary } = indexOf(sources);
   let asks = (ASKS.find(([, pattern]) => pattern.test(topic)) || [null])[0];
   const plainer = named.filter(
-    (w) => vocabulary.has(w) || !SAID_OTHERWISE.has(w),
+    (w) =>
+      vocabulary.has(w) ||
+      !SAID_OTHERWISE.has(w) ||
+      // "the monthly price", when nothing is said of a month
+      (PERIOD_OF.has(w) &&
+        // What a policy pays is a year's, also where nobody says so
+        !/\b(?:limits?|max(?:imum)?|cover|allowance|caps?|benefits?)\b/i.test(
+          topic,
+        ) &&
+        !sources.some((s) => PERIOD_OF.get(w).test(sourceText(s)))),
   );
   if (plainer.length > 0) named = plainer;
+  // "…how deep the pool is", for a column called "Depth"
+  const [, how] = HOW_IS.exec(topic) || [];
+  const measure =
+    how && HOW.get(how.toLowerCase())?.find((word) => vocabulary.has(word));
+  if (measure) {
+    asks = 'amount';
+    named = [...named.filter((w) => w !== root(how.toLowerCase())), measure];
+  }
   // "The handbook doesn't give the leave allowance", for "30 days of leave"
   const values = named.filter((w) => VALUES.has(w) && !vocabulary.has(w));
   if (values.length > 0 && values.length < named.length) {
@@ -441,6 +521,7 @@ function sourcesAnswer(sentence, sources, question) {
     return null;
   }
   const words = [...new Set([...named, ...policy])];
+  const used = usedOn(topic, vocabulary, all);
   const main = words
     // "how much it weighs", for a column called "Weight"
     .map((w) =>
@@ -453,7 +534,7 @@ function sourcesAnswer(sentence, sources, question) {
         // The "kg" of "up to 5 kg"
         !sized.some((size) => size.endsWith(` ${w}`)) &&
         // "how much Defense spent on foreign aid"
-        (vocabulary.has(w) || !GIVEN.has(w)),
+        (vocabulary.has(w) || !(GIVEN.has(w) || (cost && used === w))),
     );
   // "…whether members are paid", "…refunds for season tickets"
   const verbs = words.filter((w) => MATTERS.has(w));

@@ -48,6 +48,12 @@ page.
   another word for the column ("how much it weighs").
 - **A code column before the names of the rows** no longer hides the names, so
   an amount from another row is unsupported there too.
+- **Rows named by a date or a time of day**: an amount measured at 14:15 is
+  unsupported for 8:30, and so is one of another day. "August 14 at 8:30 am"
+  finds the row "8/14/2003 | 0830".
+- **Headers in two rows**, such as years that are each split into "Imports" and
+  "Exports", are read together, so an amount from the other half is
+  unsupported.
 
 ## [4.7.2] - 2026-12-31
 
