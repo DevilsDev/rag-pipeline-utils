@@ -731,6 +731,37 @@ function labelsOf(text, amount) {
   return [label];
 }
 
+/**
+ * The rows a table names after a bound, as words: "Below 99 percent" is row
+ * "rowno99000".
+ */
+const rowWord = ({ value }) => `rowno${Math.round(Number(value) * 1000)}`;
+const bounded = (text, amount) =>
+  /[+-]$/.test(labelsOf(text, amount).slice(-1)[0] || '');
+const rowsOf = (cell) =>
+  amountsIn(cell)
+    .filter((a) => a.unit !== null && bounded(cell, a))
+    .map((a) => ({ ...a, word: rowWord(a) }));
+const rowKey = (a) => `${a.value} ${a.unit}`;
+
+/**
+ * A text with the bounds that name rows (index.rows) written as those rows:
+ * in "Below 99 percent availability, Gold customers get 25 percent credit",
+ * 99 percent is no amount that they get.
+ */
+function withRows(text, rows) {
+  if (rows.length === 0) return text;
+  const written = plain(text);
+  const named = rowsOf(written).filter((a) => rows.includes(rowKey(a)));
+  if (named.length === 0 || named.length === amountsIn(written).length) {
+    return text;
+  }
+  return named.reduceRight(
+    (rest, a) => `${rest.slice(0, a.start)}${a.word}${rest.slice(a.end)}`,
+    written,
+  );
+}
+
 /** The amounts and "one dog"s in a name, as words. */
 function numberLabels(text) {
   const out = amountsIn(text).flatMap((a) => labelsOf(text, a));
@@ -1258,8 +1289,11 @@ function cellsOf(line) {
   let cells = null;
   if (line.includes('|')) {
     // An empty first cell is kept: " | Fire | 700"
-    const outer = /^\s*\|/.test(line) && /\|\s*$/.test(line);
-    cells = (outer ? line.trim().slice(1, -1) : line).split('|');
+    const outer = /^\s*\|/.test(line) && /(?<!\\)\|\s*$/.test(line);
+    // "\\|" is a "|" inside a cell
+    cells = (outer ? line.trim().slice(1, -1) : line)
+      .split(/(?<!\\)\|/)
+      .map((c) => c.replace(/\\\|/g, '|'));
   } else if (/\S(?:\t| {2,})\s*\S/.test(line)) {
     cells = line.trim().split(/\t+| {2,}/);
   } else if (/\S,\s?\S/.test(line) && !/[.!?:]\s*$/.test(line)) {
@@ -1452,6 +1486,7 @@ function tableStatements(rows, headings) {
       continue;
     }
     const labels = [];
+    const bounds = [];
     const extra = [];
     for (let c = 0; c < columns; c++) {
       if (!names[c]) continue;
@@ -1462,6 +1497,9 @@ function tableStatements(rows, headings) {
         ...numberLabels(plain(cell)),
         ...periodOf(cell),
       );
+      const named = rowsOf(plain(cell));
+      labels.push(...named.map((a) => a.word));
+      bounds.push(...named.map(rowKey));
       extra.push(...wordsOf(plain(header[c] || '')));
     }
     for (let c = 0; c < columns; c++) {
@@ -1495,6 +1533,7 @@ function tableStatements(rows, headings) {
           maybe: sure,
           own: unique(labels),
           cell: true,
+          ...(bounds.length > 0 && { rows: bounds }),
           negated: CELL_NO.test(cell.trim()),
           denies: CELL_NO.test(cell.trim()),
           holds:
@@ -2108,4 +2147,5 @@ module.exports = {
   NEGATION,
   DENIAL,
   withPeriods,
+  withRows,
 };

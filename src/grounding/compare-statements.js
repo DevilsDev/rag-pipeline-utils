@@ -23,6 +23,7 @@ const { readable } = require('./layouts');
 const {
   readStatements,
   withPeriods,
+  withRows,
   comparable,
   plain,
   wordsOf,
@@ -178,6 +179,7 @@ function indexOf(sources) {
     periods: PERIODS.filter((word) =>
       (byWord.get(word) || []).some(({ statement: s }) => s.cell || s.period),
     ),
+    rows: [...new Set(all.flatMap(({ statement: s }) => s.rows || []))],
     names: namesOf(list),
   };
   indexed.set(list, index);
@@ -436,7 +438,10 @@ function compareClaim(
   const text = withoutMarkers(String(claim || ''));
   const denies = DENIAL.test(text);
   const index = indexOf(sources);
-  const read = claimStatements(withPeriods(text, index.periods), before);
+  const read = claimStatements(
+    withRows(withPeriods(text, index.periods), index.rows),
+    before,
+  );
   const amounts = read.filter((s) => s.amount !== null);
   if (index.all.length === 0) return none;
   if (amounts.length === 0) {
@@ -609,7 +614,8 @@ function compareClaim(
       shorterName(text, words, maybe, amount, given, index, sources) ||
       rival(words, giving, index) ||
       (amounts.length === 1 &&
-        outdone(text, words, amount, holding, index, sources)) ||
+        (outdone(text, words, amount, holding, index, sources) ||
+          otherColumn(words, giving, about))) ||
       byKind(words, sure, amount, giving, byWord);
     if (mistaken) {
       return {
@@ -637,6 +643,30 @@ function compareClaim(
 // "Business Basic", "VK-20": a name, and what can make it a longer one
 const NAME =
   /(?<![\p{L}\p{N}])\p{Lu}[\p{L}\p{N}]*(?:[ -](?:\p{Lu}|\d)[\p{L}\p{N}]*)*/gu;
+
+/**
+ * The cell a claim is about, when its amount stands in another one with
+ * another unit: "The weight of the HX-200 is 42 dB", which is its sound
+ * level.
+ */
+function otherColumn(words, giving, about) {
+  if (
+    giving.length === 0 ||
+    !giving.every(
+      ({ statement }) =>
+        statement.cell && words.some((w) => !statement.maybe.includes(w)),
+    )
+  ) {
+    return undefined;
+  }
+  return about.find(
+    ({ statement, index }) =>
+      statement.cell &&
+      statement.amount &&
+      giving.some((s) => s.index === index) &&
+      words.every((w) => statement.sure.includes(w)),
+  );
+}
 
 /** The sources as statements.js reads them, with their titles. */
 const namedTexts = (sources) =>
