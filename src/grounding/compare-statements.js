@@ -17,6 +17,7 @@ const {
 } = require('../evaluate/scoring');
 const { sourceText, root } = require('./claim-words');
 const { SOURCE } = require('./gap-sentence');
+const { readable } = require('./layouts');
 const {
   readStatements,
   comparable,
@@ -431,6 +432,7 @@ function compareStatements(
       );
     const mistaken =
       other ||
+      shorterName(text, words, maybe, amount, holding, index, sources) ||
       rival(words, giving, index) ||
       byKind(words, sure, amount, giving, byWord);
     if (mistaken) {
@@ -456,10 +458,61 @@ function compareStatements(
   };
 }
 
+// "Business Basic", "VK-20": a name, and what can make it a longer one
+const NAME =
+  /(?<![\p{L}\p{N}])\p{Lu}[\p{L}\p{N}]*(?:[ -](?:\p{Lu}|\d)[\p{L}\p{N}]*)*/gu;
+
+/** The sources as statements.js reads them, with their titles. */
+const namedTexts = (sources) =>
+  (sources || []).map((source) =>
+    [...titlesOf(source), readable(sourceText(source))].join('\n'),
+  );
+
+/** The words that follow one of a text's names in the sources' names. */
+function longerBy(claim, sources) {
+  const longer = new Set();
+  const texts = namedTexts(sources);
+  for (const [whole] of claim.matchAll(NAME)) {
+    const name = whole.replace(/^(?:The|An?|For|In|On|With|Our|Your)[ ]/, '');
+    if (name.length < 3) continue;
+    const start = new RegExp(
+      `(?<![\\p{L}\\p{N}])${name}[ _-](\\p{Lu}[\\p{L}\\p{N}]*)`,
+      'gu',
+    );
+    for (const text of texts) {
+      for (const [, next] of text.matchAll(start)) {
+        for (const word of wordsOf(plain(next))) longer.add(word);
+        longer.add(`${next.toLowerCase()}variant`);
+      }
+    }
+  }
+  return longer;
+}
+
+/**
+ * The statement on the thing itself, when the claim's amount is only given
+ * for things whose longer names start with its name: "Business Basic Plus"
+ * for "Business Basic".
+ */
+function shorterName(claim, words, maybe, amount, holding, index, sources) {
+  if (holding.length === 0) return undefined;
+  const others = aboutMost(words, words.length, index.byWord).filter(
+    ({ statement }) =>
+      statement.amount &&
+      differs(statement.amount, amount) &&
+      words.every((w) => statement.sure.includes(w)),
+  );
+  if (others.length === 0) return undefined;
+  const longer = longerBy(claim, sources);
+  const isLonger = ({ statement }) =>
+    statement.sure.some((w) => longer.has(w) && !maybe.includes(w));
+  return holding.every(isLonger) ? others.find((s) => !isLonger(s)) : undefined;
+}
+
 // General words that can still tell two amounts of one thing apart: "the
 // rate for Class I", beside its surcharge
 const TELLING = new Set(
-  'rate limit price charge refund value grant amount cost cap'
+  'rate limit price charge refund value grant amount cost cap guide source'
     .split(' ')
     .map(root),
 );
@@ -470,7 +523,7 @@ function byKind(words, sure, amount, giving, byWord) {
   if (kinds.length === 0 || giving.length === 0) return undefined;
   const told = giving.every(
     ({ statement }) =>
-      kinds.every((k) => !statement.maybe.includes(k)) &&
+      kinds.some((k) => !statement.maybe.includes(k)) &&
       specific(statement.sure).some((w) => !sure.includes(w)),
   );
   if (!told) return undefined;

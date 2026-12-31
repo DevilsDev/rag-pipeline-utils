@@ -54,7 +54,8 @@ page.
   g/L, l/min, °C, kW, V, dB, yen and others, clock times, days of the year,
   "twice a day" and plain numbers. A year ("in 2024"), a code ("HX-200"), a
   letter ("Band A") or a number ("Tier 2") is part of what the amount belongs
-  to, and "Nova 8 Max" is another product than "Nova 8".
+  to, and "Nova 8 Max" is another product than "Nova 8", as "Business Basic
+  Plus" is than "Business Basic".
 - **More layouts are read:** questions with their answers, one bold label per
   line, tables with a caption above or below, "respectively", lists in
   brackets, and sources passed as JSON or HTML text.

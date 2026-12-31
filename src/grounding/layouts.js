@@ -10,8 +10,20 @@ const MAX_DEPTH = 12;
 /** "joining_fee" and "joiningFee" as "joining fee", "RX-7" as it is. */
 const label = (key) =>
   String(key)
-    .replace(/_+|(?<=\p{Ll})-+(?=\p{Ll})/gu, ' ')
+    .replace(/(?<!\d)_+(?!\d)|(?<=\p{Ll})-+(?=\p{Ll})/gu, ' ')
     .replace(/(\p{Ll})(\p{Lu})/gu, (_, a, b) => `${a} ${b.toLowerCase()}`);
+
+/**
+ * The name that a key gives its object, as an answer writes it:
+ * "terra_sport" as "Terra Sport", "vk-20-b" as "VK-20-B".
+ */
+function nameOf(key) {
+  if (!/^[a-z\d]+(?:[_-][a-z\d]+)*$/.test(key)) return label(key);
+  const parts = key.split(/[_-]/);
+  return /^[a-z]{1,3}[_-]\d+(?:[_-][a-z]{1,2})?$/.test(key)
+    ? parts.join('-').toUpperCase()
+    : parts.map((p) => p[0].toUpperCase() + p.slice(1)).join(' ');
+}
 
 const isPlain = (value) => value === null || typeof value !== 'object';
 // A value that names its object: "Gold", not "30 euros" or "yes"
@@ -22,7 +34,8 @@ const isName = (value) =>
   !/^\s*(?:[$€£¥₹]\s*)?\d/.test(value) &&
   !/^(?:yes|no|none|true|false|n\/a)$/i.test(value.trim()) &&
   !/[.!?]\s*$/.test(value);
-const NAME_KEY = /(?:^|[_\s-])(?:name|title|label|id|plan|type|item|product)$/i;
+const NAME_KEY =
+  /(?:^|[_\s-])(?:name|title|label|id|sku|code|plan|type|item|product|model)$/i;
 
 /** The lines of a JSON value, each object under a heading that names it. */
 function jsonLines(value, path, out, depth) {
@@ -61,7 +74,7 @@ function jsonLines(value, path, out, depth) {
     if (isPlain(v)) continue;
     if (Array.isArray(v) && v.every(isPlain)) {
       out.push(`- ${label(key)}: ${v.join(', ')}`, '');
-    } else jsonLines(v, [...here, label(key)], out, depth + 1);
+    } else jsonLines(v, [...here, nameOf(key)], out, depth + 1);
   }
 }
 
@@ -149,11 +162,16 @@ const HTML = /<(?:table|tr|h[1-6]|li|dt|p|div)\b[^<>]*>/i;
 
 // "**First departure** 05:40", "First departure: 05:40"
 const LABELLED = /^(?:\*\*[^*]+\*\*:?\s*\S|[^:|]{1,60}:\s+\S)/;
+const BOLD_LABEL = /\*\*[^*]+(?::\*\*|\*\*:)/g;
 const NAMED = /^(\*\*[^*]+\*\*):?$/;
 
 /** "**Holm ferry** · **First departure** 05:40 · …": a name and its list. */
 function fromOneLine(line) {
-  const parts = line.trim().split(/\s+[·•|]\s+/);
+  let parts = line.trim().split(/\s+[·•|]\s+/);
+  // "**Holm ferry** **First departure:** 05:40 **Last departure:** 22:10"
+  if (parts.length === 1 && (line.match(BOLD_LABEL) || []).length > 1) {
+    parts = parts[0].split(/\s+(?=\*\*[^*]+\*\*)/);
+  }
   if (parts.length < 3 || /^[|·•]/.test(parts[0])) return line;
   const labelled = NAMED.test(parts[0]) ? parts.slice(1) : parts;
   if (!labelled.every((part) => LABELLED.test(part))) return line;
@@ -170,7 +188,7 @@ function readable(text) {
   const json = fromJson(text);
   if (json !== null) return json;
   const plain = HTML.test(text) ? fromHtml(text) : text;
-  return /\s[·•|]\s/.test(plain)
+  return /\s[·•|]\s|\*\*[ \t]+\*\*|\S[ \t]+\*\*[^*\n]+:\*\*/.test(plain)
     ? plain.split('\n').map(fromOneLine).join('\n')
     : plain;
 }

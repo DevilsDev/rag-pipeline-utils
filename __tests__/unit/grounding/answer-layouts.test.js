@@ -123,6 +123,42 @@ const AMOUNTS = [
     "The last departure of the Holm ferry is at 21:30.",
   ],
   [
+    "sentences that turn to the next thing",
+    "Let us look at the Parking permit. The permit fee is $35.\n\nTurning to the Building permit, the permit fee is $240. Its late fee is $60.\n\nThat leaves the Fishing permit. The permit fee is $18.",
+    "The permit fee of the Parking permit is $35.",
+    "The permit fee of the Parking permit is $240.",
+  ],
+  [
+    "a name that starts a longer name",
+    "Business Basic includes 50 GB. Business Basic Plus includes 250 GB.",
+    "Business Basic includes 50 GB.",
+    "Business Basic includes 250 GB.",
+  ],
+  [
+    "a code that starts a longer code",
+    '[{"sku":"AB-100-X","weight":"3 kg"},{"sku":"AB-100","weight":"2 kg"}]',
+    "The AB-100 weighs 2 kg.",
+    "The AB-100 weighs 3 kg.",
+  ],
+  [
+    "JSON keys with underscores",
+    '{"lumen_3":{"list_price":"$189"},"lumen_3_mini":{"list_price":"$129"}}',
+    "The list price of the Lumen 3 Mini is $129.",
+    "The list price of the Lumen 3 is $129.",
+  ],
+  [
+    "captions without a number",
+    "| Room | Price |\n| --- | --- |\n| Single | 70 euros |\n\n*Prices in the main house*\n\n| Room | Price |\n| --- | --- |\n| Single | 55 euros |\n\n*Prices in the annex*",
+    "A single room in the main house costs 70 euros.",
+    "A single room in the main house costs 55 euros.",
+  ],
+  [
+    "bold labels on one line without a separator",
+    "**Parking permit** **Permit fee:** $35 **Late fee:** $10\n\n**Building permit** **Permit fee:** $240 **Late fee:** $60",
+    "The late fee of the Parking permit is $10.",
+    "The late fee of the Parking permit is $60.",
+  ],
+  [
     "bold labels on one line",
     "**Holm ferry** · **First departure** 05:40 · **Last departure** 22:10\n\n**Lund ferry** · **First departure** 06:15 · **Last departure** 20:50",
     "The Holm ferry's last departure is 22:10.",
@@ -202,6 +238,37 @@ describe.each(AMOUNTS)("%s", (_, source, right, wrong) => {
   });
   test("a neighbour's amount is flagged", async () => {
     expect(await grounded(wrong, source)).toBe(false);
+  });
+});
+
+// The object of a sentence can be what the next one is about. When that can't
+// be told, a right answer isn't flagged.
+describe("a sentence that names the next thing at its end", () => {
+  test.each([
+    ["After that comes", "Last comes"],
+    ["Couples prefer", "Students go to"],
+    ["Our second stop is", "We end at"],
+    ["Head over to", "Finish at"],
+    ["Also worth a visit:", "For rainy days:"],
+    ["Down the road you find", "Further on you find"],
+  ])("%s", async (second, third) => {
+    const source = `Families like the Maritime Museum. Its ticket price is £11.
+
+${second} the Toy Museum. Its ticket price is £7.
+
+${third} the Glass Museum. Its ticket price is £9.`;
+    for (const [name, price] of [
+      ["Maritime", 11],
+      ["Toy", 7],
+      ["Glass", 9],
+    ]) {
+      expect(
+        await grounded(
+          `The ticket price of the ${name} Museum is £${price}.`,
+          source,
+        ),
+      ).toBe(true);
+    }
   });
 });
 

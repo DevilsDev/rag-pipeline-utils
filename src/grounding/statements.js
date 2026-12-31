@@ -125,7 +125,7 @@ const VARIANT_AFTER = new RegExp(
 );
 // "HX-200", "A4": a code, not an amount
 const CODE =
-  /(?<![\p{L}\p{N}-])(?!(?:EUR|USD|GBP|CHF)\b)(?!(?:EUR|USD|GBP|CHF)\d)(\p{Lu}[\p{Lu}\p{N}]{0,7})-?(\d{1,6}\p{Lu}{0,3})(?![\p{L}\p{N}]|[.,:]\d)/gu;
+  /(?<![\p{L}\p{N}-])(?!(?:EUR|USD|GBP|CHF)\b)(?!(?:EUR|USD|GBP|CHF)\d)(\p{Lu}[\p{Lu}\p{N}]{0,7})[-_]?(\d{1,6}\p{Lu}{0,3})(?![\p{L}\p{N}]|[.,:]\d)/gu;
 // "2024": what an amount is about ("in 2024"). Not "2000 units"
 const YEAR =
   /(?<![\p{L}\p{N}.,:/$€£¥₹-])((?:19|20)\d\d)(?![\p{N}:/%€$£¥₹-]|[.,]\d)(\s+(\p{L}+))?/gu;
@@ -261,6 +261,8 @@ function plain(text) {
       .replace(DOTTED, '$1')
       .replace(/\s=\s/g, ': ')
       .replace(NAMED_LIKE_WORDS, (_, a, b, c) => `${a || b || c}name`)
+      // "AR_9" is "AR-9"
+      .replace(/(?<=[\p{L}\p{N}])_(?=\p{N})|(?<=\p{N})_(?=[\p{L}\p{N}])/gu, '-')
       .replace(/[*_`]{1,3}(?=\S)|(?<=\S)[*_`]{1,3}/g, ' ')
       .replace(
         /([$€£¥₹])\s?(\d+(?:[.,]\d+)*(?:\s+(?:thousand|million|billion)\b)?)/gi,
@@ -1512,6 +1514,8 @@ const isTitle = (sentence) =>
   wordCount(sentence) <= 5 &&
   !VERB.test(sentence) &&
   !NEGATION.test(sentence) &&
+  // "That leaves the Glass Museum."
+  !presentedBy(plain(sentence)) &&
   !/:\s+\S/.test(sentence) &&
   amountsIn(plain(sentence)).length === 0;
 
@@ -1544,10 +1548,56 @@ const AGAIN =
 const INTRODUCTION =
   /^\s*(?:this|these|the|here|below|the\s+following)\s+(?:\p{L}+\s+)?(?:page|document|section|rules?|limits?|table|chapter|leaflet|terms|conditions|amounts|guide|handbook|is|are)\b/iu;
 
-// "Next is the Holm ferry.", "Then there is the Holm ferry.": what follows is
-// about what comes after the verb
+// How a sentence starts that presents the next thing: "Next is the Holm
+// ferry.", "After that comes…", "That leaves…", "We start with…"
 const PRESENTS =
-  /^\s*(?:(?:and|the|our|first|second|third|fourth|fifth|next|then|last|finally|lastly|also|another|other|one|option|stop|on\s+(?:the|our)\s+list)\b,?\s*)*(?:up\s+)?(?:(?:is|are|comes?|follows?)|there(?:['’]s|\s+(?:is|are))|we\s+have|(?:let['’]s\s+)?(?:turn|move|look|take|consider)(?:\s+(?:to|on\s+to|at))?|now)\s+(?:also\s+)?(?=(?:the|our|a|an)\s|\p{Lu})/iu;
+  /^\s*(?:and\s+|but\s+)?(?:next|then|first|firstly|second|secondly|third|last|lastly|finally|now|also|after|before|besides|beyond|alongside|following|there|here|that|this|we|i|let|look|consider|take|up\s+next|on\s+(?:the|our)\s+list|another|the\s+(?:first|second|third|fourth|next|last|other|final)(?:\s+one)?\s+(?:is|are|comes))\b/iu;
+// "Turning to the Building permit, the fee is…"
+const TURNS_TO =
+  /^\s*(?:(?:turning|moving|coming|going|switching)\s+(?:back\s+|on\s+|over\s+|now\s+)?to|as\s+for|as\s+regards|on\s+to|now\s+(?:to|for))\s+(?:the\s+|our\s+)?([^,.;:]{2,60}),\s/iu;
+
+/** The thing that a sentence presents for the next ones, or null. */
+function presentedBy(text) {
+  const turn = TURNS_TO.exec(text);
+  let named = turn && turn[1];
+  if (
+    !named &&
+    PRESENTS.test(text) &&
+    wordCount(text) <= 14 &&
+    !NEGATION.test(text) &&
+    !COVERS.test(text) &&
+    amountsIn(text).length === 0
+  ) {
+    const last =
+      /\s(?:the|our|a|an)\s+((?:(?!\s(?:the|our|an?)\s)[^,.;:])+)[.!:]?\s*$/i.exec(
+        text,
+      ) || /\s(\p{Lu}[^\s,.;:]*(?:\s+[^\s,.;:]+){0,4})[.!:]?\s*$/u.exec(text);
+    // "After that the museum closes.": a sentence about it
+    named = last && !saysSomething(last[1]) ? last[1] : null;
+  }
+  if (!named) return null;
+  const words = wordsOf(named);
+  return words.length > 0
+    ? { words: unique(words), text: named, introduces: true }
+    : null;
+}
+
+/**
+ * Whether a sentence names a thing only at its end: "Couples prefer the Toy
+ * Museum." Not "The Toy Museum is run by the City Council."
+ */
+function namesAtEnd(text) {
+  const name =
+    /(?:^|\s)(?:the|our|a|an)\s+(?:\p{Lu}|\d)[^\s,.;:]*(?:\s+[^\s,.;:]+){0,4}[.!?]*\s*$|\s\p{Lu}[^\s,.;:]*(?:\s+[^\s,.;:]+){0,4}[.!?]*\s*$/u.exec(
+      text,
+    );
+  return (
+    name !== null &&
+    name.index > 0 &&
+    !saysSomething(name[0]) &&
+    !/\s\p{Lu}\p{Ll}/u.test(text.slice(0, name.index))
+  );
+}
 
 const ONLY_NO = /^\s*no\s*[.!]?\s*$/i;
 
@@ -1599,8 +1649,10 @@ function sentenceStatements(sentence, headings, state) {
   const pointsBack = PRONOUN.test(text);
   // A sentence without an amount can say what the next ones are about: "The
   // Standard policy is for students. Theft is covered up to 500 euros."
+  const presented = presentedBy(text);
   const topic =
-    state.topic && !namesAnother(text, state.topic.text) ? state.topic : null;
+    presented ||
+    (state.topic && !namesAnother(text, state.topic.text) ? state.topic : null);
   const likely = topic && (pointsBack || topic.introduces) ? topic.words : [];
   const amounts = amountStatements(text);
   const all = wordsOf(text);
@@ -1629,7 +1681,8 @@ function sentenceStatements(sentence, headings, state) {
     [...kept.map((h) => wordsOf(plain(h))), likely]
       .filter((words) => !words.every((w) => sure.includes(w)))
       .flat();
-  const possible = pointsBack && !topic ? state.previous : [];
+  const possible =
+    pointsBack && !topic ? state.previous : (topic && topic.maybe) || [];
   // "Connections: 400", "stars: 3.5"
   const named = /^\s*([^:.]{1,60}):\s*[\d.,]+\s*$/.exec(text);
   if (named && amounts.length === 1 && amounts[0].amount.unit === null) {
@@ -1692,17 +1745,8 @@ function sentenceStatements(sentence, headings, state) {
     });
   }
   // "This page describes the Standard policy." "These rules apply to interns."
-  const presents = amounts.length === 0 ? PRESENTS.exec(text) : null;
-  const presented =
-    presents && !NEGATION.test(text) && !COVERS.test(text)
-      ? phrases(text.slice(presents[0].length)).before.slice(0, 1)
-      : [];
-  if (presented.length > 0) {
-    state.topic = {
-      words: wordList(presented),
-      text: presented[0].text,
-      introduces: true,
-    };
+  if (presented) {
+    state.topic = presented;
   } else if (
     amounts.length === 0 &&
     first.verb &&
@@ -1714,6 +1758,11 @@ function sentenceStatements(sentence, headings, state) {
       text: first.after.map((p) => p.text).join(' '),
       introduces: true,
     };
+  } else if (amounts.length === 0 && namesAtEnd(text)) {
+    // "Couples prefer the Toy Museum.": what follows can be about either
+    state.topic = { words: [], maybe: all, text: '', introduces: true };
+    state.object = [];
+    state.subject = [];
   } else if (!pointsBack) {
     const words = wordList(first.before);
     if (first.verb && words.length > 0) {
@@ -1877,13 +1926,24 @@ function readStatements(text, titles = []) {
  * belongs to the table above it.
  */
 function captionsFirst(lines) {
-  const isCaption = (line) => CAPTION.test(line.replace(/[*_]{2,}/g, ''));
+  // "*Prices in the annex*", next to a table
+  const emphasised = (line) =>
+    /^\s*([*_]{1,3})(?![*_\s])[^*_|:]+(?<!\s)\1\s*$/.test(line) &&
+    wordCount(line) <= 14 &&
+    !/[.!?][*_]+\s*$/.test(line);
+  const isCaption = (line) =>
+    CAPTION.test(line.replace(/[*_]{2,}/g, '')) || emphasised(line);
   if (!lines.some(isCaption)) return lines;
   const out = [];
   // The current run: its tables and captions, with the blank lines after each
   let run = [];
   const flush = () => {
     const below = !run[0]?.caption && run[run.length - 1]?.caption;
+    for (const part of run.length > 1 ? run : []) {
+      if (!part.caption || !emphasised(part.lines[0])) continue;
+      const named = part.lines[0].replace(/[*_]/g, '').trim();
+      if (!CAPTION.test(named)) part.lines[0] = `Table 0: ${named}`;
+    }
     for (let i = 0; i < run.length; i += below ? 2 : 1) {
       if (below) out.push('', ...run[i + 1].lines, '', ...run[i].lines, '');
       else out.push(...run[i].lines);
