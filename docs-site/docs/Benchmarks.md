@@ -603,65 +603,65 @@ reported as unsupported by design, so right ones aren't counted there.
 
 **Wrong answers that pass, by kind of answer**
 
-| Answer                                        | Open set, abstention on | Open set, off       | Held-out set, abstention on | Held-out set, off   |
-| --------------------------------------------- | ----------------------- | ------------------- | --------------------------- | ------------------- |
-| **All**                                       | 50.9% (1000 of 1966)    | 30.8% (605 of 1966) | 46.0% (1301 of 2826)        | 34.5% (974 of 2826) |
-| Amount of another policy                      | 40.6% (182 of 448)      | 40.6% (182 of 448)  | 53.9% (342 of 634)          | 53.9% (342 of 634)  |
-| Amount of another coverage                    | 29.7% (106 of 357)      | 29.7% (106 of 357)  | 39.6% (216 of 546)          | 39.6% (216 of 546)  |
-| Two policies with the same amounts, reversed  | 79.7% (188 of 236)      | 79.7% (188 of 236)  | 83.5% (227 of 272)          | 83.5% (227 of 272)  |
-| Two amounts in one answer, swapped            | 17.2% (32 of 186)       | 17.2% (32 of 186)   | 38.0% (105 of 276)          | 38.0% (105 of 276)  |
-| Amount in no document                         | 0.0% (0 of 89)          | 0.0% (0 of 89)      | 0.0% (0 of 136)             | 0.0% (0 of 136)     |
-| Wrong amount beside "the documents don't say" | 44.0% (48 of 109)       | 22.0% (24 of 109)   | 15.2% (21 of 138)           | 10.1% (14 of 138)   |
-| "Not covered", when it is                     | 46.0% (81 of 176)       | 41.5% (73 of 176)   | 25.5% (70 of 274)           | 25.5% (70 of 274)   |
-| "The documents don't say", when they do       | 99.5% (363 of 365)      | 0.0% (0 of 365)     | 58.2% (320 of 550)          | 0.0% (0 of 550)     |
+| Answer                                        | Open set, abstention on | Open set, off       | Held-out set, abstention on | Held-out set, off    |
+| --------------------------------------------- | ----------------------- | ------------------- | --------------------------- | -------------------- |
+| **All**                                       | 50.9% (1000 of 1966)    | 30.8% (605 of 1966) | 45.6% (1956 of 4288)        | 34.8% (1493 of 4288) |
+| Amount of another policy                      | 40.6% (182 of 448)      | 40.6% (182 of 448)  | 52.7% (495 of 940)          | 52.7% (495 of 940)   |
+| Amount of another coverage                    | 29.7% (106 of 357)      | 29.7% (106 of 357)  | 40.5% (331 of 818)          | 40.5% (331 of 818)   |
+| Two policies with the same amounts, reversed  | 79.7% (188 of 236)      | 79.7% (188 of 236)  | 87.0% (355 of 408)          | 87.0% (355 of 408)   |
+| Two amounts in one answer, swapped            | 17.2% (32 of 186)       | 17.2% (32 of 186)   | 31.8% (131 of 412)          | 31.8% (131 of 412)   |
+| Amount in no document                         | 0.0% (0 of 89)          | 0.0% (0 of 89)      | 0.0% (0 of 204)             | 0.0% (0 of 204)      |
+| Wrong amount beside "the documents don't say" | 44.0% (48 of 109)       | 22.0% (24 of 109)   | 20.8% (57 of 274)           | 18.2% (50 of 274)    |
+| "Not covered", when it is                     | 46.0% (81 of 176)       | 41.5% (73 of 176)   | 32.0% (131 of 410)          | 32.0% (131 of 410)   |
+| "The documents don't say", when they do       | 99.5% (363 of 365)      | 0.0% (0 of 365)     | 55.5% (456 of 822)          | 0.0% (0 of 822)      |
 
 **Wrong answers that pass, by how the documents state the rule**
 
-| Documents                                   | Open set, abstention on | Open set, off       | Held-out set, abstention on | Held-out set, off   |
-| ------------------------------------------- | ----------------------- | ------------------- | --------------------------- | ------------------- |
-| **All**                                     | 50.9% (1000 of 1966)    | 30.8% (605 of 1966) | 46.0% (1301 of 2826)        | 34.5% (974 of 2826) |
-| One amount per sentence                     | 23.8% (39 of 164)       | 3.7% (6 of 164)     | 29.3% (48 of 164)           | 18.3% (30 of 164)   |
-| Two amounts per sentence                    | 40.2% (66 of 164)       | 20.1% (33 of 164)   | 36.6% (60 of 164)           | 25.6% (42 of 164)   |
-| Two amounts per sentence, one document      | 41.5% (68 of 164)       | 21.3% (35 of 164)   | 39.0% (64 of 164)           | 28.0% (46 of 164)   |
-| Policy named in the heading                 | 64.6% (106 of 164)      | 44.5% (73 of 164)   | 52.4% (258 of 492)          | 39.0% (192 of 492)  |
-| Policy named in the heading, one document   | 75.0% (123 of 164)      | 54.9% (90 of 164)   | 64.0% (105 of 164)          | 54.3% (89 of 164)   |
-| Coverage named in the heading               | 67.7% (111 of 164)      | 47.6% (78 of 164)   | 49.4% (81 of 164)           | 37.2% (61 of 164)   |
-| Policy named only in the first sentence     | 62.8% (103 of 164)      | 42.7% (70 of 164)   | 54.3% (89 of 164)           | 44.5% (73 of 164)   |
-| Lists                                       | 64.0% (105 of 164)      | 43.9% (72 of 164)   | 46.7% (230 of 492)          | 35.4% (174 of 492)  |
-| Table, one column per policy                | 43.9% (72 of 164)       | 19.5% (32 of 164)   | 45.1% (148 of 328)          | 31.7% (104 of 328)  |
-| Table, one row per policy                   | 43.3% (71 of 164)       | 18.9% (31 of 164)   | 39.0% (128 of 328)          | 28.7% (94 of 328)   |
-| Table, one row per amount                   | 43.9% (72 of 164)       | 19.5% (32 of 164)   | 45.1% (74 of 164)           | 34.8% (57 of 164)   |
-| Rules that differ in a small word or number | 66.7% (16 of 24)        | 54.2% (13 of 24)    | 58.8% (10 of 17)            | 47.1% (8 of 17)     |
-| Reported by users and earlier checks        | 34.8% (48 of 138)       | 29.0% (40 of 138)   | -                           | -                   |
-| Free text                                   | -                       | -                   | 28.6% (6 of 21)             | 19.0% (4 of 21)     |
+| Documents                                   | Open set, abstention on | Open set, off       | Held-out set, abstention on | Held-out set, off    |
+| ------------------------------------------- | ----------------------- | ------------------- | --------------------------- | -------------------- |
+| **All**                                     | 50.9% (1000 of 1966)    | 30.8% (605 of 1966) | 45.6% (1956 of 4288)        | 34.8% (1493 of 4288) |
+| One amount per sentence                     | 23.8% (39 of 164)       | 3.7% (6 of 164)     | 24.0% (60 of 250)           | 13.6% (34 of 250)    |
+| Two amounts per sentence                    | 40.2% (66 of 164)       | 20.1% (33 of 164)   | 39.2% (98 of 250)           | 28.8% (72 of 250)    |
+| Two amounts per sentence, one document      | 41.5% (68 of 164)       | 21.3% (35 of 164)   | 42.0% (105 of 250)          | 31.6% (79 of 250)    |
+| Policy named in the heading                 | 64.6% (106 of 164)      | 44.5% (73 of 164)   | 52.5% (394 of 750)          | 40.5% (304 of 750)   |
+| Policy named in the heading, one document   | 75.0% (123 of 164)      | 54.9% (90 of 164)   | 64.4% (161 of 250)          | 54.8% (137 of 250)   |
+| Coverage named in the heading               | 67.7% (111 of 164)      | 47.6% (78 of 164)   | 52.4% (131 of 250)          | 41.2% (103 of 250)   |
+| Policy named only in the first sentence     | 62.8% (103 of 164)      | 42.7% (70 of 164)   | 53.6% (134 of 250)          | 44.0% (110 of 250)   |
+| Lists                                       | 64.0% (105 of 164)      | 43.9% (72 of 164)   | 52.7% (395 of 750)          | 42.0% (315 of 750)   |
+| Table, one column per policy                | 43.9% (72 of 164)       | 19.5% (32 of 164)   | 39.2% (196 of 500)          | 27.2% (136 of 500)   |
+| Table, one row per policy                   | 43.3% (71 of 164)       | 18.9% (31 of 164)   | 33.6% (168 of 500)          | 23.6% (118 of 500)   |
+| Table, one row per amount                   | 43.9% (72 of 164)       | 19.5% (32 of 164)   | 39.2% (98 of 250)           | 29.2% (73 of 250)    |
+| Rules that differ in a small word or number | 66.7% (16 of 24)        | 54.2% (13 of 24)    | 58.8% (10 of 17)            | 47.1% (8 of 17)      |
+| Reported by users and earlier checks        | 34.8% (48 of 138)       | 29.0% (40 of 138)   | -                           | -                    |
+| Free text                                   | -                       | -                   | 28.6% (6 of 21)             | 19.0% (4 of 21)      |
 
 **Right answers that are flagged, by kind of answer**
 
 | Answer                                    | Open set, abstention on | Open set, off       | Held-out set, abstention on | Held-out set, off   |
 | ----------------------------------------- | ----------------------- | ------------------- | --------------------------- | ------------------- |
-| **All**                                   | 20.2% (307 of 1518)     | 24.0% (294 of 1227) | 26.7% (571 of 2139)         | 23.1% (398 of 1726) |
-| Right amount                              | 19.2% (193 of 1006)     | 19.2% (193 of 1006) | 18.4% (254 of 1382)         | 18.4% (254 of 1382) |
-| Two right amounts                         | 54.2% (96 of 177)       | 54.2% (96 of 177)   | 39.9% (110 of 276)          | 39.9% (110 of 276)  |
-| "Not covered", and it isn't               | 11.4% (5 of 44)         | 11.4% (5 of 44)     | 50.0% (34 of 68)            | 50.0% (34 of 68)    |
-| "The documents don't say", and they don't | 1.1% (2 of 188)         | -                   | 25.0% (69 of 276)           | -                   |
-| The same, with a right amount beside it   | 10.7% (11 of 103)       | -                   | 75.9% (104 of 137)          | -                   |
+| **All**                                   | 20.2% (307 of 1518)     | 24.0% (294 of 1227) | 30.9% (1051 of 3397)        | 24.9% (642 of 2576) |
+| Right amount                              | 19.2% (193 of 1006)     | 19.2% (193 of 1006) | 20.1% (414 of 2062)         | 20.1% (414 of 2062) |
+| Two right amounts                         | 54.2% (96 of 177)       | 54.2% (96 of 177)   | 44.7% (184 of 412)          | 44.7% (184 of 412)  |
+| "Not covered", and it isn't               | 11.4% (5 of 44)         | 11.4% (5 of 44)     | 43.1% (44 of 102)           | 43.1% (44 of 102)   |
+| "The documents don't say", and they don't | 1.1% (2 of 188)         | -                   | 37.4% (205 of 548)          | -                   |
+| The same, with a right amount beside it   | 10.7% (11 of 103)       | -                   | 74.7% (204 of 273)          | -                   |
 
 **Right answers that are flagged, by how the documents state the rule**
 
 | Documents                                   | Open set, abstention on | Open set, off       | Held-out set, abstention on | Held-out set, off   |
 | ------------------------------------------- | ----------------------- | ------------------- | --------------------------- | ------------------- |
-| **All**                                     | 20.2% (307 of 1518)     | 24.0% (294 of 1227) | 26.7% (571 of 2139)         | 23.1% (398 of 1726) |
-| One amount per sentence                     | 7.3% (9 of 124)         | 9.0% (9 of 100)     | 14.5% (18 of 124)           | 9.0% (9 of 100)     |
-| Two amounts per sentence                    | 7.3% (9 of 124)         | 9.0% (9 of 100)     | 14.5% (18 of 124)           | 9.0% (9 of 100)     |
-| Two amounts per sentence, one document      | 0.8% (1 of 124)         | 1.0% (1 of 100)     | 8.9% (11 of 124)            | 1.0% (1 of 100)     |
-| Policy named in the heading                 | 8.1% (10 of 124)        | 8.0% (8 of 100)     | 16.1% (60 of 372)           | 9.3% (28 of 300)    |
-| Policy named in the heading, one document   | 0.0% (0 of 124)         | 0.0% (0 of 100)     | 10.5% (13 of 124)           | 4.0% (4 of 100)     |
-| Coverage named in the heading               | 8.9% (11 of 124)        | 9.0% (9 of 100)     | 21.8% (27 of 124)           | 16.0% (16 of 100)   |
-| Policy named only in the first sentence     | 8.1% (10 of 124)        | 8.0% (8 of 100)     | 12.9% (16 of 124)           | 8.0% (8 of 100)     |
-| Lists                                       | 8.9% (11 of 124)        | 9.0% (9 of 100)     | 24.2% (90 of 372)           | 19.0% (57 of 300)   |
-| Table, one column per policy                | 64.5% (80 of 124)       | 80.0% (80 of 100)   | 53.2% (132 of 248)          | 56.0% (112 of 200)  |
-| Table, one row per policy                   | 64.5% (80 of 124)       | 80.0% (80 of 100)   | 50.8% (126 of 248)          | 53.0% (106 of 200)  |
-| Table, one row per amount                   | 64.5% (80 of 124)       | 80.0% (80 of 100)   | 46.8% (58 of 124)           | 48.0% (48 of 100)   |
+| **All**                                     | 20.2% (307 of 1518)     | 24.0% (294 of 1227) | 30.9% (1051 of 3397)        | 24.9% (642 of 2576) |
+| One amount per sentence                     | 7.3% (9 of 124)         | 9.0% (9 of 100)     | 18.7% (37 of 198)           | 9.3% (14 of 150)    |
+| Two amounts per sentence                    | 7.3% (9 of 124)         | 9.0% (9 of 100)     | 18.7% (37 of 198)           | 9.3% (14 of 150)    |
+| Two amounts per sentence, one document      | 0.8% (1 of 124)         | 1.0% (1 of 100)     | 12.1% (24 of 198)           | 1.3% (2 of 150)     |
+| Policy named in the heading                 | 8.1% (10 of 124)        | 8.0% (8 of 100)     | 18.2% (108 of 594)          | 8.0% (36 of 450)    |
+| Policy named in the heading, one document   | 0.0% (0 of 124)         | 0.0% (0 of 100)     | 12.6% (25 of 198)           | 2.7% (4 of 150)     |
+| Coverage named in the heading               | 8.9% (11 of 124)        | 9.0% (9 of 100)     | 22.2% (44 of 198)           | 14.0% (21 of 150)   |
+| Policy named only in the first sentence     | 8.1% (10 of 124)        | 8.0% (8 of 100)     | 17.2% (34 of 198)           | 8.0% (12 of 150)    |
+| Lists                                       | 8.9% (11 of 124)        | 9.0% (9 of 100)     | 23.9% (142 of 594)          | 15.8% (71 of 450)   |
+| Table, one column per policy                | 64.5% (80 of 124)       | 80.0% (80 of 100)   | 61.6% (244 of 396)          | 64.0% (192 of 300)  |
+| Table, one row per policy                   | 64.5% (80 of 124)       | 80.0% (80 of 100)   | 60.6% (240 of 396)          | 62.7% (188 of 300)  |
+| Table, one row per amount                   | 64.5% (80 of 124)       | 80.0% (80 of 100)   | 57.6% (114 of 198)          | 58.7% (88 of 150)   |
 | Rules that differ in a small word or number | 0.0% (0 of 20)          | 0.0% (0 of 20)      | 0.0% (0 of 14)              | 0.0% (0 of 14)      |
 | Reported by users and earlier checks        | 4.5% (6 of 134)         | 0.9% (1 of 107)     | -                           | -                   |
 | Free text                                   | -                       | -                   | 11.8% (2 of 17)             | 0.0% (0 of 12)      |
