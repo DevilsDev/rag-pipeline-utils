@@ -149,7 +149,7 @@ describe("over stdio, with the MCP SDK client", () => {
     });
     expect(desks.structuredContent.passages[0]).toMatchObject({
       id: "offices.csv#1",
-      text: "Berlin 25 desks in the Berlin office",
+      text: "| city | desks |\n| --- | --- |\n| Berlin | 25 desks in the Berlin office |",
     });
 
     const all = await client.callTool({
@@ -461,7 +461,9 @@ describe("package", () => {
       "lib/check-worker.js",
       "lib/documents.js",
       "lib/library.js",
+      "lib/pdf-tables.js",
       "lib/server.js",
+      "lib/tables.js",
       "package.json",
     ]);
   });

@@ -67,3 +67,53 @@ maybe("HTMLLoader headings", () => {
     }
   });
 });
+
+maybe("HTML tables", () => {
+  const { JSDOM } = require("jsdom");
+  const {
+    HTMLLoader,
+    headingsMarkdown,
+  } = require("../../../src/loader/html-loader");
+  const rows =
+    "<tr><th>Day</th><th>Opens</th></tr><tr><td>Monday</td><td>9<br>AM</td></tr>";
+  const table = "| Day | Opens |\n| --- | --- |\n| Monday | 9 AM |";
+  const read = (html) => headingsMarkdown(new JSDOM(html).window.document);
+
+  test("a table of data is Markdown, with its caption above it", () => {
+    expect(
+      read(
+        `<h1>Shop</h1><table><caption>Hours</caption>${rows}</table><p>Bye</p>`,
+      ),
+    ).toBe(`# Shop\n\nHours\n\n${table}\n\nBye`);
+  });
+
+  test("a table that lays out the page is text; the table in it is kept", () => {
+    expect(
+      read(
+        `<h1>Shop</h1><table><tr><td>Menu</td><td>Hours<table>${rows}</table></td></tr><tr><td>x</td><td>y</td></tr></table>`,
+      ),
+    ).toBe(`# Shop\n\nMenu\n\nHours\n\n${table}\n\nx\n\ny`);
+  });
+
+  test("a page without headings keeps its table and all its text", async () => {
+    const fs = require("fs");
+    const path = require("path");
+    const dir = fs.mkdtempSync(
+      path.join(require("os").tmpdir(), "html-table-"),
+    );
+    try {
+      const file = path.join(dir, "a.html");
+      fs.writeFileSync(file, `<div>Hello<table>${rows}</table>there</div>`);
+      const [doc] = await new HTMLLoader().load(file);
+      expect(doc.chunk()).toEqual([`Hello\n\n${table}\n\nthere`]);
+      // The MCP server has its own HTML reader
+      const {
+        readPassages,
+      } = require("../../../packages/rag-mcp-server/lib/documents");
+      const [passage] = await readPassages(file);
+      expect(passage.text).toBe(doc.chunk()[0]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

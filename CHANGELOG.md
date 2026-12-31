@@ -16,6 +16,39 @@ page.
 
 ## [Unreleased]
 
+- **Ingest CSV, HTML, Word and PDF files with tables again** after upgrading.
+  An index built by an earlier version keeps the old chunks, so the fix below
+  doesn't reach it. Markdown and text files, and files without tables, give
+  the same chunks as before. The MCP server reads its folder at each start and
+  needs nothing.
+
+### Fixed
+
+- **Tables from CSV, HTML, Word and PDF files keep their rows and column
+  names.** They are loaded as Markdown tables, so `checkAnswer` can tell which
+  row and column an amount is from: with a weekday price of 15 euros and a
+  weekend price of 19, "The weekend price of a student ticket is 15 euros" no
+  longer passes. The MCP server reads these files the same way. **Behaviour
+  change:** the chunks of these files have other text than before, so search
+  scores and verdicts can change.
+  - CSV: still one chunk per row, now with the column names. Columns keep the
+    file's order, also when their names are numbers such as years, and two
+    columns with one name are both kept. Files separated by semicolons or
+    tabs are read too.
+  - HTML and Word: merged cells, several header rows and HTML captions are
+    read. A table that only lays out a page, or holds only sentences, is still
+    read as text.
+  - PDF: a PDF has no real tables, so they are found by how the text lines up.
+    Tables with a clear header row and clear columns are read, also with cells
+    on several lines and when they go on over the page.
+
+### Known gaps
+
+- **Some PDF tables are still read as plain text**, and swapped amounts from
+  them can pass as before: tables with merged header cells, with cells centred
+  in height next to cells of several lines, with rotated text, or with fewer
+  than three rows. Scanned tables need OCR first.
+
 ## [4.7.1] - 2026-12-31
 
 A patch release. No API is removed and no config needs to change.
