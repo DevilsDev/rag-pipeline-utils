@@ -196,6 +196,7 @@ function detailsOf(text, isName) {
   });
   OPPOSITE_BEFORE.forEach((pair, i) => {
     pair.forEach((word, side) => {
+      if (!lower.includes(word)) return;
       for (const [, next] of text.matchAll(
         new RegExp(`\\b${word}\\s+(?:the\\s+|an?\\s+)?([\\p{L}\\d]+)`, 'giu'),
       )) {
@@ -327,9 +328,17 @@ function unitsOf(sources) {
       sentence: clause.sentence,
       own: clause.own,
       words: clause.words,
-      details: detailsOf(clause.text, isName),
-      phrases: phrasesOf(clause.text),
-      subject: subjectOf(clause.text),
+      // Read only when a claim is compared with this clause
+      get details() {
+        this.read ??= detailsOf(clause.text, isName);
+        return this.read;
+      },
+      get phrases() {
+        return phrasesOf(clause.text);
+      },
+      get subject() {
+        return subjectOf(clause.text);
+      },
     });
   }
   const byWord = new Map();

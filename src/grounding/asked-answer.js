@@ -27,7 +27,7 @@ const IRREGULAR = new Map(
     'spoken:speak drove:drive driven:drive bought:buy brought:bring ' +
     'grew:grow grown:grow rose:rise risen:rise fell:fall fallen:fall ' +
     'lent:lend spent:spend lost:lose taking:take became:become came:come ' +
-    'wore:wear worn:wear ate:eat eaten:eat slept:sleep swam:swim'
+    'carried:carry studied:study wore:wear worn:wear ate:eat eaten:eat slept:sleep swam:swim'
   )
     .split(' ')
     .map((pair) => pair.split(':')),
@@ -40,7 +40,7 @@ const loose = (word) =>
 const form = (token) => loose(root(IRREGULAR.get(token) || token));
 
 const FILLER = new Set(
-  'any anything someone people person anyone us me you exactly exact ever also own one per each every all other others'.split(
+  'there any anything someone people person anyone us me you exactly exact ever also own one per each every all other others'.split(
     ' ',
   ),
 );
@@ -84,6 +84,9 @@ const HOW = {
   loud: /\bdb\b|\bdecibels?\b/i,
   fast: /\bkm\/h\b|\bmph\b|\bper\s+(?:hour|second|minute)\b/i,
 };
+// "how high the limit is" asks for an amount of any kind
+const LIMIT_ASKED =
+  /\bhow\s+(?:high|large|big|low|small)\b.*\b(?:limits?|caps?|maximum|minimum|costs?|prices?|fees?|charges?|rents?|allowances?|budgets?|dues|deposits?|payouts?|payments?|excess|premiums?|fines?|rates?|discounts?|credits?|refunds?|bonus(?:es)?|grants?|salar(?:y|ies)|wages?|entitlements?|quotas?|cover(?:age)?)\b/i;
 const SIZES =
   /\b(?:long|high|tall|deep|wide|thick|heavy|old|large|big|in\s+(?:length|height|width|depth|size|diameter))\b/i;
 /**
@@ -92,6 +95,14 @@ const SIZES =
  * kilometres" no size at all.
  */
 function givesSize(kind, text) {
+  // "a team of twelve", "the budget of 80,000 euros"
+  if (/^(?:large|big|high)$/.test(kind)) {
+    const [, group] =
+      /\b(?:team|group|class|board|committee|crew|staff|panel|budget|fund|grant|prize|loan|fine|fee)\s+of\s+(\S+\s+\S+|\S+)/i.exec(
+        text,
+      ) || [];
+    if (group && hasNumber(group)) return true;
+  }
   if (!hasNumber(text) || !HOW[kind].test(text)) return false;
   if (kind === 'far' || kind === 'fast' || kind === 'loud') return true;
   const said = SIZES.exec(text);
@@ -106,18 +117,21 @@ function givesSize(kind, text) {
 const DAY =
   '(?:mon|tues|wednes|thurs|fri|satur|sun)days?|weekdays?|weekends?|january|february|march|april|june|july|august|september|october|november|december';
 const WHEN = new RegExp(
-  `\\b(?:${DAY})\\b|\\b(?:in|before|after|until|since|by|from)\\s+may\\b|\\b\\d{1,2}[:.]\\d{2}\\b|\\b\\d{1,2}(?:st|nd|rd|th)\\b|\\b(?:1[5-9]|20)\\d{2}\\b|\\b\\d{1,2}\\s?(?:am|pm)\\b|\\b(?:midnight|noon|dawn|dusk)\\b|\\b(?:in|on|at|during|before|after|by|each|every|last|next)\\s+(?:the\\s+)?(?:\\w+\\s+)?(?:mornings?|afternoons?|evenings?|nights?|spring|summer|autumn|winter|arrival|departure|request|first\\s+\\w+|last\\s+\\w+|day|week|month|year)\\b`,
+  `\\b(?:${DAY})\\b|\\b(?:in|before|after|until|since|by|from)\\s+may\\b|\\b\\d{1,2}\\s+may\\b|\\bmay\\s+\\d{1,2}\\b|\\bat\\s+the\\s+(?:end|start|beginning)\\s+of\\b|\\b\\d{1,2}[:.]\\d{2}\\b|\\b\\d{1,2}(?:st|nd|rd|th)\\b|\\b(?:1[5-9]|20)\\d{2}\\b|\\b\\d{1,2}\\s?(?:am|pm)\\b|\\b(?:midnight|noon|dawn|dusk)\\b|\\b(?:in|on|at|during|before|after|by|each|every|last|next)\\s+(?:the\\s+)?(?:\\w+\\s+)?(?:mornings?|afternoons?|evenings?|nights?|spring|summer|autumn|winter|arrival|departure|request|first\\s+\\w+|last\\s+\\w+|day|week|month|year)\\b|\\b(?:with)?in\\s+(?:\\w+\\s+){1,2}(?:minutes?|hours?|days?|weeks?|months?|years?)\\b|\\b(?:minutes?|hours?|days?|weeks?|months?|years?)\\s+(?:after|before|later)\\b`,
   'i',
 );
 const YEAR_ONLY = /\b(?:1[5-9]|20)\d{2}\b/;
+// "three weeks after the course" is not how long it lasts
+const FROM_THEN =
+  /\b(?:days?|weeks?|months?|years?|hours?|minutes?)\s+(?:after|before|from)\b/i;
 const OFTEN =
   /\b(?:every|each|daily|weekly|fortnightly|monthly|quarterly|yearly|annually|hourly|once|twice|times)\b|\b(?:per|an?)\s+(?:day|week|month|year|hour)\b/i;
 const WHY =
-  /\b(?:because|since|due\s+to|owing\s+to|as\s+a\s+result|so\s+that|in\s+order\s+to|thanks\s+to)\b|,\s*so\b/i;
+  /\b(?:because|since|due\s+to|owing\s+to|as\s+a\s+result|so\s+that|in\s+order\s+to|thanks\s+to|(?:helped|caused|delayed|hit|slowed)\s+by|(?:closed|shut|cancelled|postponed|stopped)\s+(?:for|by|after|because))\b|,\s*so\b/i;
 const PLACE =
   /\b(?:in|at|on|from|near|outside|inside|behind|beside|to|under|opposite|into)\s+(?:(?:the|a|an|its|their|our)\s+)?([\p{L}\d-]+(?:\s+[\p{L}\d-]+)?)/giu;
 const NOT_PLACE = new RegExp(
-  `^(?:${DAY}|may|time|advance|request|arrival|foot|total|all|case|order|writing|food|addition|average|least|most|once|first|second|day|week|month|year|morning|afternoon|evening|night|spring|summer|autumn|winter|\\d[\\w-]*)\\b`,
+  `^(?:${DAY}|may|time|advance|request|arrival|foot|total|all|case|order|writing|food|addition|average|least|most|once|first(?!\\s+floor)|second(?!\\s+floor)|day|week|month|year|morning|afternoon|evening|night|spring|summer|autumn|winter|\\d[\\w-]*)\\b`,
   'i',
 );
 const BE = '(?:is|are|was|were|means?|:)';
@@ -144,6 +158,8 @@ function clausesIn(source) {
   const clauses = [];
   let subject = [];
   let first = null;
+  let previous = [];
+  let unclear = false;
   const lines = readable(text)
     .split(/\n\s*\n|\n(?=\s*(?:[-*•#|]|\d+[.)]))/)
     .filter((line) => line.trim() && !line.includes('|'));
@@ -163,14 +179,22 @@ function clausesIn(source) {
       );
       for (const part of parts) {
         const own = wordsOf(part);
+        // "Volunteers are welcome; ask Priya at the front desk."
+        const after =
+          part !== parts[0] &&
+          /^\W*(?:ask|call|contact|email|e-mail|see|use|bring|write|talk|speak|go|book|visit|send|return|keep|store|wash)\s/i.test(
+            part,
+          );
         const bare =
           part !== parts[0] && /^\W*(?:\p{Ll}+(?:s|ed)|cost|cut)\s/u.test(part);
         const borrows = bare || BACK.test(part);
         // "Anna Weber chairs it.", "Store them below 25 °C."
         const object = /\s(?:it|them)\b/i.test(part);
         const before = [
-          ...(borrows || object ? subject : []),
-          ...(/\b(?:it|its)\b/i.test(part) ? first || [] : []),
+          ...(borrows || object || after ? subject : []),
+          ...(BACK.test(part) && /^\W*its?\b/i.test(part) ? first || [] : []),
+          // "Adults take two capsules a day. Swallow them whole."
+          ...(object || (borrows && unclear) ? previous : []),
         ];
         clauses.push({
           text: part,
@@ -181,6 +205,8 @@ function clausesIn(source) {
         if (!borrows) {
           const from = part.search(/\s/) + 1;
           const verb = VERBS.exec(part.slice(from));
+          unclear = !verb;
+          previous = own;
           subject = verb
             ? wordsOf(part.slice(0, from + verb.index))
             : own.slice(0, OPENING);
@@ -193,6 +219,17 @@ function clausesIn(source) {
     readOnce.set(source, { text, clauses });
   }
   return clauses;
+}
+
+/** Whether a clause gives a number for the thing asked about: "a fee of 45". */
+function amountOf(c, need) {
+  if (!hasNumber(c.text)) return false;
+  if (need.length > 1) return true;
+  const said =
+    /([\p{L}-]+)(?:\s+(?:of|is|are|was|were)|:)\s+(?:(?:up\s+to|about|around|only|just|at\s+most|at\s+least)\s+)?[$€£]?\d/giu;
+  return [...c.text.matchAll(said)].some(
+    ([, noun]) => form(noun.toLowerCase()) === need[0],
+  );
 }
 
 /** What "the price of the sauna" asks, as a question. */
@@ -299,7 +336,10 @@ function readQuestion(topic) {
     return found;
   };
   const all = (test, { min = 1, drop = [] } = {}) => {
-    const need = wordsOf(rest).filter((w) => !drop.includes(w));
+    const asked = wordsOf(rest);
+    const kept = asked.filter((w) => !drop.includes(w));
+    // "how much the fee is" has no other word
+    const need = kept.length > 0 ? kept : asked;
     return need.length >= min ? { need, test } : null;
   };
 
@@ -313,6 +353,23 @@ function readQuestion(topic) {
   if (word === 'why') return all((c) => WHY.test(c.sentence));
   if (word === 'whether' || word === 'if') return all(() => true, { min: 2 });
   if (word === 'when' || cut(/^(?:time|date|day|year|month|weekday)s?\b\s*/i)) {
+    // "from 22:00 to 07:00", for when they start
+    const turns =
+      /\b(?:starts?|begins?|opens?|ends?|closes?|finish(?:es)?|stops?)$/i;
+    if (turns.test(rest)) {
+      const verb = form(turns.exec(rest)[0].toLowerCase());
+      const span = all(
+        (c) =>
+          WHEN.test(c.text) &&
+          !onlyPast(rest, c.text) &&
+          (c.words.has(verb) ||
+            /\b(?:from|between)\b.*\b(?:to|until|till|and)\b/i.test(c.text)),
+        { drop: [verb] },
+      );
+      return span && rest.trim().includes(' ')
+        ? span
+        : all((c) => WHEN.test(c.text));
+    }
     const past = /\b(?:did|was|were)\b|ed\b/i.test(rest);
     return all(
       (c) =>
@@ -327,9 +384,10 @@ function readQuestion(topic) {
     if (cut(/^(?:long|soon|quickly)\b\s*/i)) {
       return all(
         (c) =>
+          !(/\blasts?$/i.test(rest) && FROM_THEN.test(c.text)) &&
           (hasNumber(c.text) || /\b(?:first|an?)\s+\p{L}+/iu.test(c.text)) &&
           (TIME_UNIT.test(c.text) || (isBe && LENGTH.test(c.text))),
-        { drop: ['last'] },
+        { drop: ['last', 'take'].map(form) },
       );
     }
     const adjective = cut(/^(\p{L}+)\b\s*/iu);
@@ -351,10 +409,31 @@ function readQuestion(topic) {
         );
       });
     }
-    if (kind === 'many') return all((c, need) => counts(c.text, need[0]));
+    if (kind === 'many') {
+      return all((c, need) => counts(c.text, need[0]), { drop: [form('get')] });
+    }
     if (kind === 'much') return costOr(rest, all);
+    if (LIMIT_ASKED.test(text)) return all(amountOf);
     if (kind in HOW) {
       return all((c) => givesSize(kind, c.text));
+    }
+    // "how certificates are sent": "by post"
+    if (/\b(?:is|are|was|were|be|been)\s+\p{L}+$/iu.test(rest)) {
+      rest = lead[2];
+      return all(
+        (c, need) =>
+          [
+            ...c.text.matchAll(
+              /\b(?:by|with|via|using|through|online|in)\s+(?:the\s+|an?\s+)?(\p{L}+)/giu,
+            ),
+          ].some(
+            ([whole, means]) =>
+              !need.includes(form(means.toLowerCase())) &&
+              (!/^in\b/i.test(whole) ||
+                /\bin\s+(?:writing|person|cash|advance)\b/i.test(whole)),
+          ),
+        { min: 2 },
+      );
     }
     return null;
   }
@@ -375,6 +454,11 @@ function readQuestion(topic) {
     );
     return all((c) => either.test(c.text));
   }
+  // "what the reading group is reading"
+  const tokens = tokenize(rest)
+    .filter((t) => !STOPWORDS.has(t))
+    .map(form);
+  if (new Set(tokens).size < tokens.length) return null;
   const some =
     kindOfThing &&
     new RegExp(`\\ban?\\s+(?:\\w+\\s+)?${kindOfThing[1]}\\b`, 'i');
@@ -388,6 +472,10 @@ function readQuestion(topic) {
 /** "how much a locker costs", "what coaches pay", "how much feed they eat" */
 function costOr(rest, all) {
   if (!COSTS.test(rest)) return all((c) => hasNumber(c.text), { min: 2 });
+  // "how much the fee is"
+  if (/^(?:the\s+)?[\p{L}-]+\s+(?:is|are|was)$/iu.test(rest)) {
+    return all(amountOf);
+  }
   const read = all((c) => MONEY.test(c.text) && COSTS.test(c.text), {
     drop: ['cost', 'price', 'pay', 'paid', 'charge', 'fee'].map(form),
   });
@@ -426,11 +514,16 @@ function answeredBy(topic, sources) {
 function givesAskedSize(topic, text) {
   const how = /\bhow\s+(\p{L}+)/iu.exec(topic);
   const kind = how && how[1].toLowerCase();
-  return !kind || !(kind in HOW) || givesSize(kind, text);
+  return (
+    !kind ||
+    !(kind in HOW) ||
+    (LIMIT_ASKED.test(topic) ? hasNumber(text) : givesSize(kind, text))
+  );
 }
 
 module.exports = {
   answeredBy,
+  FROM_THEN,
   givesAskedSize,
   clausesIn,
   wordsOf,

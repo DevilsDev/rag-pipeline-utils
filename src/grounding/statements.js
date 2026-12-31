@@ -232,7 +232,7 @@ const PREPOSITION_WORDS = new Set(
 // "the Plus policy", "Max costs…": a name, not "and" or "at most"
 // "the Plan Start Plus 40 euros"
 const NAMED_LIKE_WORDS =
-  /(?<=\p{Lu}[\p{L}\d]*\s)(?<!^\s*\S+\s)(Plus|Max)\b(?=\s*[\d$€£])|(?<=\S\s?)\b(Plus|Max)\b(?!\s*(?:\d|[$€£:])|\.\s*\d)|\b(plus|max)\b(?=\s(?:policy|plan|tariff|package|members?|customers?)\b)|^\s?(Plus|Max)\b(?=\s*(?::|$)|\s(?:policy|plan|tariff|package|members?|customers?|limit|pays?|covers?|includes?|reimburses?|offers?|costs?|comes|is|has|gets?)\b)/gu;
+  /(?<=\p{Lu}[\p{L}\d]*\s)(?<!^\s*\S+\s)(Plus|Max)\b(?=\s*[\d$€£])|(?<=\S\s?)\b(Plus|Max)\b(?!\s*(?:\d|[$€£:])|\.\s*\d)|\b(plus|max)\b(?=\s(?:policy|plan|tariff|package|members?|customers?)\b)|^\s?(Plus|Max)\b(?=\s*(?::|$)|\s(?:policy|plan|tariff|package|members?|customers?|limit|pays?|covers?|includes?|reimburses?|offers?|costs?|comes|is|has|gets?|do(?:es)?|leaves?|lacks?|won|isn|doesn)\b)/gu;
 
 // "twice a day": an amount of its own
 const FREQUENCY = new RegExp(
@@ -265,6 +265,14 @@ function plain(text) {
       )
       .replace(/\b(?:no|not)\s+(?:less|fewer)\s+than(?=\s)/gi, 'at least')
       .replace(DOTTED, '$1')
+      // "10-12 weeks"
+      .replace(
+        /(?<![\p{L}\p{N}.,/:-])(\d{1,3}(?:\.\d+)?)\s?[-–]\s?(\d{1,3}(?:\.\d+)?)(?![\p{L}\d/:-]|[.,]\d)/gu,
+        (whole, from, to) =>
+          Number(from) < Number(to) && !/^0\d/.test(to)
+            ? `${from} to ${to}`
+            : whole,
+      )
       .replace(/\s=\s/g, ': ')
       .replace(NAMED_LIKE_WORDS, (_, a, b, c, d) => `${a || b || c || d}name`)
       // "AR_9" is "AR-9"
@@ -449,6 +457,20 @@ function amountsIn(text, { bareUnit } = {}) {
       )
     )
       continue;
+    // "555-0142" is one number, not 555
+    const [joined] =
+      /^(?:-\d+)+(?![\p{L}\d])/u.exec(text.slice(at + number.length)) || [];
+    if (joined && !measure) {
+      found.push({
+        value: number + joined,
+        unit: null,
+        counted: false,
+        stated: STATED.test(text.slice(Math.max(0, at - 12), at)),
+        start: at,
+        end: at + number.length + joined.length,
+      });
+      continue;
+    }
     const word = (measure || counted || '').toLowerCase();
     // A date or a year: "December 10, 2026", "10 December"
     if (MONTH.test(counted || '')) continue;
@@ -1267,8 +1289,14 @@ function comparable(a, b) {
   );
 }
 
-const CELL_NO =
-  /^(?:[-–—✗✘×x]|no|none|closed|n\/?a|nil|not\s+(?:covered|included|insured|available|offered|provided|reimbursed|refunded|refundable|paid|applicable|allowed|eligible)|excluded|)\.?$/i;
+const NO_VALUE =
+  '(?:[-–—✗✘✕✖❌×x]|no|none|nothing|closed|n\\/?a|nil|un(?:available|insured|paid)|excluded|(?:is\\s+|are\\s+)?not\\s+(?:part\\s+of\\s+(?:this|it|the\\s+(?:plan|policy|package))|(?:\\p{L}+ly\\s+)?(?:covered|included|insured|available|offered|provided|reimbursed|refunded|refundable|paid|applicable|allowed|eligible|entitled|possible|granted|given|permitted|supported|reimbursable))|no\\s+(?:cover|coverage|entitlement|allowance|reimbursement|refund|support|access|benefit|protection))';
+const CELL_NO = new RegExp(`^(?:${NO_VALUE}|)\\.?$`, 'iu');
+// "Legal costs – none", "Legal costs (not covered)", "Legal costs: n/a"
+const NO_ENTRY = new RegExp(
+  `^([^:.!?()]{1,80}?)[*_]*\\s*(?:(?::|=|\\s[-–—])[*_]*\\s*${NO_VALUE}|\\(${NO_VALUE}\\))[*_]*\\s*[.]?\\s*$`,
+  'iu',
+);
 // "Theft: 500 euros", "**Theft:** 500 euros"
 const KEYED =
   /^(?:[^:.!?]{1,60}:[*_]*\s+\S|[^:.!?=]{1,60}\s=\s\S|\s*(?:\*\*|__)[^*_]{1,60}(?:\*\*|__)\s*[-–—|:,]\s*\S)/;
@@ -1380,6 +1408,7 @@ function headingOf(line, before, after) {
     !/[.!?,;|]$/.test(text) &&
     !text.includes('|') &&
     !/\t| {2,}/.test(text) &&
+    !NO_ENTRY.test(text) &&
     !saysSomething(text)
   ) {
     return { level: 7, text };
@@ -1530,7 +1559,8 @@ function tableStatements(rows, headings) {
       if (counted) {
         for (const a of amounts) if (a.unit === null) a.of = counted;
       }
-      const sure = withRepeats([...about, ...wordsOf(cell)]);
+      const isNo = CELL_NO.test(cell.trim());
+      const sure = withRepeats([...about, ...(isNo ? [] : wordsOf(cell))]);
       out.push(
         ...(amounts.length > 0 ? amounts : [null]).map((amount) => ({
           amount,
@@ -1540,8 +1570,8 @@ function tableStatements(rows, headings) {
           cell: true,
           title: wordsOf(title),
           ...(bounds.length > 0 && { rows: bounds }),
-          negated: CELL_NO.test(cell.trim()),
-          denies: CELL_NO.test(cell.trim()),
+          negated: isNo,
+          denies: isNo,
           holds:
             amount !== null ||
             /^(?:yes|✓|✔|covered|included|unlimited)\b/i.test(cell.trim()),
@@ -1784,7 +1814,9 @@ function sentenceStatements(sentence, headings, state) {
       }),
     ];
   }
-  const written = plain(sentence.replace(LIST_MARK, ''));
+  const entry = sentence.replace(LIST_MARK, '');
+  const none = NO_ENTRY.exec(entry);
+  const written = plain(none ? `${none[1]}: none` : entry);
   // "- Week: 120 euros"
   const period = PERIOD_LABEL.exec(written);
   const text = period
@@ -2007,7 +2039,13 @@ function readStatements(text, titles = []) {
           state.asked = true;
           return;
         }
-        if (i === 0 && all.length > 1 && isTitle(sentence)) {
+        if (
+          i === 0 &&
+          all.length > 1 &&
+          isTitle(sentence) &&
+          // "Roaming: none" above "Data: 25 euros"
+          !NO_ENTRY.test(sentence)
+        ) {
           title = sentence.replace(/[.!?:]+$/, '');
           return;
         }

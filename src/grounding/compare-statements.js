@@ -345,7 +345,8 @@ const specific = (words) => [...words].filter((word) => !GENERIC.has(word));
 const KINDS = new Set(
   (
     'policy plan tariff contract package scheme insurance warranty option ' +
-    'customer employee staff member rule case period per'
+    'customer employee staff member rule case period per ' +
+    'membership subscription tier'
   ).split(' '),
 );
 /** Words a source leaves out without saying anything else. */
@@ -449,6 +450,47 @@ function forEach(claim) {
   return [first, second].map((name) => `${article}${name} ${rest}`);
 }
 
+// Other ways to say that something isn't covered
+const REWORDED = [
+  // "Roaming falls outside the Go tariff"
+  [
+    /^(.*?)\s+(?:falls?|is|are|lies?)\s+outside\s+(?:of\s+)?(?:the\s+(?:scope|cover(?:age)?)\s+of\s+)?(.*)$/i,
+    '$1 is not covered by $2',
+  ],
+  // "Go leaves out roaming", "Go customers have to do without roaming"
+  [
+    /^(.*?)\s+(?:leaves?\s+out|lacks?|omits?|(?:(?:have|has|must)\s+(?:to\s+)?)?(?:do|does|go|goes)\s+without|(?:is|are)\s+without|misses\s+out\s+on|miss\s+out\s+on)\s+(.*)$/i,
+    '$1 does not include $2',
+  ],
+  // "Roaming is not something the Go tariff includes"
+  [
+    /^(.*?)\s+(?:is|are)(?:\s+not|n['’]t)\s+(?:something|anything|one\s+of\s+the\s+things)\s+(?:that\s+)?(.*?)\s+(?:covers?|includes?|offers?|provides?|pays?\s+for)\b(.*)$/i,
+    '$1 is not included in $2$3',
+  ],
+  // "The Go tariff doesn't come with roaming", "…does not apply to cooks"
+  [
+    /\b(does\s+not|do\s+not|doesn['’]t|don['’]t)\s+(?:come\s+with|extend\s+to)\s+/i,
+    '$1 include ',
+  ],
+  [
+    /^([^,]*?)\s+(?:does\s+not|do\s+not|doesn['’]t|don['’]t)\s+(?:apply|extend)\s+(?:to|for|in|with|under)\s+/i,
+    '$1 is not available for ',
+  ],
+  // "Gold policyholders"
+  [
+    /\b(\p{Lu}[\p{L}\d]*)\s+(?:policy[\s-]?holders|subscribers|users|clients|buyers)\b/gu,
+    '$1 customers',
+  ],
+];
+function saidPlainly(claim) {
+  if (/\d/.test(claim)) return claim;
+  const plainly = REWORDED.reduce(
+    (text, [pattern, words]) => text.replace(pattern, words),
+    claim,
+  );
+  return DENIAL.test(plainly) ? plainly : claim;
+}
+
 const NOTHING_SAID = {
   misplaced: null,
   contradicted: null,
@@ -464,7 +506,7 @@ function compareClaim(
   { before, answerText, conditionCheck = true } = {},
 ) {
   const none = NOTHING_SAID;
-  const text = withoutMarkers(String(claim || ''));
+  const text = saidPlainly(withoutMarkers(String(claim || '')));
   const denies = DENIAL.test(text);
   const index = indexOf(sources);
   const read = claimStatements(
@@ -593,6 +635,17 @@ function compareClaim(
     // A number without a unit ("open from 9 to 5") says little: only when
     // enough else is named
     if (words.length === 0) continue;
+    const swapped = otherCode(words, amount, giving, byWord);
+    if (swapped) {
+      return {
+        ...none,
+        misplaced: {
+          value: amount.value,
+          unit: amount.unit,
+          sourceSentence: swapped.statement.text,
+        },
+      };
+    }
     if (amount.unit === null && (words.length < 2 || !amount.stated)) continue;
     const most = Math.ceil(words.length * MOSTLY);
     const about = aboutMost(words, most, byWord);
@@ -673,6 +726,37 @@ function compareClaim(
 // "Business Basic", "VK-20": a name, and what can make it a longer one
 const NAME =
   /(?<![\p{L}\p{N}])\p{Lu}[\p{L}\p{N}]*(?:[ -](?:\p{Lu}|\d)[\p{L}\p{N}]*)*/gu;
+
+// "The phone number of Repairs" is about Repairs
+const CODE_LABELS = new Set(
+  'phone telephone number code order policy account customer contract line fax mobile call reference id'
+    .split(' ')
+    .map(root),
+);
+/**
+ * The entry on what a claim names, when its number is a code ("555-0187")
+ * that the sources give for other things only: "Call Repairs on 555-0187",
+ * the number of Billing.
+ */
+function otherCode(words, amount, giving, byWord) {
+  if (!/\d{3}/.test(amount.value) || !/\d-\d/.test(amount.value)) {
+    return undefined;
+  }
+  if (giving.length === 0) return undefined;
+  const names = ({ statement }) =>
+    specific(statement.sure).filter((w) => !CODE_LABELS.has(w));
+  if (giving.some((s) => names(s).every((w) => words.includes(w)))) {
+    return undefined;
+  }
+  return aboutMost(words, 1, byWord).find(
+    (s) =>
+      s.statement.amount &&
+      /\d-\d/.test(s.statement.amount.value) &&
+      s.statement.amount.value !== amount.value &&
+      names(s).length > 0 &&
+      names(s).every((w) => words.includes(w)),
+  );
+}
 
 /**
  * The cell a claim is about, when its amount stands in another one with
@@ -1030,7 +1114,7 @@ function compareGrant(text, read, { all, byWord, vocabulary }) {
 const DENYING = new Set(
   (
     'eligible part protection protect come claim rule company right option use ' +
-    'against without trip'
+    'given against without trip something anything outside scope entitlement benefit'
   )
     .split(' ')
     .map(root),
@@ -1060,7 +1144,23 @@ function compareDenial(text, read, { all, byWord, vocabulary }) {
     ({ statement }) =>
       statement.negated && words.every((w) => statement.maybe.includes(w)),
   );
-  if (denial.length > 0) {
+  const covering = aboutMost(words, words.length, byWord).filter(
+    ({ statement }) =>
+      statement.holds &&
+      !statement.negated &&
+      words.every((w) => statement.sure.includes(w)),
+  );
+  // "Care leave: none" is not about paid leave, when that is "5 days"
+  const claimed = new Set(wordsOf(plain(text)));
+  // …nor "roaming: none" for the Max tariff about the Go tariff
+  const telling = wordsOf(plain(text.replace(DENIAL, ' '))).filter(
+    (w) => GENERIC.has(w) && vocabulary.has(w),
+  );
+  const fits = ({ statement }) =>
+    2 * telling.filter((w) => statement.sure.includes(w)).length +
+    (statement.own.every((w) => claimed.has(w) || lead.includes(w)) ? 1 : 0);
+  const best = (list) => Math.max(-1, ...list.map(fits));
+  if (denial.length > 0 && best(denial) >= best(covering)) {
     const sure = denial.filter(
       ({ statement }) =>
         statement.denies && words.every((w) => statement.sure.includes(w)),
@@ -1069,14 +1169,9 @@ function compareDenial(text, read, { all, byWord, vocabulary }) {
       ? { supportedBy: [...new Set(sure.map((s) => s.index))], score: 1 }
       : {};
   }
-  const covering = aboutMost(words, words.length, byWord).find(
-    ({ statement }) =>
-      statement.holds &&
-      !statement.negated &&
-      words.every((w) => statement.sure.includes(w)),
-  );
-  return covering
-    ? { contradicted: { sourceSentence: covering.statement.text } }
+  const found = covering.find((s) => fits(s) === best(covering));
+  return found
+    ? { contradicted: { sourceSentence: found.statement.text } }
     : {};
 }
 

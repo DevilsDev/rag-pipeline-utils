@@ -18,13 +18,16 @@ page.
 
 ### Fixed
 
+- **A wrong number with a hyphen is unsupported again.** 4.7.1 compared only
+  the part before the hyphen, so "555-0187" passed for "555-0142". This covers
+  phone, policy, order and account numbers, and ranges such as "10-12 weeks".
 - **`checkAnswer` lets fewer wrong "the documents don't say" answers pass**,
   most of all for ordinary paragraphs. "The rules don't say who chairs the
   committee" is unsupported when a sentence names the chair.
 - **"Not covered" answers are read in more wordings**, in the answer and in the
   sources: "comes without phone support", "isn't part of the Starter plan",
-  "No car allowance" in a list. Right ones are flagged less often and wrong
-  ones pass less often.
+  "No car allowance", "none", "n/a" or "excluded" in a list or table. Right
+  ones are flagged less often and wrong ones pass less often.
 - **A wrong day, name, place or "with" for "without" in a short plain sentence
   is unsupported** when a source sentence says the same with another one:
   "Lessons run on Fridays" when it is Tuesdays.
