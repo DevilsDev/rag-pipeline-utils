@@ -404,6 +404,119 @@ describe("column names in PDF tables", () => {
     expect(text).toContain("| Theft | 500 | 50 | 900 | 20 |");
   });
 
+  test.each([
+    ["in the middle of", 210, 230, 370, 390],
+    ["at the left of", 160, 180, 320, 340],
+    ["at the right of", 260, 280, 420, 440],
+  ])("a year %s its two columns names both", (_, a, b, c, d) => {
+    const text = tableOf([
+      {
+        cells: [
+          ["2004", a, b],
+          ["2005", c, d],
+        ],
+      },
+      { ...row("State", "Cases", "Rate", "Cases", "Rate"), gap: 12 },
+      ...rows,
+    ]);
+    expect(text).toContain(
+      "| State | 2004 Cases | 2004 Rate | 2005 Cases | 2005 Rate |",
+    );
+  });
+
+  test("a title right above the column names stays the title", () => {
+    const part = (title) => [
+      { cells: [[title, 50, 230]], gap: 40 },
+      { ...row("Cover", "Limit", "Excess"), gap: 12 },
+      ...[
+        ["Theft", "500", "50"],
+        ["Glass", "150", "80"],
+        ["Storm", "700", "90"],
+      ].map((cells) => ({ ...row(...cells), gap: 12 })),
+    ];
+    const text = tableOf([
+      ...part("Limits of the Standard policy"),
+      ...part("Limits of the Premium policy"),
+    ]);
+    expect(text.match(/\| Cover \| Limit \| Excess \|/g)).toHaveLength(2);
+    expect(text).toMatch(/Standard policy\W+\| Cover/);
+    expect(text).toMatch(/Premium policy\W+\| Cover/);
+  });
+
+  describe("two lists side by side", () => {
+    const beside = (...cells) => ({
+      cells: cells.map((text, i) => {
+        const x = [50, 160, 300, 410][i];
+        return [text, x, x + 40];
+      }),
+    });
+    const lists = [
+      beside("Alabama", "1,204", "Texas", "9,204"),
+      beside("Alaska", "880", "Utah", "780"),
+      beside("Arizona", "2,210", "Vermont", "210"),
+    ];
+
+    test("a list that goes on beside itself is one list", () => {
+      const text = tableOf([
+        beside("State", "Schools", "State", "Schools"),
+        ...lists,
+      ]);
+      expect(text).toContain("| State | Schools |");
+      expect(text).toContain("| Alabama | 1,204 |");
+      expect(text).toContain("| Texas | 9,204 |");
+    });
+
+    test("without column names no row takes its neighbour's amount", () => {
+      const text = tableOf(lists);
+      expect(text).toContain("| Alabama | 1,204 |");
+      expect(text).toContain("| Vermont | 210 |");
+    });
+  });
+
+  test("two tables right under each other are two tables", () => {
+    const text = tableOf([
+      row("Cover", "Limit", "Excess", "Fee"),
+      row("Theft", "500", "50", "5"),
+      row("Glass", "150", "80", "6"),
+      row("Storm", "700", "90", "7"),
+      {
+        cells: [
+          ["Region", 50, 90],
+          ["Claims", 205, 245],
+          ["Paid", 290, 330],
+        ],
+        gap: 32,
+      },
+      ...[
+        ["North", "12", "9"],
+        ["South", "15", "8"],
+        ["West", "19", "7"],
+      ].map(([name, a, b]) => ({
+        cells: [
+          [name, 50, 90],
+          [a, 205, 245],
+          [b, 290, 330],
+        ],
+      })),
+    ]);
+    expect(text).toContain("| Cover | Limit | Excess | Fee |");
+    expect(text).toContain("| Region | Claims | Paid |");
+    expect(text).toContain("| South | 15 | 8 |");
+  });
+
+  test("the items of a list are not a table", () => {
+    const text = tableOf(
+      ["Theft of goods", "Broken glass", "Storm damage"].map((item) => ({
+        cells: [
+          ["•", 50, 54],
+          [item, 70, 150],
+        ],
+      })),
+    );
+    expect(text).not.toContain("|");
+    expect(text).toContain("Broken glass");
+  });
+
   test("columns that can't be told apart get no name", () => {
     const text = tableOf([
       {

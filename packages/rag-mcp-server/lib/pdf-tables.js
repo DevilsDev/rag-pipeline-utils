@@ -438,27 +438,63 @@ function readLoose([first, ...rest]) {
   return table && { ...table, skipped };
 }
 
+/** How wide one list is when a header has the same names again: 2 of 4. */
+function widthOfOne(header) {
+  for (let width = 2; width <= header.length / 2; width++) {
+    if (header.length % width > 0) continue;
+    if (header.every((name, c) => name && name === header[c % width])) {
+      return width;
+    }
+  }
+  return null;
+}
+
 /**
- * "Item | Limit | Item | Limit": two lists side by side are read as one, the
+ * The same for lists with other names for their first column, "Exporter |
+ * Value | Importer | Value", or without names: a name and its amounts, twice.
+ */
+function widthOfLists({ header, pages }) {
+  const isName = (c) => {
+    const cells = pages.flatMap((rows) => rows.map((row) => row[c]));
+    const texts = cells.filter((cell) => WORD.test(cell) && !isAmount(cell));
+    const amounts = cells.filter(isAmount);
+    const filled = cells.filter(Boolean).length;
+    if (texts.length > 0.8 * filled) return true;
+    return amounts.length > 0.8 * filled ? false : null;
+  };
+  const names = header.map((_, c) => isName(c));
+  const width = names.indexOf(true, 1);
+  if (names[0] !== true || width < 2 || header.length % width > 0) return null;
+  const again = header.every(
+    (name, c) =>
+      names[c] === (c % width === 0) &&
+      (c % width === 0 || name === header[c % width]),
+  );
+  return again ? width : null;
+}
+
+/**
+ * "Item | Limit | Item | Limit": lists side by side are read as one, the
  * left one first.
  */
 function stacked(table) {
   const { header, pages } = table;
-  const half = header.length / 2;
-  const twice =
-    half >= 2 &&
-    Number.isInteger(half) &&
-    header.slice(0, half).every((name, c) => name && name === header[c + half]);
-  if (!twice || pages.flat().some(isGroup)) return table;
+  if (header.length < 4 || pages.flat().some(isGroup)) return table;
+  const width = widthOfOne(header) || widthOfLists(table);
+  if (!width) return table;
+  const lists = header.flatMap((_, c) => (c % width === 0 ? [c] : []));
+  const named = lists.some((c) => header[c] !== header[0]);
+  const blank = Array(width - 1).fill('');
   return {
     ...table,
-    header: header.slice(0, half),
+    header: header.slice(0, width),
     pages: pages.map((rows) =>
-      [0, half].flatMap((from) =>
-        rows
-          .map((row) => row.slice(from, from + half))
+      lists.flatMap((from) => [
+        ...(named ? [[header[from], ...blank]] : []),
+        ...rows
+          .map((row) => row.slice(from, from + width))
           .filter((row) => row.some(Boolean)),
-      ),
+      ]),
     ),
   };
 }
@@ -474,13 +510,46 @@ function stacked(table) {
  *   `repeated` says whether the page has the column names
  */
 function readTable(parts) {
+  const above = titleAbove(parts[0]);
+  const table = readParts([parts[0].slice(above), ...parts.slice(1)]);
+  if (!table) return above > 0 ? readParts(parts) : null;
+  const skipped = above + (table.skipped || 0);
+  return skipped > 0 ? { ...table, skipped } : table;
+}
+
+/**
+ * How many of the first lines are a title right above the column names:
+ * at the left, and wider than any name in the first column.
+ */
+function titleAbove(lines) {
+  const [first, second] = lines;
+  if (first.cells.length > 1 || !(second?.cells.length > 1)) return 0;
+  const rows = lines.filter(({ cells }) => cells.length > 1);
+  const [cell] = first.cells;
+  const left = Math.min(...rows.map(({ cells }) => cells[0].x));
+  const names = rows.map(({ cells }) => cells[0]);
+  const widest = Math.max(
+    ...names.filter(({ x }) => x < left + first.size).map(({ end }) => end),
+  );
+  const isWide = cell.end > widest + first.size && words(cell.text) > 2;
+  return isWide && Math.abs(cell.x - left) < 2 ? 1 : 0;
+}
+
+/** Whether only the column names have a column: "2004" above two columns. */
+const hasPhantom = ({ header, pages }, [first]) =>
+  first[0].cells.length < header.length &&
+  header.some((_, c) => c > 0 && pages.flat().every((row) => row[c] === ''));
+
+function readParts(parts) {
   const columns = columnsOf(parts.flat());
-  const table =
+  const strict =
     (columns && readRows(parts, columns)) ||
     (parts.length > 1 && readMoved(parts)) ||
-    (parts.length > 1 && columns && readWider(parts, columns)) ||
-    readTall(parts) ||
-    readLoose(parts);
+    (parts.length > 1 && columns && readWider(parts, columns));
+  const table =
+    strict && !hasPhantom(strict, parts)
+      ? strict
+      : readTall(parts) || readLoose(parts) || strict;
   return table && stacked(table);
 }
 
@@ -529,15 +598,17 @@ const centre = ({ x, end }) => (x + end) / 2;
 
 /**
  * The columns that each name of a line is over, or null when they are not
- * names over several columns. Such a name is in the middle of its columns,
+ * names over several columns. Such a name is at the `way` of its columns,
  * and the names of a line are over all of the group's columns together.
  */
-function spansOf(cells, group, columns, pitch) {
+function spansOf(cells, group, way, { columns, wider, pitch }) {
   if (cells.length === 0 || cells.length > group.to - group.from) return null;
-  const off = (cell, from, to) =>
-    Math.abs(
-      centre(cell) - centre({ x: columns[from].x, end: columns[to].end }),
-    );
+  const off = (cell, from, to) => {
+    if (way === 'left') return Math.abs(cell.x - wider[from].x);
+    if (way === 'right') return Math.abs(cell.end - wider[to].end);
+    const span = { x: columns[from].x, end: columns[to].end };
+    return Math.abs(centre(cell) - centre(span));
+  };
   // The best way to divide the columns up to `to` among the names so far
   let best = new Map([[group.from - 1, { sum: 0, spans: [] }]]);
   for (const cell of cells) {
@@ -552,8 +623,9 @@ function spansOf(cells, group, columns, pitch) {
     }
     best = longer;
   }
+  const most = pitch * (way === 'middle' ? 0.5 : 0.25);
   const spans = best.get(group.to)?.spans;
-  return spans?.every(({ cell, from, to }) => off(cell, from, to) < pitch / 2)
+  return spans?.every(({ cell, from, to }) => off(cell, from, to) < most)
     ? spans
     : null;
 }
@@ -561,10 +633,14 @@ function spansOf(cells, group, columns, pitch) {
 /** The names over each column, or null when that isn't clear. */
 function columnNames(lines, columns) {
   // Staggered names, each over its own column, or names over several
-  return namesOver(lines, columns, false) || namesOver(lines, columns, true);
+  for (const way of [null, 'middle', 'left', 'right']) {
+    const names = namesOver(lines, columns, way);
+    if (names) return names;
+  }
+  return null;
 }
 
-function namesOver(lines, columns, several) {
+function namesOver(lines, columns, way) {
   const names = columns.map(() => []);
   // A name is often wider than the amounts under it
   const full = lines.find((line) => line.cells.length === columns.length);
@@ -605,7 +681,8 @@ function namesOver(lines, columns, several) {
     }
     const next = [];
     for (const [g, group] of groups.entries()) {
-      const over = several && spansOf(inside[g], group, columns, pitch);
+      const over =
+        way && spansOf(inside[g], group, way, { columns, wider, pitch });
       if (over) {
         for (const { cell, from, to } of over) {
           for (let c = from; c <= to; c++) names[c].push(cell.text);
@@ -629,7 +706,8 @@ function namesOver(lines, columns, several) {
   const header = names.map((texts) => collapse(texts.join(' ')));
   const own = header.slice(1);
   // Each column has a name of its own
-  return own.every(Boolean) && new Set(own).size === own.length ? header : null;
+  const distinct = new Set(own).size === own.length;
+  return own.every(Boolean) && (distinct || widthOfOne(header)) ? header : null;
 }
 
 /** "euros" for "1,500 euros": what a value has besides its number. */
@@ -676,7 +754,10 @@ function readLines(parts, columns, own, known, spaced) {
       return null;
     }
     pages[0] = pages[0].slice(1);
-  } else if (columns.length === 2) {
+  } else if (
+    columns.length === 2 ||
+    widthOfLists({ header: columns.map(() => ''), pages }) === 2
+  ) {
     // Without column names, only "name, value" pairs say what a value is
     header = columns.map(() => '');
   } else return null;
@@ -726,8 +807,21 @@ function readLines(parts, columns, own, known, spaced) {
     }
   }
 
+  // A row of the same values again and again is no header
+  const titles = header.slice(1).filter(Boolean);
+  if (
+    titles.length > 2 &&
+    new Set(titles).size < titles.length / 2 &&
+    !widthOfOne(header)
+  ) {
+    return null;
+  }
+
   // Two columns of prose line up too: a table has short cells, with values
   const body = pages.flat();
+  // The items of a list
+  const bullets = body.filter(([name]) => /^[^\p{L}\d]$/u.test(name));
+  if (bullets.length > body.length / 2) return null;
   const all = [header, ...body].flat().filter(Boolean);
   if (median(all.map(words)) > 5 || all.some((cell) => words(cell) > 20)) {
     return null;

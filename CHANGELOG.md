@@ -48,8 +48,11 @@ page.
   own, a currency sign apart from its amount, a table that goes on with its
   columns at other positions or with a column more, a table drawn with dots,
   dashes or bars, names that reach under the next column, column names on
-  different heights, and two lists side by side. Columns whose names can't be told apart get empty
-  names, with the header as text above the table.
+  different heights, a year over two columns, a title right above the column
+  names, lists side by side with or without column names, and two tables right
+  under each other. Columns whose names can't be told apart get empty names,
+  with the header as text above the table.
+- The items of a bulleted list in a PDF are no longer read as a table.
 - A short last page of a table (under 50 characters) is indexed. It was left
   out as a page with too little text.
 
@@ -63,8 +66,8 @@ page.
 ### Known gaps
 
 - Many tables in real reports still stay plain text, so their right amounts can
-  be flagged: of 379 tables with amounts in 404 public reports, 163 are read.
-  The others have merged cells between their rows, text beside the table, text
+  be flagged: of 1,030 tables with amounts in 1,082 public reports, 572 are
+  read. The others have merged cells between their rows, text beside the table, text
   printed over other text, or no column names.
 - `checkAnswer` doesn't read a caption of more than 14 words as the name of its
   table.

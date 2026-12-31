@@ -42,6 +42,7 @@ const CAPTION =
 const NOTE = /^(?:[*†‡§¹²³]|\(?[\da-z]\)\s|\d\s+\p{L}|(?:notes?|source)\b)/iu;
 const MAX_ABOVE = 3; // lines above a table that can be taken for its rows
 const MAX_NOTES = 4; // lines of notes under a table at the end of a page
+const MAX_PIECES = 6; // times that lines close together are taken apart
 const MAX_BETWEEN = 2; // pages put between the two parts of a table
 const KEYED = /^[^:.!?]{1,60}:\s+\S/;
 const ENDS = /[.!?:;…]["'”’)\]]*$/;
@@ -413,12 +414,39 @@ function placeOf(page, rows) {
 const middle = (numbers) =>
   [...numbers].sort((a, b) => a - b)[Math.floor(numbers.length / 2)];
 
+const hasValue = (cell) => /\d/.test(cell.text) && !/^\d{4}$/.test(cell.text);
+
+/**
+ * Two tables right under each other, apart: with more space above them than
+ * rows have, lines without amounts are the second one's title and column
+ * names. As one table, its amounts would get the first one's column names.
+ */
+function apartAtNames(run) {
+  const gaps = run.slice(1).map((row, i) => run[i].y - row.y);
+  const amounts = run.map((row) => row.cells.slice(1).some(hasValue));
+  const wide = 1.3 * middle(gaps);
+  for (let at = 2; at < run.length - 2; at++) {
+    if (gaps[at - 1] < wide || !amounts[at - 1] || !amounts[at - 2]) continue;
+    let end = at;
+    while (end < run.length && !run[end].cells.some(hasValue)) end++;
+    const names = end > at && end - at <= MAX_ABOVE && run[end - 1];
+    if (!names || names.cells.length < 3) continue;
+    if (!amounts[end] || !amounts[end + 1]) continue;
+    return [run.slice(0, at), ...apartAtNames(run.slice(at))];
+  }
+  return [run];
+}
+
 /** Finds the tables, those that go on over pages first, as a whole. */
 function findTables(pages) {
-  for (const page of pages) page.tables = [];
+  for (const page of pages) {
+    page.tables = [];
+    page.runs = page.runs.flatMap(apartAtNames);
+  }
   const done = new Set();
-  const add = (parts, dry = false) => {
-    const addAll = (some, cut) => addTable(some, cut, dry);
+  // `dry`: only whether it reads; `least`: columns that it must have
+  const add = (parts, { dry = false, least = 2 } = {}) => {
+    const addAll = (some, cut) => addTable(some, { cut, dry, least });
     if (addAll(parts)) return true;
     // Lines close to a table are in its run: a title or the end of a
     // paragraph above it, a source or a page's footer under it
@@ -444,10 +472,12 @@ function findTables(pages) {
     }
     return false;
   };
-  const reads = (parts) => add(parts, true);
-  const addTable = (parts, cut = false, dry = false) => {
+  const reads = (parts) => add(parts, { dry: true });
+  const addTable = (parts, { cut = false, dry, least }) => {
     const table = readTable(parts.map(({ run }) => run));
-    if (!table) return false;
+    if (!table || table.header.length < least) return false;
+    // A piece without column names may be cut off from them
+    if (least > 2 && !table.header.some(Boolean)) return false;
     // "Limit | Excess | Limit | Excess": the lines above say whose they are
     const names = table.header.filter(Boolean);
     if (cut && new Set(names).size < names.length) return false;
@@ -475,6 +505,19 @@ function findTables(pages) {
       whole ??= page.tables[page.tables.length - 1];
     });
     return true;
+  };
+  // Tables right under each other: apart where the most space is
+  const addPieces = (page, run, depth = 0) => {
+    // A piece in two columns can be any list
+    const least = depth === 0 ? 2 : 3;
+    if (run.length < 3 || add([{ page, run }], { least })) return;
+    if (depth === MAX_PIECES) return;
+    const gaps = run.slice(1).map((row, i) => run[i].y - row.y);
+    const widest = Math.max(...gaps);
+    if (widest < 1.3 * middle(gaps)) return;
+    const at = gaps.indexOf(widest) + 1;
+    addPieces(page, run.slice(0, at), depth + 1);
+    addPieces(page, run.slice(at), depth + 1);
   };
   for (let i = 0; i < pages.length - 1; i++) {
     const edge = edgeRun(pages[i], true);
@@ -522,7 +565,7 @@ function findTables(pages) {
   for (const page of pages) {
     for (const run of page.runs) {
       if (run.some((row) => done.has(row))) continue;
-      add([{ page, run }]);
+      addPieces(page, run);
     }
     page.tables.sort((a, b) => a.from - b.from);
   }
