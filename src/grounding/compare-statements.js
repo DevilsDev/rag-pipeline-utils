@@ -42,6 +42,7 @@ const {
 } = require('./sibling-tables');
 const { withNumberedColumns } = require('./numbered-columns');
 const { swappedCode } = require('./swapped-code');
+const { otherRowsCode } = require('./listed-codes');
 const { exactCell, flat, numbersInGroups, saysMinus } = require('./exact-rows');
 const { cellSaid, saysHeader } = require('./cell-kinds');
 
@@ -697,7 +698,9 @@ function compareClaim(
   );
   const amounts = ownAmounts(text, read, index);
   if (index.all.length === 0) return none;
-  const swap = denies ? null : swappedCode(text, sources);
+  const swap = denies
+    ? null
+    : swappedCode(text, sources) || otherRowsCode(claim, sources);
   if (swap) {
     return {
       ...none,

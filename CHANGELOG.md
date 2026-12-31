@@ -90,6 +90,9 @@ page.
   "43 mg/L" is compared with a column "Dissolved solids".
 - **"Pty. Ltd." and "Co. KG" no longer end a sentence**, so the amount after
   such a name is compared with the rest of its sentence.
+- **Codes in a list belong to their row**: with "41071 | Brinford | QBRI", the
+  answers "The code of Aldmoor is 41071" and "The unit of Aldmoor is QBRI"
+  passed. Codes of letters, short codes and codes before the name count too.
 - **Columns named by numbers or times**, such as "Model | 12 | 24 | 36" for
   hours ahead or "Plan | 12 months | 24 months": an amount of another column
   passed, or right answers were flagged.
