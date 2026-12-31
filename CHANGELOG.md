@@ -93,7 +93,10 @@ A patch release. No API is removed and no config needs to change.
   documents don't say", under a heading that names the policy, passed once in
   24 held-out answers (0 before). A right answer drawn from "the Plan Start
   Plus and the Plan Start Plus Team have a warranty of 36 months, the Plan
-  Start 24 months" is flagged.
+  Start 24 months" is flagged. After "The handbook doesn't mention pets.", "It
+  only covers remote work (working from home for up to two days per week)" now
+  passes in our handbook test, though the source adds "with their manager's
+  approval".
 - **`checkAnswer` is slower:** about 20 ms per answer instead of 6 ms in our
   benchmark, and about 2 seconds for a source of 20,000 lines.
 - **Swapped amounts from tables in CSV, Word, PDF and HTML files can still
