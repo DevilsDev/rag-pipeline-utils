@@ -19,7 +19,7 @@ const {
 const { normalizeText } = require('../evaluate/normalize-text');
 const { readable } = require('./layouts');
 const { UNIT_WORDS, numberOf, root, stem } = require('./claim-words');
-const { whenOf } = require('./when');
+const { whenOf, monthsIn } = require('./when');
 const { placeOf } = require('./sibling-tables');
 const { codeOf, flat, isNegative } = require('./exact-rows');
 
@@ -1368,7 +1368,20 @@ function comparable(a, b) {
   );
 }
 /** "metre", from a column "Depth (metres)", is the unit of "14 m". */
-const isUnit = (of, unit) => of === unit || UNIT_NAMES[of] === unit;
+const isUnit = (of, unit) =>
+  of === unit || UNIT_NAMES[of] === unit || isConcentration(unit);
+/** "43 mg/L" can stand in a column "Dissolved solids": those aren't counted. */
+const isConcentration = (unit) => /^(?:m[gl]perkg|m?gperl)$/.test(unit || '');
+
+// "Moss Lake (site 3)", "Fern Creek 2.5 kilometers above mouth"
+const IN_BRACKETS = /\s*\([^()]*\)\s*$/;
+const DISTANCE_FROM =
+  /\b\d+(?:\.\d+)?\s\p{L}+\s(?:above|below|from|upstream|downstream|north|south|east|west|off|outside|inside)\b/gu;
+/** Whether a row with a name only names a place, whose number is no amount. */
+const isPlace = (name) => {
+  const bare = name.replace(IN_BRACKETS, '').replace(DISTANCE_FROM, ' ');
+  return /^\p{Lu}\p{L}+\s\p{L}/u.test(bare) && !/[\d%$€£:]/.test(bare);
+};
 
 const NO_VALUE =
   '(?:[-–—✗✘✕✖❌×x]|no|none|nothing|closed|n\\/?a|nil|un(?:available|insured|paid)|excluded|(?:is\\s+|are\\s+)?not\\s+(?:part\\s+of\\s+(?:this|it|the\\s+(?:plan|policy|package))|(?:\\p{L}+ly\\s+)?(?:covered|included|insured|available|offered|provided|reimbursed|refunded|refundable|paid|applicable|allowed|eligible|entitled|possible|granted|given|permitted|supported|reimbursable))|no\\s+(?:cover|coverage|entitlement|allowance|reimbursement|refund|support|access|benefit|protection))';
@@ -1831,10 +1844,11 @@ function tableStatements(rows, headings, lead = '') {
       ? kindIn([...lead.split('\n'), ...headings.slice().reverse()])
       : '';
   const bare = (cell) => cell.replace(/[*_`]+/g, ' ').trim();
+  const months = monthsIn([lead, ...headings].join(' '));
   // The first columns, as long as they hold only dates and times of day
   const isTimed = (c) => TIMED.test(header[c] || '');
   const isWhen = (cell, c) => {
-    const when = whenOf(bare(cell), { row: true, timed: isTimed(c) });
+    const when = whenOf(bare(cell), { row: true, timed: isTimed(c), months });
     return when !== null && !/[\p{L}\d]/u.test(when.rest);
   };
   let dated = 0;
@@ -1850,18 +1864,21 @@ function tableStatements(rows, headings, lead = '') {
   let above = [];
   for (const row of body) {
     const filled = row.filter((c) => c !== '');
+    const name = normalizeText(row[0] || '');
     if (
       filled.length === 1 &&
-      row[0] &&
+      name &&
       columns > 2 &&
-      (!holds(row[0]) || isWhen(row[0], 0))
+      (!holds(name) || isWhen(name, 0) || (columns > 3 && isPlace(name)))
     ) {
       // Another policy's rows are no neighbors of these
       columnCells.forEach((_, c) => (columnCells[c] = []));
       // As the claims are read: "Plus policy" is a name, not "plus"
-      group = wordsOf(plain(row[0]));
-      groupName = flat(plain(row[0]));
-      groupText = bare(row[0]);
+      group = wordsOf(plain(name));
+      groupName = holds(name)
+        ? flat(name.replace(IN_BRACKETS, ''))
+        : flat(plain(name));
+      groupText = bare(name);
       continue;
     }
     const labels = [];
@@ -1896,6 +1913,7 @@ function tableStatements(rows, headings, lead = '') {
       {
         row: true,
         timed,
+        months,
       },
     );
     for (let c = 0; c < columns; c++) {
@@ -2714,6 +2732,7 @@ module.exports = {
   readStatements,
   amountsIn,
   comparable,
+  isConcentration,
   plain,
   wordsOf,
   clashes,

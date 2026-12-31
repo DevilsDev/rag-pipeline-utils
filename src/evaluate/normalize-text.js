@@ -20,18 +20,33 @@ const GLUED_UNIT =
 // "10h" and "10 h", not "8h30"
 const HOURS =
   /(?<=(?<![\p{L}\p{N}.,:/])\d{1,4}(?:[.,]\d{1,2})?) ?h(?![\p{L}\p{N}/'’])/gu;
+// A table's "Date Time" cell: "6/9/2004 1430" is at 14:30
+const DATE_AND_TIME =
+  /(?<=(?<![\d/.-])(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2}) )([01]?\d|2[0-3])([0-5]\d)(?= *(?:\||$))/gm;
+// A PDF that writes its spaces as dots: "Kijik.Lake.(site.5)"
+const DOTS_FOR_SPACES =
+  /(?<![^\s|(])\p{Lu}[\p{L}\d()'’-]*(?:\.[\p{L}\d()'’-]+){2,}(?![^\s|,;:.])/gu;
+const spaced = (name) =>
+  (name.match(/\p{L}{3,}/gu) || []).length > 1
+    ? name.replace(/\.(?!\d)|(?<!\d)\./g, ' ')
+    : name;
 
 /**
  * @param {string} text
  * @returns {string} The text with format characters removed, in NFKC, and a
- *   space between a number and its unit; "10h" is "10 hours"
+ *   space between a number and its unit; "10h" is "10 hours", and
+ *   "6/9/2004 1430" in a table is "6/9/2004 14:30"
  */
 function normalizeText(text) {
   let source = String(text);
   if (NON_ASCII.test(source)) {
     source = source.replace(FORMAT_CHARS, '').normalize('NFKC');
   }
-  return source.replace(GLUED_UNIT, ' ').replace(HOURS, ' hours');
+  return source
+    .replace(GLUED_UNIT, ' ')
+    .replace(HOURS, ' hours')
+    .replace(DATE_AND_TIME, '$1:$2')
+    .replace(DOTS_FOR_SPACES, spaced);
 }
 
 /**

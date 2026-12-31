@@ -30,3 +30,25 @@ describe("a number and its unit without a space", () => {
     expect(Date.now() - started).toBeLessThan(1000);
   });
 });
+
+describe("dates, times and names of a table read from a PDF", () => {
+  test.each([
+    ["| 6/9/2004 1430 | 12 |", "| 6/9/2004 14:30 | 12 |"],
+    ["| 2004-06-09 930 | 12 |", "| 2004-06-09 9:30 | 12 |"],
+    ["Moss.Lake.(site.5)", "Moss Lake (site 5)"],
+    [
+      "Moss.River.2.5.kilometers.above.mouth",
+      "Moss River 2.5 kilometers above mouth",
+    ],
+  ])("%s", (text, spaced) => {
+    expect(normalizeText(text)).toBe(spaced);
+  });
+  test.each([
+    "On 6/9/2004 1430 people came",
+    "the U.S.A. and J.R.R. Tolkien",
+    "Node.js 1.2.3",
+    "https://Docs.example.com/a",
+  ])("%s stays as it is", (text) => {
+    expect(normalizeText(text)).toBe(text);
+  });
+});

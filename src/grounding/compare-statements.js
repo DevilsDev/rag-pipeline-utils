@@ -26,6 +26,7 @@ const {
   withPeriods,
   withRows,
   comparable,
+  isConcentration,
   plain,
   wordsOf,
   clashes,
@@ -40,7 +41,7 @@ const {
   numbersInTitles,
 } = require('./sibling-tables');
 const { swappedCode } = require('./swapped-code');
-const { exactCell, flat, saysMinus } = require('./exact-rows');
+const { exactCell, flat, numbersInGroups, saysMinus } = require('./exact-rows');
 const { cellSaid, saysHeader } = require('./cell-kinds');
 
 // Metadata that says what a whole chunk is about
@@ -388,8 +389,12 @@ const sameTime = (a, b) =>
 /** Whether an amount is another answer to the same "how much?". */
 function differs(a, b) {
   if (a.unit === b.unit) return a.value !== b.value;
-  if (a.unit === null && a.of) return a.of === b.unit && a.value !== b.value;
-  if (b.unit === null && b.of) return b.of === a.unit && a.value !== b.value;
+  if (a.unit === null && a.of) {
+    return (a.of === b.unit || isConcentration(b.unit)) && a.value !== b.value;
+  }
+  if (b.unit === null && b.of) {
+    return (b.of === a.unit || isConcentration(a.unit)) && a.value !== b.value;
+  }
   if (a.unit === 'free') return MONEY.has(b.unit) && b.value !== '0';
   if (smaller(a, b)) return Number(a.value) !== Number(b.value) * 100;
   if (smaller(b, a)) return Number(b.value) !== Number(a.value) * 100;
@@ -591,7 +596,7 @@ const NOTHING_SAID = {
 function ownAmounts(text, read, { all, byValue }) {
   const amounts = read.filter((s) => s.amount !== null);
   if (amounts.length < 2) return amounts;
-  const named = numbersInTitles(text, all);
+  const named = [...numbersInTitles(text, all), ...numbersInGroups(text, all)];
   const own = amounts.filter(
     ({ amount }) => !named.includes(flat(amount.value).trim()),
   );
@@ -1143,11 +1148,22 @@ function shorterName(claim, words, maybe, amount, given, index, sources) {
     words.every((w) => s.statement.sure.includes(w)),
   );
   if (holding.length === 0) return undefined;
+  const text = flat(claim);
   const others = aboutMost(words, words.length, index.byWord).filter(
     ({ statement }) =>
       statement.amount &&
       differs(statement.amount, amount) &&
-      words.every((w) => statement.sure.includes(w)),
+      words.every((w) => statement.sure.includes(w)) &&
+      // Not the claim's own cell, counted in thousands, nor the row of "AHU#1"
+      // for a claim that names "AHU#2"
+      !holding.some(
+        ({ statement: own }) =>
+          (own.cell && own.text === statement.text) ||
+          (own.code &&
+            own.code !== statement.code &&
+            text.includes(own.code) &&
+            !(statement.code && text.includes(statement.code))),
+      ),
   );
   if (others.length === 0) return undefined;
   const longer = longerBy(claim, sources);

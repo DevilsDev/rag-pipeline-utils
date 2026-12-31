@@ -137,6 +137,10 @@ const CODE_NEXT =
 /** After an abbreviation of a name, these still start a sentence. */
 const STARTS_SENTENCE =
   /^(?:The|A|An|It|Its|In|On|At|For|From|By|To|Of|As|If|This|That|These|Those|There|They|Their|He|She|His|Her|We|Our|You|Your|I|But|And|Or|So|Not|No|All|Both|Some|Many|Most|However|When|While|What|Who|How|Where|Why|After|Before|Since|With|Each|Other|One|Two|Is|Are|Do|Does)\b/;
+/** "Pty. Ltd.", "Co. KG", "BROS. INC.": one company's name goes on. */
+const COMPANY = /^(?:Co|Pty|Pte|Pvt|Bros|Corp|Inc|Mfg|Intl|Gebr|Cia|Sdn)$/i;
+const COMPANY_NEXT =
+  /^(?:Co|Corp|Inc|Ltd|Limited|LLC|LLP|LP|PLC|KG|KGaA|AG|SA|NV|BV|OHG|GmbH|Bhd)(?![\p{L}\p{N}])/iu;
 /** Those of reports, only when capitalised: "TOTAL Dom. Consumption". */
 const NAME_ABBREVIATIONS = new Set(
   'Dom Mkt Yr Dept Govt Natl Intl Assn Avg Qty Misc Consum'.split(' '),
@@ -167,6 +171,13 @@ function sentenceStarts(text) {
       if (
         (word === 'U.S' || NAME_ABBREVIATIONS.has(word)) &&
         !STARTS_SENTENCE.test(text.slice(end, end + 12))
+      ) {
+        continue;
+      }
+      if (
+        COMPANY.test(word) &&
+        COMPANY_NEXT.test(text.slice(end, end + 12)) &&
+        /\p{Lu}/u.test(text[end])
       ) {
         continue;
       }

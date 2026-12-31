@@ -66,16 +66,28 @@ const MILITARY_IN_ROW = new RegExp(
   'g',
 );
 
+// "14 / 1200" and "14/06:00": a day of the month in the table's title, and a
+// time. Not "3/2004", a month and a year
+const DAY_AND_TIME =
+  /(?<![\d/.:-])([0-3]?\d)\s*\/\s*(?:([01]\d|2[0-3]):([0-5]\d)|(0\d|1[0-8]|2[1-3])([0-5]\d))(?![\d/:])(?:\s*(?:UTC|GMT|Z)\b)?/g;
+const MONTH_NAMED = new RegExp(`\\b${MONTH}`, 'g');
+/** The months that a table's title names, or all when it names none. */
+function monthsIn(title) {
+  const named = [...title.matchAll(MONTH_NAMED)].map((m) => monthOf(m[1]));
+  return named.length > 0 ? [...new Set(named)] : MONTHS.map((_, i) => i + 1);
+}
+
 /**
  * The dates and times of day in a text.
  *
  * @param {string} text
- * @param {{row?: boolean, timed?: boolean}} [options] - `row` for the name of
- *   a table row, `timed` when its header says that it is a time
+ * @param {{row?: boolean, timed?: boolean, months?: number[]}} [options] - `row` for the name of
+ *   a table row, `timed` when its header says that it is a time, `months` for
+ *   those of a row with a day only
  * @returns {{dates: Array, times: number[][], rest: string}|null} `rest` is
  *   the text without them
  */
-function whenOf(text, { row = false, timed = false } = {}) {
+function whenOf(text, { row = false, timed = false, months = [] } = {}) {
   if (!/\d/.test(text)) return null;
   const dates = [];
   const times = [];
@@ -89,6 +101,16 @@ function whenOf(text, { row = false, timed = false } = {}) {
     dates.push({ days: real.map((d) => d.join('-')), year: yearOf(year) });
     return true;
   };
+  if (row && months.length > 0) {
+    take(DAY_AND_TIME, (m) => {
+      const isDay = addDate(
+        months.map((month) => [month, Number(m[1])]),
+        null,
+      );
+      if (isDay) times.push([Number(m[2] || m[4]) * 60 + Number(m[3] || m[5])]);
+      return isDay;
+    });
+  }
   for (const [pattern, read] of DATES)
     take(pattern, (m) => addDate(...read(m)));
   take(row ? SHORT_IN_ROW : SHORT_SAID, (m) => addDate(eitherWay(m[1], m[2])));
@@ -140,4 +162,4 @@ const isThen = (claim, row) =>
     claim[part].every((a) => row[part].some((b) => same(a, b))),
   );
 
-module.exports = { whenOf, isOtherTime, isThen };
+module.exports = { whenOf, monthsIn, isOtherTime, isThen };

@@ -75,6 +75,16 @@ page.
   when 50 GB was the Pro plan's, in tables, lists, headings and sentences,
   because "free" was skipped as an ordinary word. The same for a heading "PLUS"
   or "MAX" in capitals.
+- **Rows named by a day and a time**: under a title with "June 2011", the row
+  "14 / 1200" is 14 June at 12:00, so another row's number no longer passes.
+  "6/9/2004 1430" in a table is at 14:30.
+- **Readings under the name of a place with a number**, such as "Moss Lake
+  (site 3)" or "Moss River 2.5 kilometers above mouth", belong to that place.
+  "43 mg/L" is compared with a column "Dissolved solids".
+- **"Pty. Ltd." and "Co. KG" no longer end a sentence**, so the amount after
+  such a name is compared with the rest of its sentence.
+- **Right answers flagged with their own cell**: in a table counted in
+  thousands, and for "AHU#2" beside "AHU#1".
 - **Columns in metres, litres, grams and other units written out**: with
   "Depth (metres)", another row's or column's number passed.
 - **Tables that only their titles tell apart**: an amount from "Total tobacco"

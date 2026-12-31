@@ -845,3 +845,72 @@ describe("a code after 'Case No.' in a title in capitals", () => {
     expect(await grounded(source, say(two))).toBe(false);
   });
 });
+
+describe("a day and a time in one cell, with the month in the title", () => {
+  const table = (title, separator, time = (t) => t) =>
+    `## ${title}\n\n| | latitude | pressure |\n| --- | --- | --- |\n| 14${separator}${time("0600")} | 21.4 | 1004 |\n| 14${separator}${time("1200")} | 22.0 | 1001 |\n| 15${separator}${time("1200")} | 23.5 | 988 |`;
+  const say = (n) =>
+    `At 1200 UTC on 14 June, the pressure of the storm was ${n} mb.`;
+
+  test.each([
+    ["14 / 1200", table("Track of the storm, June 2011", " / ")],
+    ["14/1200", table("Track of the storm, June 2011", "/")],
+    [
+      "14/12:00",
+      table("Storm, June 2011", "/", (t) => `${t.slice(0, 2)}:${t.slice(2)}`),
+    ],
+    ["two months", table("Storm, 28 May to 15 June 2011", " / ")],
+    ["no month", table("Track of the storm", " / ")],
+  ])("%s", async (_, source) => {
+    expect(await grounded(source, say(1001))).toBe(true);
+    expect(await grounded(source, say(1004))).toBe(false);
+    expect(await grounded(source, say(988))).toBe(false);
+  });
+});
+
+describe("readings under the name of a place", () => {
+  const HEAD =
+    "| Date Time | Alkalinity | Calcium | Dissolved Solids |\n| --- | --- | --- | --- |";
+  const table = (one, two) =>
+    `${HEAD}\n| ${one} |  |  |  |\n| 6/9/2004 1430 | 12 | 6.6 | 43 |\n| 7/14/2004 1200 | 14 | 7.1 | 39 |\n| ${two} |  |  |  |\n| 6/9/2004 1420 | 19 | 9.0 | 41 |`;
+  const say = (what, n, place) =>
+    `The ${what} in ${place} was ${n} mg/L at 14:30 on June 9, 2004.`;
+
+  test.each([
+    ["Moss Lake", "Moss Lake", "Fern Creek"],
+    ["Moss Lake", "Moss Lake (site 3)", "Fern Creek (site 4)"],
+    ["Upper Moss Lake", "Upper.Moss.Lake.(site.3)", "Fern.Creek.(site.4)"],
+    [
+      "Moss River 2.5 kilometers above mouth",
+      "Moss River 2.5 kilometers above mouth (site 3)",
+      "Moss River above Fern Creek (site 4)",
+    ],
+  ])("%s as %s", async (place, one, two) => {
+    const source = table(one, two);
+    expect(await grounded(source, say("alkalinity", 12, place))).toBe(true);
+    expect(await grounded(source, say("dissolved solids", 43, place))).toBe(
+      true,
+    );
+    expect(await grounded(source, say("alkalinity", 43, place))).toBe(false);
+    expect(await grounded(source, say("alkalinity", 14, place))).toBe(false);
+    expect(await grounded(source, say("calcium", 12, place))).toBe(false);
+    expect(await grounded(source, say("dissolved solids", 39, place))).toBe(
+      false,
+    );
+  });
+});
+
+describe("a company's name with two abbreviations", () => {
+  test.each(["REEF TOOLS PTY. LTD.", "Reef Tools Co. Inc.", "Reef & Co. KG"])(
+    "%s",
+    async (name) => {
+      const table = (code, amount) =>
+        `## Grant Case No. ${code}\n\n| | grant |\n| --- | --- |\n| ${name} | ${amount} |\n| OAK DAIRY INC. | $990.00 |`;
+      const source = `${table("XB12-501", "$5,200.00")}\n\n${table("XB12-502", "$710.00")}`;
+      const say = (amount) =>
+        `In grant case XB12-502, the grant for ${name} is ${amount}.`;
+      expect(await grounded(source, say("$710.00"))).toBe(true);
+      expect(await grounded(source, say("$5,200.00"))).toBe(false);
+    },
+  );
+});

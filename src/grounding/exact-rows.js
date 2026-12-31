@@ -80,7 +80,10 @@ function exactCell(claim, words, amount, giving, all, differs) {
   const named = said.filter(
     (c) => !said.some((other) => other !== c && other.includes(c)),
   );
-  const under = groups.filter(says);
+  // "Kijik Lake" isn't named by "below Kijik Lake"
+  const under = groups
+    .filter(says)
+    .filter((g, _, all) => !all.some((o) => o !== g && o.includes(g)));
   const group = under.length === 1 ? under[0] : undefined;
   // The rows of the claim; without a code, those named in full
   const isRow = (s) =>
@@ -124,4 +127,19 @@ function exactCell(claim, words, amount, giving, all, differs) {
     : undefined;
 }
 
-module.exports = { codeOf, exactCell, flat, isNegative, saysMinus };
+/** The numbers in the groups a claim names: "2.5 kilometers above mouth". */
+function numbersInGroups(claim, all) {
+  const text = flat(claim);
+  return rowsOf(all)
+    .groups.filter((g) => /\d/.test(g) && text.includes(g))
+    .flatMap((g) => g.match(/\d+(?: \d+)*/g));
+}
+
+module.exports = {
+  codeOf,
+  exactCell,
+  flat,
+  isNegative,
+  numbersInGroups,
+  saysMinus,
+};
