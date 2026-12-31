@@ -109,6 +109,9 @@ A patch release. No API is removed and no config needs to change.
   Tables in Markdown files are read correctly.
 - A wrong amount can still pass when it depends on several sentences or a sum,
   or when the sources name the thing in other words.
+- So can an answer that wrongly says two names share one amount, and a wrong
+  price from labels in one line ("Student. Per day: 6 euros, Monthly: 25
+  euros").
 - After a sentence that names another thing at its end ("The mill is owned by
   the Holm Trust. It has a height of 12 metres."), the check can't tell which
   of the two an amount belongs to, so a wrong one can pass.
