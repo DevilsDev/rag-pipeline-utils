@@ -59,6 +59,20 @@ page.
   wasn't able to find anything on…", "… is outside the scope of the handbook",
   "It isn't stated whether…".
 
+- **The MCP server keeps headings.** Passages from Markdown and Word files
+  now follow the sections, each starting with the headings above it, as with
+  `loadDocuments`. `check_answer` flags an amount from another section, which
+  it passed before. Restart the server to rebuild its index.
+
+### Known gaps
+
+- **Swapped amounts from tables in CSV, Word, PDF and HTML files can still
+  pass**, as in 4.7.0. Loading such a file drops the CSV column names and the
+  table's rows and columns, so the check can't see what an amount belongs to.
+  Tables in Markdown files are read correctly.
+- A wrong amount can still pass when it depends on several sentences or a sum,
+  or when the sources name the thing in other words.
+
 ## [4.7.0] - 2026-12-31
 
 A minor release. No API is removed and no config needs to change. Two results

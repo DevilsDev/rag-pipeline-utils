@@ -336,6 +336,59 @@ describe("reading Markdown and HTML", () => {
     expect(check.grounded).toBe(true);
   });
 
+  // "Each limit belongs to its heading", as with loadDocuments
+  const loanCheck = async (dir, fee) => {
+    const passages = await readPassages(dir);
+    return checkAnswer({
+      answer: `The arrangement fee for the Starter loan is ${fee} euros.`,
+      sources: passages.map((p) => ({ id: p.id, content: p.text })),
+      evaluate: false,
+    });
+  };
+
+  test("keeps Markdown headings, so an amount stays with its policy", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rag-mcp-headings-"));
+    write(
+      path.join(dir, "loans.md"),
+      "# Loan conditions\n\n## Starter loan\n\n- Arrangement fee: 95 euros\n\n## Homeowner loan\n\n- Arrangement fee: 250 euros\n",
+    );
+    const passages = await readPassages(dir);
+    expect(passages.some((p) => p.text.includes("## Starter loan"))).toBe(true);
+    expect((await loanCheck(dir, 95)).grounded).toBe(true);
+    expect((await loanCheck(dir, 250)).grounded).toBe(false);
+  });
+
+  test("keeps Word headings", async () => {
+    const JSZip = require("jszip");
+    const paragraph = (text, style) =>
+      `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ""}<w:r><w:t>${text}</w:t></w:r></w:p>`;
+    const zip = new JSZip();
+    zip.file(
+      "[Content_Types].xml",
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    );
+    zip.file(
+      "_rels/.rels",
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    );
+    zip.file(
+      "word/document.xml",
+      `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${[
+        paragraph("Starter loan", "Heading1"),
+        paragraph("The arrangement fee is 95 euros."),
+        paragraph("Homeowner loan", "Heading1"),
+        paragraph("The arrangement fee is 250 euros."),
+      ].join("")}</w:body></w:document>`,
+    );
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rag-mcp-docx-"));
+    fs.writeFileSync(
+      path.join(dir, "loans.docx"),
+      await zip.generateAsync({ type: "nodebuffer" }),
+    );
+    expect((await loanCheck(dir, 95)).grounded).toBe(true);
+    expect((await loanCheck(dir, 250)).grounded).toBe(false);
+  });
+
   test("leaves no tag fragments in passage text", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rag-mcp-tags-"));
     write(path.join(dir, "a.md"), "Hello <<b>script>alert(1)</b> world.\n");

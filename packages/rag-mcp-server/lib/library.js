@@ -31,10 +31,13 @@ function load(name, entry) {
   }
 }
 
-const { ChunkingEngine, MemoryRetriever, BM25Search, HybridRetriever } = load(
-  "@devilsdev/rag-core",
-  "core.js",
-);
+const {
+  ChunkingEngine,
+  chunkMarkdown,
+  MemoryRetriever,
+  BM25Search,
+  HybridRetriever,
+} = load("@devilsdev/rag-core", "core.js");
 const { LocalEmbedder } = load("@devilsdev/rag-connectors", "connectors.js");
 const {
   checkAnswer,
@@ -46,6 +49,7 @@ const {
 
 module.exports = {
   ChunkingEngine,
+  chunkMarkdown,
   MemoryRetriever,
   BM25Search,
   HybridRetriever,
