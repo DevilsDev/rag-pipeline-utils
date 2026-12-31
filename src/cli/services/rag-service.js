@@ -140,7 +140,7 @@ async function embedAndStore({
  * @param {boolean} [params.rebuild=false] - Discard the existing index first
  * @param {number} [params.minPageChars=50] - PDF pages with fewer characters
  *   are left out as low-text (see readDocuments)
- * @param {Object<string, Array<number | {page: number, reason?: string}>>} [params.keepPages=config.ingest.keepPages] -
+ * @param {Object<string, Array<number | {page: number, reason?: string, text?: string}>>} [params.keepPages=config.ingest.keepPages] -
  *   Pages to index although they are under the floor, by source
  * @returns {Promise<{files: number, chunks: number, totalChunks: number, sources: string[], withoutText: Array, pageReports: Array}>}
  */
@@ -243,6 +243,10 @@ function pageReports(documents) {
       pageStats: d.pageStats,
       ...(d.truncated && { truncated: true }),
       ...(d.keepPagesMissing && { keepPagesMissing: d.keepPagesMissing }),
+      ...(d.keepPagesChanged && { keepPagesChanged: d.keepPagesChanged }),
+      ...(d.keepPagesWithoutText && {
+        keepPagesWithoutText: d.keepPagesWithoutText,
+      }),
     }));
 }
 

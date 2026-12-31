@@ -8,6 +8,7 @@ const { loadCliConfig } = require("../shared/config-context.js");
 const { ingest } = require("../services/rag-service.js");
 const { reportCliError } = require("../shared/cli-errors.js");
 const { DEFAULT_MIN_PAGE_CHARS } = require("../../loader/document-reader.js");
+const { changedLines, tiedEntry } = require("../../loader/keep-pages.js");
 
 /** "1-3, 5" for [1, 2, 3, 5] */
 function pageRanges(pages) {
@@ -98,8 +99,10 @@ function printLikelyScans(reports = []) {
 }
 
 /**
- * What ingest.keepPages did: the short pages it kept in the index, and the
- * pages it lists that the file doesn't have (the file has changed).
+ * What ingest.keepPages did: the short pages it kept in the index, the
+ * approvals it didn't use because the page changed, with the old and new
+ * text, the approvals that go by page number only, and the pages it lists
+ * that the file doesn't have.
  */
 function printKept(reports = []) {
   const kept = reports
@@ -116,6 +119,30 @@ function printKept(reports = []) {
       printPageCounts(source, pages);
       for (const { page, keptReason } of pages) {
         if (keptReason) console.log(`    p.${page}: ${keptReason}`);
+      }
+    }
+  }
+  const changed = reports.filter((r) => r.keepPagesChanged);
+  if (changed.length > 0) {
+    console.log(
+      "⚠️  Some PDF pages changed since ingest.keepPages approved them, so those approvals were not used. Check each page, then update its number and text in the config, or remove the entry:",
+    );
+    for (const { source, keepPagesChanged } of changed) {
+      console.log(`  ${source}:`);
+      for (const line of keepPagesChanged.flatMap(changedLines)) {
+        console.log(`    ${line}`);
+      }
+    }
+  }
+  const byNumber = reports.filter((r) => r.keepPagesWithoutText);
+  if (byNumber.length > 0) {
+    console.log(
+      "ℹ️  ingest.keepPages approves these pages by number only, so another page in the same place would be approved too. If this is the text you checked, use these entries:",
+    );
+    for (const { source, keepPagesWithoutText } of byNumber) {
+      console.log(`  ${source}:`);
+      for (const entry of keepPagesWithoutText) {
+        console.log(`    ${tiedEntry(entry)}`);
       }
     }
   }
@@ -293,6 +320,8 @@ async function handleIngest(globalOptions, inputPath, options = {}) {
             pageStats: d.pageStats,
             truncated: d.truncated,
             keepPagesMissing: d.keepPagesMissing,
+            keepPagesChanged: d.keepPagesChanged,
+            keepPagesWithoutText: d.keepPagesWithoutText,
           })),
         minPageChars,
       );

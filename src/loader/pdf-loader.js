@@ -104,8 +104,9 @@ class PDFLoader {
   /**
    * Load and extract text from a PDF file
    * @param {string} filePath - Path to .pdf file
-   * @returns {Promise<Array<{ metadata: { page: number, chars: number, noText?: true, blank?: true, likelyScan?: true, textOnly?: true, truncated?: true, cut?: number }, chunk(): string[] }>>}
-   *   One entry per page, pages counted from 1
+   * @returns {Promise<Array<{ metadata: { page: number, chars: number, noText?: true, blank?: true, likelyScan?: true, textOnly?: true, truncated?: true, cut?: number }, text: string, chunk(): string[] }>>}
+   *   One entry per page, pages counted from 1. `text` is all of the page's
+ *   text, whitespace collapsed, also past the character cap
    * @throws {Error} code MISSING_DEPENDENCY when the optional `unpdf` peer
    *   dependency is not installed; otherwise an error whose message names
    *   the file, and the page when one page failed (`error.file`,
@@ -160,6 +161,7 @@ class PDFLoader {
       }
       return {
         metadata,
+        text: full,
         chunk: () => this._chunkText(text),
       };
     });

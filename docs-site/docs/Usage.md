@@ -226,6 +226,22 @@ const docs = await loadDocuments("./docs", {
 // metadata: { source: "docs/handbook.pdf", chunk: 1, page: 2, kept: true, keptReason: "Section divider, checked" }
 ```
 
+A page number points at another page once the file changes. Add the page's `text` (coming in 4.7.2), and the page is kept only while it still says that:
+
+```js no-run
+import { loadDocuments } from "@devilsdev/rag-pipeline-utils";
+
+const docs = await loadDocuments("./docs", {
+  keepPages: {
+    "docs/handbook.pdf": [
+      { page: 2, reason: "Section divider, checked", text: "Part Two: Travel" },
+    ],
+  },
+});
+```
+
+When the text is different, the approval is not used, and a `RAG_KEEP_PAGES_CHANGED` warning shows the old and the new text, and the page that has the approved text now. An entry without `text` works as before, by number alone, with a `RAG_KEEP_PAGES_NO_TEXT` warning that gives the entry to use instead.
+
 When the file doesn't have a listed page, a `RAG_KEEP_PAGES_MISSING` warning says so.
 
 A file keeps at most 1,000,000 characters of text; when a PDF passes that, its `RAG_PAGES_TRUNCATED` warning names the pages left out.
