@@ -19,7 +19,7 @@ const SOURCE = {
   id: "bakery",
   content:
     "Marlow Bakery opened in Hull in 1974. Bread is baked before dawn. " +
-    "A loaf costs 4 euros. Tomas, the son of the founder, runs the ovens. " +
+    "A loaf costs 4 euros. Tomas makes the bread with his own hands. " +
     "Orders for cakes close on Fridays.",
 };
 
@@ -141,18 +141,52 @@ describe("checkAnswer with localModels", () => {
     });
 
     test("stands when there is none, or a weak one", async () => {
-      for (const margin of [-12, 2]) {
+      for (const margin of [-12, 3]) {
         const weak = fakeModels({ answer: () => ({ text: "Tomas", margin }) });
         expect((await check(gap, weak, { question })).grounded).toBe(true);
       }
+    });
+
+    test("needs a clearer answer for a yes or no, and without a shared word", async () => {
+      const grounded = async (question, gap, text, margin) => {
+        const models = fakeModels({ answer: () => ({ text, margin }) });
+        return (await check(gap, models, { question })).grounded;
+      };
+      const yesNo = [
+        "Is bread sold at noon?",
+        "The documents don't say whether bread is sold at noon.",
+        "before dawn",
+      ];
+      expect(await grounded(...yesNo, 7)).toBe(true);
+      expect(await grounded(...yesNo, 9)).toBe(false);
+      const elsewhere = [
+        "Why is the shop quiet?",
+        "The documents don't say why the shop is quiet.",
+        "before dawn",
+      ];
+      expect(await grounded(...elsewhere, 9)).toBe(true);
+      expect(await grounded(...elsewhere, 11)).toBe(false);
+    });
+
+    test.each([
+      ["When do lessons start?", "when lessons start", "with Tomas", true],
+      ["When do lessons start?", "when lessons start", "before dawn", false],
+      ["Who gives lessons?", "who gives lessons", "4 euros", true],
+      ["Who gives lessons?", "who gives lessons", "Tomas", false],
+    ])("%s %s: %s", async (question, topic, text, grounded) => {
+      const models = fakeModels({ answer: () => ({ text, margin: 12 }) });
+      const result = await check(`The documents don't say ${topic}.`, models, {
+        question,
+      });
+      expect(result.grounded).toBe(grounded);
     });
 
     test("needs a quantity where the question asks for one", async () => {
       const asked = { question: "How much do lessons cost?" };
       const say = "The documents don't say how much lessons cost.";
       const found = (text) =>
-        fakeModels({ answer: () => ({ text, margin: 9 }) });
-      expect((await check(say, found("the founder"), asked)).grounded).toBe(
+        fakeModels({ answer: () => ({ text, margin: 12 }) });
+      expect((await check(say, found("his own hands"), asked)).grounded).toBe(
         true,
       );
       expect((await check(say, found("4 euros"), asked)).grounded).toBe(false);
@@ -305,6 +339,35 @@ describe("checkAnswer with localModels", () => {
     });
   });
 
+  test("a sentence with the very answer isn't contradicted", async () => {
+    const answer = "Bread is baked before dawn.";
+    const models = (text) =>
+      fakeModels({
+        infer: () => ({ contradiction: 0.95 }),
+        answer: () => ({ text, margin: 6 }),
+      });
+    const question = "When is bread baked?";
+    const grounded = async (text, more) =>
+      (await check(answer, models(text), { question, ...more })).grounded;
+    expect(await grounded("before dawn")).toBe(true);
+    expect(await grounded("on Fridays")).toBe(false);
+    expect(await grounded("before dawn", { question: undefined })).toBe(false);
+  });
+
+  test('supports "isn\'t allowed" for "is banned"', async () => {
+    const sources = ["Water comes from the brook, and hoses are banned."];
+    const models = (entailment) =>
+      fakeModels({ infer: () => ({ entailment }) });
+    const answer = "Hoses aren't allowed.";
+    expect((await check(answer, undefined, { sources })).grounded).toBe(false);
+    expect((await check(answer, models(0.97), { sources })).grounded).toBe(
+      true,
+    );
+    expect((await check(answer, models(0.9), { sources })).grounded).toBe(
+      false,
+    );
+  });
+
   test("doesn't read tables, lists and headings", async () => {
     const models = fakeModels({ infer: () => ({ contradiction: 1 }) });
     for (const content of [
@@ -373,8 +436,23 @@ describe("checkAnswer with localModels", () => {
 describe("passages", () => {
   test("paragraphs only", () => {
     expect(isProse("It opens at ten.\n\nIt closes at six.")).toBe(true);
-    expect(isProse("Open hours are as follows:")).toBe(true);
-    expect(isProse("1. Open at ten.")).toBe(false);
+    expect(
+      isProse(
+        "A paragraph can go on in the next line, as in many text\nfiles. It ends here.",
+      ),
+    ).toBe(true);
+    for (const text of [
+      "1. Open at ten.",
+      "(b) Open at ten.",
+      "– Open at ten.",
+      "Open at ten",
+      "Theft: 500 euros.",
+      "Opening hours:\nFrom ten to six.",
+      "Theft\t500 euros.",
+      "Gold cover\n\nIt pays for theft.",
+    ]) {
+      expect([text, isProse(text)]).toEqual([text, false]);
+    }
   });
 
   test("a window keeps the last sentence that names something", () => {

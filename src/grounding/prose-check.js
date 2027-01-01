@@ -38,23 +38,34 @@ const NOT_ENTAILED = 0.5;
 const ENTAILED = 0.8;
 const ENTAILED_DENIAL = 0.95;
 const ANSWERED = 4;
-const ANSWERED_YES_NO = 10;
+const ANSWERED_YES_NO = 8;
+// In a sentence without a word of the question
+const ANSWERED_ELSEWHERE = 10;
 const ANSWERED_SURELY = 8;
 
 const PASSAGES_PER_SENTENCE = 8;
 const PASSAGES_PER_QUESTION = 3;
 const LONGEST_PASSAGE = 1200;
 
-const MARKED_LINE = /^(?:\||#{1,6}\s|[-*•]\s|\d+[.)]\s)/;
+// "| Theft", "# Cover", "- Theft", "(a) Theft"
+const MARKED_LINE =
+  /^(?:\||#{1,6}\s|[-*+•‣◦▪–—]\s|\(?(?:\d{1,3}|[a-z])[.)]\s)/;
+// "Theft: 500 euros"
+const LABELLED_LINE = /^[^.:!?]{1,60}:(?:\s|$)/;
+const COLUMNS = /\S(?:\t| {3,})\S/;
+/** Whether a line is an entry of a list or a heading, not part of a paragraph. */
+function isEntry(line) {
+  const text = line.trim();
+  return (
+    MARKED_LINE.test(text) ||
+    COLUMNS.test(text) ||
+    (LABELLED_LINE.test(text) && text.length < 100) ||
+    // A line of a paragraph is long, or the end of a sentence
+    (text !== '' && text.length < 50 && !/[.!?…][)"'”’\]]*$/.test(text))
+  );
+}
 /** Whether a source holds nothing but paragraphs. */
-const isProse = (text) =>
-  text
-    .split('\n')
-    .every(
-      (line, i, lines) =>
-        !MARKED_LINE.test(line.trimStart()) &&
-        (i === lines.length - 1 || !/\S:$/.test(line.trimEnd())),
-    );
+const isProse = (text) => !text.split('\n').some(isEntry);
 
 // What an answer to "how much" must hold: "written consent" doesn't say "how
 // much notice"
@@ -62,8 +73,18 @@ const QUANTITY =
   /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|half|quarter|third|free|once|twice|double|daily|weekly|monthly|yearly|annually|several|few|dozen|no|none|full|current)\b/i;
 const ASKS_QUANTITY =
   /\bhow (?:much|many|long|old|far|high|deep|tall|big|large|wide|heavy|fast|loud|cold|hot)\b|\bwhat (?:percentage|number|price)\b|\bwhat\b.{0,200}\bcosts?\b/i;
+const ASKS_TIME = /\bwhen\b|\bwhat time\b|\bhow (?:soon|early|late|often)\b/i;
+const TIME =
+  /\d|\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december|spring|summer|autumn|winter|morning|afternoon|evening|night|noon|midnight|weekends?|weekdays?|every|each|days?|weeks?|months?|years?|hours?|minutes?|once|twice|until|after|before|when|while|if|during|dawn|dusk|start|end|first|last|next|now|today|century|daily|weekly|monthly|yearly|annually|immediately|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|half)\b/i;
+// "2 euros" doesn't say "what is served", or who serves it
+const ASKS_THING =
+  /\b(?:who|whose|where|why)\b|\bwhat (?:is|are|was|were) (?!the\b)/i;
+const ONLY_AMOUNT =
+  /^(?:(?:about|around|up to|at least|only|some|over|under|from) )?[$€£]?\d[\d.,:]{0,12} ?(?:%|percent|euros?|dollars?|pounds?|cents?|kilos?|kg|km|metres?|meters?|days?|weeks?|months?|years?|hours?|minutes?)?$/i;
 const fits = (question, found) =>
-  !ASKS_QUANTITY.test(question) || QUANTITY.test(found);
+  (!ASKS_QUANTITY.test(question) || QUANTITY.test(found)) &&
+  (!ASKS_TIME.test(question) || TIME.test(found)) &&
+  !(ASKS_THING.test(question) && ONLY_AMOUNT.test(found));
 
 // "Massage is excluded": the model often takes these for contradicted when
 // they are right
@@ -186,6 +207,14 @@ function otherAnswer(question, sentence, found) {
   return own.length > 0 && !own.some((w) => said.has(w)) ? 'words' : null;
 }
 
+/** Whether a sentence has all words of an answer that the question lacks. */
+function holdsAnswer(question, sentence, found) {
+  const asked = wordsIn(question);
+  const said = wordsIn(sentence);
+  const own = [...wordsIn(found)].filter((w) => !asked.has(w));
+  return own.length > 0 && own.every((w) => said.has(w));
+}
+
 // "With pets, the filter should be cleaned every month", when asked how often
 const IN_CASE =
   /^\W*(?:with|without|if|when|for|during|on|under|in|at|after|before|unless|until)\s([^,]{1,80}),|\s(?:if|when|unless|except|for)\s([^,.]{1,80})/i;
@@ -214,12 +243,24 @@ function checkLength(name, given, asked) {
   return given;
 }
 
+// Words that don't say what a question is about
+const ALLOWS = wordsIn(
+  'allow use take get include cover offer possible available apply need have keep sell',
+);
+/** Whether the sentence that holds an answer has a word of the question. */
+function sharesWord({ question, text, doc }) {
+  const held = splitSentences(doc.content).find((s) => s.includes(text)) || '';
+  const words = wordsIn(held);
+  return [...wordsIn(question)].some((w) => words.has(w) && !ALLOWS.has(w));
+}
+
 /** The best answer to a question in the passages closest to it. */
 async function bestAnswer(question, passages, ask) {
   const near = closest(question, passages, PASSAGES_PER_QUESTION);
   const found = await ask(near.map((p) => [question, p.text]));
   return found
     .map(({ text, margin }, i) => ({
+      question,
       text,
       doc: near[i].doc,
       margin: fits(question, text) ? margin : Math.min(margin, -5),
@@ -242,7 +283,11 @@ async function answerTo(sentence, question, passages, ask) {
   }
   if (best.length === 0) return null;
   const mean = best.reduce((total, b) => total + b.margin, 0) / best.length;
-  const needed = /^(?:whether|if)\b/i.test(topic) ? ANSWERED_YES_NO : ANSWERED;
+  const needed = !best.some(sharesWord)
+    ? ANSWERED_ELSEWHERE
+    : /^(?:whether|if)\b/i.test(topic)
+      ? ANSWERED_YES_NO
+      : ANSWERED;
   return mean > needed
     ? best.reduce((a, b) => (b.margin > a.margin ? b : a))
     : null;
@@ -318,6 +363,21 @@ async function runLocalModels({
   let windows;
   let parts;
   let given;
+  const givenAnswer = async () => {
+    parts = parts || passagesIn(docs, partsOf);
+    given = given || (await bestAnswer(question, parts, ask));
+    return given;
+  };
+  /** Whether a sentence says the very answer that the sources give. */
+  const saysAnswer = async (sentence) => {
+    if (!question || YES_NO.test(question)) return false;
+    const { text, margin } = await givenAnswer();
+    return (
+      margin > ANSWERED &&
+      holdsAnswer(question, sentence, text) &&
+      !namesAnother(sentence, question, docs)
+    );
+  };
 
   for (const [i, { text }] of sentences.entries()) {
     const sentence = text.trim();
@@ -368,7 +428,8 @@ async function runLocalModels({
         !DENIES.test(sentence) &&
         contradicted > CONTRADICTED &&
         entailed < NOT_ENTAILED &&
-        !placed.supportedBy
+        !placed.supportedBy &&
+        !(await saysAnswer(sentence))
       ) {
         const at = scores.findIndex((s) => s.contradiction === contradicted);
         decide(
@@ -381,8 +442,7 @@ async function runLocalModels({
       }
       // Among near-identical rules, the question model can pick the wrong one
       if (!question || YES_NO.test(question) || placed.supportedBy) continue;
-      parts = parts || passagesIn(docs, partsOf);
-      given = given || (await bestAnswer(question, parts, ask));
+      const given = await givenAnswer();
       const isUnlike = (said) => {
         const how = otherAnswer(question, said, given.text);
         // "Sold badly" for "sold poorly" is entailed
@@ -410,15 +470,18 @@ async function runLocalModels({
     if (placed.rejected) continue;
     const at = scores.findIndex(({ entailment }, k) => {
       const { doc, text: passage } = near[k];
-      if (lacksWords) {
-        return (
-          entailment >= ENTAILED &&
-          confirmSupport(sentence, [doc], answer, conditionCheck).ok
-        );
+      if (
+        lacksWords &&
+        entailment >= ENTAILED &&
+        confirmSupport(sentence, [doc], answer, conditionCheck).ok
+      ) {
+        return true;
       }
-      // "Rent is eligible, but travel is not", for "Travel isn't covered":
-      // the word check can't pair the two
+      // "Rent is eligible, but travel is not", for "Travel isn't covered", or
+      // "Hoses are banned", for "Hoses aren't allowed": the word check can't
+      // pair the two
       return (
+        isNegated(tokenize(sentence)) &&
         entailment >= ENTAILED_DENIAL &&
         namesOnly(passage, sentence) &&
         checkNumericConsistency(sentence, doc.content).consistent &&
