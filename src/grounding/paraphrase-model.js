@@ -39,6 +39,18 @@ async function importTransformers() {
 }
 
 /**
+ * The index of a label in a model's config, or -1.
+ * @private
+ */
+function labelIndex(config, names) {
+  const labels = (config && config.id2label) || {};
+  const found = Object.entries(labels).find(([, label]) =>
+    names.includes(String(label).toLowerCase()),
+  );
+  return found ? Number(found[0]) : -1;
+}
+
+/**
  * The index of the "entailment" label in a model's config.
  * @param {Object} config - The model config (id2label)
  * @param {string} model - Model name, for the error message
@@ -46,11 +58,9 @@ async function importTransformers() {
  * @private
  */
 function entailmentIndex(config, model) {
+  const index = labelIndex(config, ['entailment', 'entailed']);
+  if (index >= 0) return index;
   const labels = (config && config.id2label) || {};
-  for (const [index, label] of Object.entries(labels)) {
-    const name = String(label).toLowerCase();
-    if (name === 'entailment' || name === 'entailed') return Number(index);
-  }
   const err = new Error(
     `ParaphraseChecker: model "${model}" has no "entailment" label ` +
       `(labels: ${Object.values(labels).join(', ') || 'none'}). Use an NLI model.`,
@@ -146,6 +156,10 @@ class ParaphraseChecker {
           tokenizer,
           model,
           entailment: entailmentIndex(model.config, this.config.model),
+          contradiction: labelIndex(model.config, [
+            'contradiction',
+            'contradicted',
+          ]),
         };
       })();
       this._loaded.catch(() => {
@@ -163,9 +177,20 @@ class ParaphraseChecker {
    * @returns {Promise<number[]>} One probability, 0..1, per pair
    */
   async entailment(pairs) {
+    return (await this.inference(pairs)).map((score) => score.entailment);
+  }
+
+  /**
+   * The same with the probability that the premise contradicts the
+   * hypothesis: 0 for a model without a "contradiction" label.
+   *
+   * @param {Array<[string, string]>} pairs
+   * @returns {Promise<Array<{entailment: number, contradiction: number}>>}
+   */
+  async inference(pairs) {
     if (!Array.isArray(pairs) || pairs.length === 0) return [];
     await this.load();
-    const { tokenizer, model, entailment } = await this._loaded;
+    const { tokenizer, model, entailment, contradiction } = await this._loaded;
     const scores = [];
     const size = Math.max(1, Math.floor(this.config.batchSize) || 1);
     for (let from = 0; from < pairs.length; from += size) {
@@ -180,7 +205,11 @@ class ParaphraseChecker {
       );
       const { logits } = await model(inputs);
       for (const row of logits.tolist()) {
-        scores.push(softmax(row)[entailment]);
+        const all = softmax(row);
+        scores.push({
+          entailment: all[entailment],
+          contradiction: all[contradiction] ?? 0,
+        });
       }
     }
     return scores;

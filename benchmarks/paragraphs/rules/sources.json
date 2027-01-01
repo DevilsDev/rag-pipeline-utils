@@ -1,0 +1,92 @@
+{
+  "gym/two-sources": [
+    "The Active membership costs 29 euros a month. It includes the sauna and two guest visits, and it can be paused for up to eight weeks. Personal training is not part of it, and neither is the climbing wall.",
+    "The Total membership costs 54 euros a month. It includes the climbing wall and four sessions of personal training, and it can be paused for up to twenty weeks. Child care is left out, as is massage."
+  ],
+  "gym/one-source": [
+    "The Active membership costs 29 euros a month. It includes the sauna and two guest visits, and it can be paused for up to eight weeks. Personal training is not part of it, and neither is the climbing wall. The Total membership costs 54 euros a month. It includes the climbing wall and four sessions of personal training, and it can be paused for up to twenty weeks. Child care is left out, as is massage."
+  ],
+  "gym/plain-headings": [
+    "Active membership\n\nThe Active membership costs 29 euros a month. It includes the sauna and two guest visits, and it can be paused for up to eight weeks. Personal training is not part of it, and neither is the climbing wall.",
+    "Total membership\n\nThe Total membership costs 54 euros a month. It includes the climbing wall and four sessions of personal training, and it can be paused for up to twenty weeks. Child care is left out, as is massage."
+  ],
+  "gym/lines": [
+    "The Active membership costs 29 euros a month.\nIt includes the sauna and two guest visits, and it can be paused for up to eight weeks.\nPersonal training is not part of it, and neither is the climbing wall.",
+    "The Total membership costs 54 euros a month.\nIt includes the climbing wall and four sessions of personal training, and it can be paused for up to twenty weeks.\nChild care is left out, as is massage."
+  ],
+  "hosting/two-sources": [
+    "Our Seed hosting comes with 10 GB of storage. Backups run weekly. Phone help is not offered, and staging sites are missing too. Email is answered within two days.",
+    "Our Forest hosting comes with 200 GB of storage. Backups run hourly. Phone help is offered around the clock, but domain transfers are not. Email is answered within three hours."
+  ],
+  "hosting/one-source": [
+    "Our Seed hosting comes with 10 GB of storage. Backups run weekly. Phone help is not offered, and staging sites are missing too. Email is answered within two days. Our Forest hosting comes with 200 GB of storage. Backups run hourly. Phone help is offered around the clock, but domain transfers are not. Email is answered within three hours."
+  ],
+  "hosting/plain-headings": [
+    "Seed hosting\n\nOur Seed hosting comes with 10 GB of storage. Backups run weekly. Phone help is not offered, and staging sites are missing too. Email is answered within two days.",
+    "Forest hosting\n\nOur Forest hosting comes with 200 GB of storage. Backups run hourly. Phone help is offered around the clock, but domain transfers are not. Email is answered within three hours."
+  ],
+  "hosting/lines": [
+    "Our Seed hosting comes with 10 GB of storage.\nBackups run weekly.\nPhone help is not offered, and staging sites are missing too.\nEmail is answered within two days.",
+    "Our Forest hosting comes with 200 GB of storage.\nBackups run hourly.\nPhone help is offered around the clock, but domain transfers are not.\nEmail is answered within three hours."
+  ],
+  "carhire/two-sources": [
+    "The Light cover is meant for short trips. Its excess is 900 euros. Scratches are insured up to 400 euros and lost keys up to 120 euros. Tyres, windows and the underbody are not insured.",
+    "The Complete cover is meant for long journeys. Its excess is 150 euros. Scratches are insured up to 2,500 euros and lost keys up to 600 euros. Tyres and windows are insured as well; the underbody is not."
+  ],
+  "carhire/one-source": [
+    "The Light cover is meant for short trips. Its excess is 900 euros. Scratches are insured up to 400 euros and lost keys up to 120 euros. Tyres, windows and the underbody are not insured. The Complete cover is meant for long journeys. Its excess is 150 euros. Scratches are insured up to 2,500 euros and lost keys up to 600 euros. Tyres and windows are insured as well; the underbody is not."
+  ],
+  "carhire/plain-headings": [
+    "Light cover\n\nThe Light cover is meant for short trips. Its excess is 900 euros. Scratches are insured up to 400 euros and lost keys up to 120 euros. Tyres, windows and the underbody are not insured.",
+    "Complete cover\n\nThe Complete cover is meant for long journeys. Its excess is 150 euros. Scratches are insured up to 2,500 euros and lost keys up to 600 euros. Tyres and windows are insured as well; the underbody is not."
+  ],
+  "carhire/lines": [
+    "The Light cover is meant for short trips.\nIts excess is 900 euros.\nScratches are insured up to 400 euros and lost keys up to 120 euros.\nTyres, windows and the underbody are not insured.",
+    "The Complete cover is meant for long journeys.\nIts excess is 150 euros.\nScratches are insured up to 2,500 euros and lost keys up to 600 euros.\nTyres and windows are insured as well; the underbody is not."
+  ],
+  "grants/two-sources": [
+    "The Starter grant is for clubs founded less than three years ago. It pays up to 1,500 euros. Applications are decided within six weeks. Rent and equipment are eligible. Salaries are not eligible, and travel isn't either.",
+    "The Growth grant is for clubs with more than fifty members. It pays up to 12,000 euros. Applications are decided within four months. Salaries, rent and equipment are eligible. Travel is not eligible."
+  ],
+  "grants/one-source": [
+    "The Starter grant is for clubs founded less than three years ago. It pays up to 1,500 euros. Applications are decided within six weeks. Rent and equipment are eligible. Salaries are not eligible, and travel isn't either. The Growth grant is for clubs with more than fifty members. It pays up to 12,000 euros. Applications are decided within four months. Salaries, rent and equipment are eligible. Travel is not eligible."
+  ],
+  "grants/plain-headings": [
+    "Starter grant\n\nThe Starter grant is for clubs founded less than three years ago. It pays up to 1,500 euros. Applications are decided within six weeks. Rent and equipment are eligible. Salaries are not eligible, and travel isn't either.",
+    "Growth grant\n\nThe Growth grant is for clubs with more than fifty members. It pays up to 12,000 euros. Applications are decided within four months. Salaries, rent and equipment are eligible. Travel is not eligible."
+  ],
+  "grants/lines": [
+    "The Starter grant is for clubs founded less than three years ago.\nIt pays up to 1,500 euros.\nApplications are decided within six weeks.\nRent and equipment are eligible.\nSalaries are not eligible, and travel isn't either.",
+    "The Growth grant is for clubs with more than fifty members.\nIt pays up to 12,000 euros.\nApplications are decided within four months.\nSalaries, rent and equipment are eligible.\nTravel is not eligible."
+  ],
+  "phone/two-sources": [
+    "With the Solo tariff you pay 9 euros a month and get 5 GB of data. Calls within the country are free. Roaming outside Europe costs extra and is blocked by default. A second SIM card isn't available.",
+    "With the Family tariff you pay 38 euros a month and get 80 GB of data. Calls within the country are free. Roaming outside Europe is included for ten days a year. Up to three extra SIM cards are available. There is no discount on new handsets."
+  ],
+  "phone/one-source": [
+    "With the Solo tariff you pay 9 euros a month and get 5 GB of data. Calls within the country are free. Roaming outside Europe costs extra and is blocked by default. A second SIM card isn't available. With the Family tariff you pay 38 euros a month and get 80 GB of data. Calls within the country are free. Roaming outside Europe is included for ten days a year. Up to three extra SIM cards are available. There is no discount on new handsets."
+  ],
+  "phone/plain-headings": [
+    "Solo tariff\n\nWith the Solo tariff you pay 9 euros a month and get 5 GB of data. Calls within the country are free. Roaming outside Europe costs extra and is blocked by default. A second SIM card isn't available.",
+    "Family tariff\n\nWith the Family tariff you pay 38 euros a month and get 80 GB of data. Calls within the country are free. Roaming outside Europe is included for ten days a year. Up to three extra SIM cards are available. There is no discount on new handsets."
+  ],
+  "phone/lines": [
+    "With the Solo tariff you pay 9 euros a month and get 5 GB of data.\nCalls within the country are free.\nRoaming outside Europe costs extra and is blocked by default.\nA second SIM card isn't available.",
+    "With the Family tariff you pay 38 euros a month and get 80 GB of data.\nCalls within the country are free.\nRoaming outside Europe is included for ten days a year.\nUp to three extra SIM cards are available.\nThere is no discount on new handsets."
+  ],
+  "parking/two-sources": [
+    "Residents holding a Blue permit may park in zones A and B. They pay 40 euros a year. Trailers are not allowed, and nor are vans over 2.8 tonnes. Visitors' cars are allowed on Sundays.",
+    "Residents holding a Green permit may park in every zone. They pay 95 euros a year. Vans of any weight are allowed. Trailers are not allowed."
+  ],
+  "parking/one-source": [
+    "Residents holding a Blue permit may park in zones A and B. They pay 40 euros a year. Trailers are not allowed, and nor are vans over 2.8 tonnes. Visitors' cars are allowed on Sundays. Residents holding a Green permit may park in every zone. They pay 95 euros a year. Vans of any weight are allowed. Trailers are not allowed."
+  ],
+  "parking/plain-headings": [
+    "Blue permit\n\nResidents holding a Blue permit may park in zones A and B. They pay 40 euros a year. Trailers are not allowed, and nor are vans over 2.8 tonnes. Visitors' cars are allowed on Sundays.",
+    "Green permit\n\nResidents holding a Green permit may park in every zone. They pay 95 euros a year. Vans of any weight are allowed. Trailers are not allowed."
+  ],
+  "parking/lines": [
+    "Residents holding a Blue permit may park in zones A and B.\nThey pay 40 euros a year.\nTrailers are not allowed, and nor are vans over 2.8 tonnes.\nVisitors' cars are allowed on Sundays.",
+    "Residents holding a Green permit may park in every zone.\nThey pay 95 euros a year.\nVans of any weight are allowed.\nTrailers are not allowed."
+  ]
+}

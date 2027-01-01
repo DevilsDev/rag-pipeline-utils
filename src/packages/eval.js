@@ -44,6 +44,7 @@ const {
 } = require('../grounding/tool-results');
 const { checkAbstention } = require('../grounding/abstention');
 const { ParaphraseChecker } = require('../grounding/paraphrase-model');
+const { LocalModels } = require('../grounding/local-models');
 const {
   repairAnswer,
   createStreamGuard,
@@ -95,6 +96,7 @@ module.exports = {
   repairAnswer,
   createStreamGuard,
   ParaphraseChecker,
+  LocalModels,
   fromAnthropicCitations,
   fromOpenAIFileCitations,
   verifyCitations,

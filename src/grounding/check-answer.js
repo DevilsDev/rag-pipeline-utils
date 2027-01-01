@@ -14,6 +14,7 @@ const {
 } = require('../evaluate/semantic-similarity');
 const { runJudge } = require('./llm-judge');
 const { runParaphrase } = require('./paraphrase');
+const { runLocalModels } = require('./prose-check');
 const { checkAbstention } = require('./abstention');
 const { isFraming } = require('./framing');
 const { normalizeToolResults } = require('./tool-results');
@@ -103,6 +104,8 @@ function normalizeSources(sources) {
  * @property {JudgeReport} [judge] - Only when the `judge` option is given
  * @property {import('./paraphrase').ParaphraseReport} [paraphrase] - Only
  *   when the `paraphrase` option is given
+ * @property {import('./prose-check').LocalModelsReport} [localModels] - Only
+ *   when the `localModels` option is given
  * @property {import('./abstention').AbstentionCheck} abstention - Whether
  *   the answer abstains ("I don't know", "The sources don't say") and,
  *   with a question, whether the sources cover it (see checkAbstention)
@@ -156,6 +159,20 @@ function normalizeSources(sources) {
  * @property {number} [threshold=0.8] - Probability from which a sentence
  *   counts as supported
  * @property {string} [model] - Reported in `paraphrase.model`
+ */
+
+/**
+ * What the `localModels` option takes: a LocalModels, or any object with
+ * these two methods.
+ *
+ * @typedef {Object} LocalModelsCheck
+ * @property {(pairs: Array<[string, string]>) => Promise<Array<{entailment: number, contradiction: number}>>} inference
+ *   - Per [passage, sentence] pair, how likely (0..1) the passage is to
+ *   entail and to contradict the sentence
+ * @property {(pairs: Array<[string, string]>) => Promise<Array<{text: string, margin: number}>>} answers
+ *   - Per [question, passage] pair, the best answer in the passage, and how
+ *   much better it scores than "no answer"
+ * @property {string[]} [models] - Reported in `localModels.models`
  */
 
 /**
@@ -222,6 +239,16 @@ function normalizeSources(sources) {
  *   reports the verdicts. With a judge too, the judge rules only on the
  *   sentences the paraphrase check left unsupported, so it is called less
  *   often, or not at all
+ * @param {LocalModelsCheck} [params.localModels] - Opt-in check of ordinary
+ *   paragraphs, usually a LocalModels (two small models run on this machine
+ *   through transformers.js). It finds wrong answers that share their words
+ *   with the sources: a sentence that a passage contradicts, and, with
+ *   `allowAbstention`, "the documents don't say" when they do. It also
+ *   supports correct paraphrases, as `paraphrase` does. It reads only
+ *   answers whose sources hold no table, list or heading, and never changes
+ *   what the judge or the paraphrase check decided. `grounded`,
+ *   `groundedness`, `unsupported` and `abstention` include its verdicts, and
+ *   `localModels` reports them
  * @param {boolean} [params.allowAbstention=false] - true: sentences that
  *   abstain ("I don't know", "The handbook doesn't say") make no claim, so
  *   they are not unsupported, and groundedness counts the other sentences
@@ -244,6 +271,7 @@ async function checkAnswer({
   evaluate = true,
   judge,
   paraphrase,
+  localModels,
   conditionCheck = true,
   allowAbstention = false,
   allowFraming = false,
@@ -259,6 +287,15 @@ async function checkAnswer({
       'paraphrase must have an entailment() method (use new ParaphraseChecker())',
     );
   }
+  if (
+    localModels != null &&
+    (typeof localModels.inference !== 'function' ||
+      typeof localModels.answers !== 'function')
+  ) {
+    throw new TypeError(
+      'localModels must have inference() and answers() methods (use new LocalModels())',
+    );
+  }
   if (toolResults != null && !Array.isArray(toolResults)) {
     throw new TypeError('toolResults must be an array');
   }
@@ -271,7 +308,7 @@ async function checkAnswer({
 
   // Models sometimes return nothing; that is an ungrounded answer, not an
   // error. (CitationTracker rejects empty text.)
-  const abstention = checkAbstention({ answer, sources: docs, question });
+  let abstention = checkAbstention({ answer, sources: docs, question });
 
   if (answer.trim() === '') {
     return {
@@ -284,6 +321,9 @@ async function checkAnswer({
       ...(judge != null && { judge: { verdicts: [], calls: 0 } }),
       ...(paraphrase != null && {
         paraphrase: emptyParaphraseReport(paraphrase),
+      }),
+      ...(localModels != null && {
+        localModels: { used: false, verdicts: [] },
       }),
       abstention,
     };
@@ -378,6 +418,49 @@ async function checkAnswer({
       claimCount > 0 ? (claimCount - unsupported.length) / claimCount : 1;
   }
 
+  let modelled;
+  if (localModels != null) {
+    const ruledOn = (judged || paraphrased || { verdicts: [] }).verdicts;
+    modelled = await runLocalModels({
+      localModels,
+      sentences,
+      unsupported: new Set(unsupported),
+      settled: new Set(
+        ruledOn.filter((v) => v.decidedBy !== 'lexical').map((v) => v.sentence),
+      ),
+      abstention,
+      allowAbstention,
+      docs,
+      question,
+      answer,
+      conditionCheck,
+    });
+    const changed = new Map(
+      modelled.verdicts.map((v) => [v.sentence, v.verdict]),
+    );
+    const flagged = new Set(unsupported);
+    unsupported = sentences
+      .map((s) => s.text)
+      .filter((text) =>
+        changed.has(text)
+          ? changed.get(text) === 'unsupported'
+          : flagged.has(text),
+      );
+    // "The documents don't say", when they do, makes a claim after all
+    const gaps = new Set(abstention.sentences.map((t) => t.trim()));
+    const denied = modelled.verdicts
+      .map((v) => v.sentence)
+      .filter((text) => gaps.has(text.trim()));
+    if (denied.length > 0) {
+      abstention = withContradicted(abstention, denied);
+      claimCount += sentences.filter((s) => denied.includes(s.text)).length;
+    }
+    if (changed.size > 0) {
+      groundedness =
+        claimCount > 0 ? (claimCount - unsupported.length) / claimCount : 1;
+    }
+  }
+
   let evaluation;
   if (evaluate) {
     evaluation = await new PipelineEvaluator({ conditionCheck }).evaluate(
@@ -405,6 +488,7 @@ async function checkAnswer({
     sources: docs,
     ...(judged && { judge: judged }),
     ...(paraphrased && { paraphrase: paraphrased }),
+    ...(modelled && { localModels: modelled }),
     abstention,
   };
 }
@@ -412,6 +496,22 @@ async function checkAnswer({
 /** A sentence the paraphrase check supported. @private */
 function byParaphrase(verdict) {
   return verdict.decidedBy === 'paraphrase' && verdict.verdict === 'supported';
+}
+
+/** An abstention check whose sentences the sources turn out to answer. @private */
+function withContradicted(abstention, denied) {
+  const isDenied = new Set(denied.map((text) => text.trim()));
+  return {
+    ...abstention,
+    sentences: abstention.sentences.filter((s) => !isDenied.has(s.trim())),
+    contradicted: [
+      ...(abstention.contradicted || []),
+      ...abstention.sentences.filter((s) => isDenied.has(s.trim())),
+    ],
+    ...(abstention.verdict === 'correct_abstention' && {
+      verdict: 'unneeded_abstention',
+    }),
+  };
 }
 
 /** The paraphrase report of an empty answer. @private */

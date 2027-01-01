@@ -16,6 +16,16 @@ page.
 
 ## [Unreleased]
 
+### Added
+
+- **Two local models for ordinary paragraphs, as an option.**
+  `checkAnswer({ localModels: new LocalModels() })` finds wrong answers that
+  share their words with the sources, such as a wrong name, or "the documents
+  don't say" when they do. Off by default. The models run on your machine
+  (about 180 MB, downloaded once) and need `@huggingface/transformers`. They
+  read only sources without tables, lists and headings. See
+  [Evaluation](https://devilsdev.github.io/rag-pipeline-utils/docs/Evaluation#ordinary-paragraphs-two-local-models).
+
 ### Fixed
 
 - **A weekday price given as the weekend price is unsupported** in any wording.
