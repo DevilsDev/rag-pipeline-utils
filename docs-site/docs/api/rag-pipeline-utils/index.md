@@ -48,6 +48,7 @@ RAG Pipeline Utils - TypeScript Definitions
 - [JWTValidator](classes/JWTValidator.md)
 - [KnowledgeGraph](classes/KnowledgeGraph.md)
 - [LocalEmbedder](classes/LocalEmbedder.md)
+- [LocalModels](classes/LocalModels.md)
 - [MCPServer](classes/MCPServer.md)
 - [MCPToolBuilder](classes/MCPToolBuilder.md)
 - [MemoryCache](classes/MemoryCache.md)

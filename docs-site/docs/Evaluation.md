@@ -136,6 +136,42 @@ It follows the judge's rules:
 
 How the default was chosen: [`benchmarks/paraphrase-trial.js`](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/benchmarks/paraphrase-trial.js) ran four NLI models on the project's own 788 labelled cases (the judge edge cases, the confirmed loophole-hunt cases and the dropped-condition cases). 86 correct claims fail the lexical check; the xsmall model supports 33 of them at the 0.8 threshold and passes none of the wrong claims it is asked about (their highest score was 0.05), at about 15 ms per pair on a CPU. The larger models did no better, and the largest passed one wrong claim. Results: [`benchmarks/results/paraphrase-trial.json`](https://github.com/DevilsDev/rag-pipeline-utils/blob/main/benchmarks/results/paraphrase-trial.json).
 
+### Ordinary paragraphs: two local models
+
+> **New in 4.7.3.**
+
+In ordinary paragraphs, a wrong answer can share nearly all its words with the source: "It used to be a fishmonger's shop" for "a net-mender's shop", or "The text doesn't say who runs the ovens" when it does. The word check misses many of these. `localModels` reads such sentences with two small models that run on your machine through transformers.js: the NLI model of the [paraphrase check](#paraphrases-on-your-machine-the-local-check) and a question answering model. It is off by default. It needs no API key and sends nothing anywhere. The models are downloaded once, about 180 MB together, and need `npm install @huggingface/transformers`.
+
+```js no-run
+import { checkAnswer, LocalModels } from "@devilsdev/rag-pipeline-utils";
+
+// Create it once and reuse it: the models load on the first check
+const localModels = new LocalModels();
+
+const check = await checkAnswer({
+  question: "Who runs the ovens today?",
+  answer: "The text doesn't say who runs the ovens.",
+  sources: [
+    "Ines Marlow opened the bakery in 1974. Tomas, her son, runs the ovens today.",
+  ],
+  allowAbstention: true,
+  localModels,
+});
+
+check.grounded; // false
+check.localModels.verdicts; // what the models changed: [{ sentence, verdict: "unsupported", decidedBy: "question", reason, sourceId }]
+```
+
+- **A sentence the words support becomes unsupported** when a passage contradicts it and none entails it, or when the sources give another answer to `question` ("12 euros", for an answer of 9). Pass the `question`: without it, only the first of these works.
+- **"The documents don't say" becomes unsupported** when the sources answer the question, and what the sentence says is missing. This needs `allowAbstention: true`; without it, each of these sentences is unsupported already. `check.abstention.contradicted` lists them.
+- **A correct paraphrase becomes supported**, by the rules of the paraphrase check, so you don't need `paraphrase` beside it. So does a right "Travel isn't covered" that the negation check can't match.
+- **It reads paragraphs only.** When any source holds a table, a list, a heading or a line such as "Theft: 500 euros", `check.localModels.used` is `false` and the other checks stand. Those check tables and lists by themselves.
+- **What `judge` or `paraphrase` decided stays as it is.**
+
+On this repository's own 20 short texts ([`benchmarks/paragraphs`](https://github.com/DevilsDev/rag-pipeline-utils/tree/main/benchmarks/paragraphs)), 33 of 320 wrong answers pass with the models and 149 without, and 17 of 241 right answers are flagged instead of 26. Those cases were used to build the option, so expect less on your texts: on paragraphs kept apart for testing, 61 of 240 wrong answers pass with the models and 110 without, and 13 of 304 right answers are flagged instead of 12. It still misses wrong answers, and it can flag a right one. A check of a short answer took about 0.2 seconds or less on a CPU, compared with a few milliseconds without the models.
+
+`LocalModels` options: `inferenceModel`, `questionModel` (trained on questions without an answer too, such as SQuAD 2), `dtype` (`"q8"` by default), `cacheDir` and `localFilesOnly`, as for `ParaphraseChecker`. Call `load()` to download the models ahead of time and `dispose()` to free them. `localModels` also takes any object with `inference(pairs)` and `answers(pairs)` methods, which is how to use it on the `./edge` entry.
+
 ### "I don't know": abstentions
 
 > **New in 4.1.0.**

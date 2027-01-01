@@ -131,6 +131,20 @@ const ABBREVIATIONS = new Set([
   'i.e',
   'cf',
 ]);
+/** "77-A", "E-1", "GS-07F-1001": what follows "no." when it is "number". */
+const CODE_NEXT =
+  /^(?=[\p{Lu}\d./-]*\d)(?=[\d./-]*\p{Lu}|\d+[-/]\d)[\p{Lu}\d]+(?:[-/.][\p{Lu}\d]+)*(?![\p{L}\p{N}])/u;
+/** After an abbreviation of a name, these still start a sentence. */
+const STARTS_SENTENCE =
+  /^(?:The|A|An|It|Its|In|On|At|For|From|By|To|Of|As|If|This|That|These|Those|There|They|Their|He|She|His|Her|We|Our|You|Your|I|But|And|Or|So|Not|No|All|Both|Some|Many|Most|However|When|While|What|Who|How|Where|Why|After|Before|Since|With|Each|Other|One|Two|Is|Are|Do|Does)\b/;
+/** "Pty. Ltd.", "Co. KG", "BROS. INC.": one company's name goes on. */
+const COMPANY = /^(?:Co|Pty|Pte|Pvt|Bros|Corp|Inc|Mfg|Intl|Gebr|Cia|Sdn)$/i;
+const COMPANY_NEXT =
+  /^(?:Co|Corp|Inc|Ltd|Limited|LLC|LLP|LP|PLC|KG|KGaA|AG|SA|NV|BV|OHG|GmbH|Bhd)(?![\p{L}\p{N}])/iu;
+/** Those of reports, only when capitalised: "TOTAL Dom. Consumption". */
+const NAME_ABBREVIATIONS = new Set(
+  'Dom Mkt Yr Dept Govt Natl Intl Assn Avg Qty Misc Consum'.split(' '),
+);
 
 /**
  * Where each sentence of a normalised text starts, after the first.
@@ -153,8 +167,30 @@ function sentenceStarts(text) {
       if (listNumber.test(before)) continue;
       const word = /[\p{L}.]*$/u.exec(before)[0];
       if (ABBREVIATIONS.has(word.toLowerCase())) continue;
+      // "U.S. Treasury", but not "in the U.S. The bank"
+      if (
+        (word === 'U.S' || NAME_ABBREVIATIONS.has(word)) &&
+        !STARTS_SENTENCE.test(text.slice(end, end + 12))
+      ) {
+        continue;
+      }
+      if (
+        COMPANY.test(word) &&
+        COMPANY_NEXT.test(text.slice(end, end + 12)) &&
+        /\p{Lu}/u.test(text[end])
+      ) {
+        continue;
+      }
       // "form No. 7": a capitalised "No." before a number is an abbreviation
       if (word === 'No' && /\p{N}/u.test(text[end])) continue;
+      // "policy no. 77-A", "Permit No. E-1", but not "the answer is no. 5…"
+      if (
+        /^n[or]$/i.test(word) &&
+        CODE_NEXT.test(text.slice(end, end + 24)) &&
+        /\p{L}{3}\s+$/u.test(before.slice(0, -word.length))
+      ) {
+        continue;
+      }
     }
     starts.add(end);
   }

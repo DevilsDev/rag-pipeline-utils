@@ -26,6 +26,7 @@ const {
   withPeriods,
   withRows,
   comparable,
+  isConcentration,
   plain,
   wordsOf,
   clashes,
@@ -33,6 +34,17 @@ const {
   NEGATION,
   DENIAL,
 } = require('./statements');
+const { whenOf, isOtherTime, isThen, withDayColumns } = require('./when');
+const {
+  siblingCell,
+  withoutTitleDay,
+  numbersInTitles,
+} = require('./sibling-tables');
+const { withNumberedColumns } = require('./numbered-columns');
+const { swappedCode } = require('./swapped-code');
+const { otherRowsCode } = require('./listed-codes');
+const { exactCell, flat, numbersInGroups, saysMinus } = require('./exact-rows');
+const { cellSaid, saysHeader } = require('./cell-kinds');
 
 // Metadata that says what a whole chunk is about
 const TITLE_KEYS = ['title', 'heading', 'section', 'headings'];
@@ -182,6 +194,8 @@ function indexOf(sources) {
     ),
     rows: [...new Set(all.flatMap(({ statement: s }) => s.rows || []))],
     names: namesOf(list),
+    // The cells of rows named by a date or a time
+    dated: all.filter(({ statement: s }) => s.when && s.amount),
   };
   indexed.set(list, index);
   return index;
@@ -245,6 +259,59 @@ function rival(words, giving, { names }) {
     );
   });
   return others ? giving[0] : null;
+}
+
+// "the Standard policy" in a claim; "Premium policy" in a heading
+const TIERS =
+  '(polic(?:y|ies)|plans?|tariffs?|packages?|subscriptions?|memberships?|tiers?|editions?)';
+const CLAIMED_TIER = new RegExp(
+  `\\b[Tt]he\\s+(\\p{Lu}[\\p{L}\\d]+)\\s+${TIERS}\\b`,
+  'gu',
+);
+const STATED_TIER = new RegExp(
+  `(?<![\\p{L}\\p{N}-])(\\p{Lu}[\\p{L}\\d]+)\\s+${TIERS}\\b`,
+  'gu',
+);
+// "The Company policy" is no other policy than "Travel policy"
+const NOT_A_TIER = new Set(
+  (
+    'the a an our your this that these those their its my his her each every any no all ' +
+    'company corporate group staff employee insurance current new old same general ' +
+    'official internal standing whole entire'
+  ).split(' '),
+);
+/**
+ * The statement that gives a claim's amount for a policy, plan or tariff,
+ * when the claim ties it to one that no source names: "The Standard policy
+ * has a storm limit of 3,000 euros", under the heading "Premium policy".
+ */
+function unknownTier(text, giving, sources) {
+  const claimed = [...text.matchAll(CLAIMED_TIER)].filter(
+    ([, name]) => !NOT_A_TIER.has(name.toLowerCase()),
+  );
+  if (claimed.length === 0 || giving.length === 0) return null;
+  const texts = namedTexts(sources);
+  const known = new Set(texts.flatMap((t) => tokenize(t).map(root)));
+  const strange = claimed.filter(
+    ([, name]) => !known.has(root(name.toLowerCase())),
+  );
+  if (strange.length === 0) return null;
+  const kinds = new Set(strange.map(([, , noun]) => root(noun)));
+  const stated = new Set(
+    texts.flatMap((t) =>
+      [...t.matchAll(STATED_TIER)]
+        .filter(
+          ([, name, noun]) =>
+            kinds.has(root(noun)) && !NOT_A_TIER.has(name.toLowerCase()),
+        )
+        .map(([, name]) => root(name.toLowerCase())),
+    ),
+  );
+  return giving.every(({ statement }) =>
+    statement.maybe.some((w) => stated.has(w)),
+  )
+    ? giving[0]
+    : null;
 }
 
 /** The statements surely about at least `count` of these words. */
@@ -324,8 +391,12 @@ const sameTime = (a, b) =>
 /** Whether an amount is another answer to the same "how much?". */
 function differs(a, b) {
   if (a.unit === b.unit) return a.value !== b.value;
-  if (a.unit === null && a.of) return a.of === b.unit && a.value !== b.value;
-  if (b.unit === null && b.of) return b.of === a.unit && a.value !== b.value;
+  if (a.unit === null && a.of) {
+    return (a.of === b.unit || isConcentration(b.unit)) && a.value !== b.value;
+  }
+  if (b.unit === null && b.of) {
+    return (b.of === a.unit || isConcentration(a.unit)) && a.value !== b.value;
+  }
   if (a.unit === 'free') return MONEY.has(b.unit) && b.value !== '0';
   if (smaller(a, b)) return Number(a.value) !== Number(b.value) * 100;
   if (smaller(b, a)) return Number(b.value) !== Number(a.value) * 100;
@@ -338,6 +409,10 @@ function differs(a, b) {
     !sameTime(a, b)
   );
 }
+
+/** Whether two amounts can stand in one column. */
+const alike = (a, b) =>
+  a.unit === b.unit || (a.unit in HOURS && b.unit in HOURS);
 
 const specific = (words) => [...words].filter((word) => !GENERIC.has(word));
 
@@ -482,8 +557,25 @@ const REWORDED = [
     '$1 customers',
   ],
 ];
+// "$30 billion in constant 2004 dollars": the 2004 is no amount
+const MONEY_OF_YEAR =
+  /\b(in\s+|(?:constant|current|real|nominal)\s+)(?:19|20)\d\d\s+((?:US\s+)?(?:dollars?|euros?|pounds?))\b/gi;
+// "In thousands of US dollars, exports were 396": 396 dollars, as the table
+// counts them
+const IN_THOUSANDS =
+  /\s*\(in\s+(?:thousand|million|billion)s?\s+of\s+(?:US\s+)?(dollars|euros|pounds)\)|^in\s+(?:thousand|million|billion)s?\s+of\s+(?:US\s+)?(dollars|euros|pounds),\s*/i;
+const SIGNS = { dollars: '$', euros: '€', pounds: '£' };
+function withMoney(claim) {
+  const match = IN_THOUSANDS.exec(claim);
+  const rest = match && claim.replace(match[0], '');
+  if (!match || (rest.match(/\d[\d,.]*/g) || []).length !== 1) return claim;
+  const sign = SIGNS[(match[1] || match[2]).toLowerCase()];
+  return rest.replace(/(?<![$€£])\d/, (digit) => `${sign}${digit}`);
+}
 function saidPlainly(claim) {
-  if (/\d/.test(claim)) return claim;
+  if (/\d/.test(claim)) {
+    return withMoney(claim.replace(MONEY_OF_YEAR, '$1$2'));
+  }
   const plainly = REWORDED.reduce(
     (text, [pattern, words]) => text.replace(pattern, words),
     claim,
@@ -499,6 +591,89 @@ const NOTHING_SAID = {
   supportedBy: null,
 };
 
+/**
+ * The amounts of a claim, without the numbers in the title of a table that it
+ * names, and with "27-28" as one amount where a table has that.
+ */
+function ownAmounts(text, read, { all, byValue }) {
+  const amounts = read.filter((s) => s.amount !== null);
+  if (amounts.length < 2) return amounts;
+  const named = [...numbersInTitles(text, all), ...numbersInGroups(text, all)];
+  const own = amounts.filter(
+    ({ amount }) => !named.includes(flat(amount.value).trim()),
+  );
+  const [, low, high] =
+    /(\d+(?:\.\d+)?) to (\d+(?:\.\d+)?)/.exec(plain(text)) || [];
+  const range = `${low} to ${high}`;
+  if (low === undefined || !byValue.has(range)) {
+    return own.length > 0 ? own : amounts;
+  }
+  const last = own.find(({ amount }) => amount.value === high);
+  return own.flatMap((s) => {
+    if (s.amount.value === high) return [];
+    if (s.amount.value !== low) return [s];
+    const ends = (w) => w === `#${low}` || w === `#${high}`;
+    return [
+      {
+        ...s,
+        amount: { ...(last || s).amount, value: range },
+        sure: s.sure.filter((w) => !ends(w)),
+        maybe: s.maybe.filter((w) => !ends(w)),
+      },
+    ];
+  });
+}
+
+/**
+ * The cell at the time that a claim names, when its amount was measured at
+ * another. `then` are all cells of that time.
+ */
+function atOtherTime(when, then, words, giving) {
+  if (giving.length === 0) return undefined;
+  const held = ({ statement: s }) =>
+    words.filter((w) => s.sure.includes(w)).length;
+  const isOther = ({ statement: s }) => s.when && isOtherTime(when, s.when);
+  const inColumn = (cells) =>
+    then.find((s) =>
+      cells.some((g) => g.statement.header === s.statement.header),
+    );
+  if (giving.every(isOther)) return inColumn(giving) || then[0];
+  // 11.8 of calcium in July, and of sulfate at the time of the claim
+  const most = Math.max(...giving.map(held));
+  const closest = giving.filter((s) => held(s) === most);
+  return closest.every(isOther)
+    ? inColumn(closest.filter((s) => most > 0 && s.statement.header))
+    : undefined;
+}
+
+/**
+ * The sentence that gives an amount of a claim, with all its words, for
+ * another day than the claim: "On June 30, it insured 1,240 banks", when it
+ * did on March 31. Only when no other statement gives that amount.
+ */
+function onOtherDay(text, amounts, { byValue, vocabulary }) {
+  const day = amounts.filter(({ amount }) => amount.unit === 'dated');
+  const rest = amounts.filter(({ amount }) => amount.unit !== 'dated');
+  if (day.length !== 1 || rest.length !== 1) return undefined;
+  const when = whenOf(text);
+  if (!when || when.dates.length !== 1) return undefined;
+  const [{ amount, sure }] = rest;
+  const giving = byValue.get(amount.value) || [];
+  const words = specific(sure).filter((word) => vocabulary.has(word));
+  if (giving.length === 0 || words.length < 2) return undefined;
+  const isOther = ({ statement: s }) => {
+    if (s.cell || !same(s.amount, amount)) return false;
+    const there = whenOf(s.text);
+    return (
+      there !== null &&
+      there.dates.length === 1 &&
+      isOtherTime({ dates: when.dates, times: [] }, there) &&
+      words.every((w) => s.sure.includes(w))
+    );
+  };
+  return giving.every(isOther) ? giving[0] : undefined;
+}
+
 /** compareStatements for a claim as it is written. */
 function compareClaim(
   claim,
@@ -506,21 +681,54 @@ function compareClaim(
   { before, answerText, conditionCheck = true } = {},
 ) {
   const none = NOTHING_SAID;
-  const text = saidPlainly(withoutMarkers(String(claim || '')));
-  const denies = DENIAL.test(text);
   const index = indexOf(sources);
+  let text = saidPlainly(withoutMarkers(String(claim || '')));
+  text = withDayColumns(withoutTitleDay(text, index.all), index.all);
+  text = withNumberedColumns(text, index.all);
+  // The rows of "August 14 at 0830": its numbers are no amounts there
+  const when = index.dated.length > 0 ? whenOf(text) : null;
+  const then = when
+    ? index.dated.filter(({ statement }) => isThen(when, statement.when))
+    : [];
+  if (then.length > 0 && /\d/.test(when.rest)) text = when.rest;
+  const denies = DENIAL.test(text);
   const read = claimStatements(
     withRows(withPeriods(text, index.periods), index.rows),
     before,
   );
-  const amounts = read.filter((s) => s.amount !== null);
+  const amounts = ownAmounts(text, read, index);
   if (index.all.length === 0) return none;
+  const swap = denies
+    ? null
+    : swappedCode(text, sources) || otherRowsCode(claim, sources);
+  if (swap) {
+    return {
+      ...none,
+      misplaced: {
+        value: swap.code,
+        unit: null,
+        sourceSentence: swap.sentence,
+      },
+    };
+  }
   if (amounts.length === 0) {
     return {
       ...none,
       ...(denies
         ? compareDenial(text, read, index)
         : compareGrant(text, read, index)),
+    };
+  }
+  const otherDay = denies ? undefined : onOtherDay(text, amounts, index);
+  if (otherDay) {
+    const { amount } = amounts.find((a) => a.amount.unit !== 'dated');
+    return {
+      ...none,
+      misplaced: {
+        value: amount.value,
+        unit: amount.unit,
+        sourceSentence: otherDay.statement.text,
+      },
     };
   }
   // A long list of amounts isn't told apart
@@ -574,6 +782,10 @@ function compareClaim(
       ),
       ...totalsPer.filter((s) => same(s.statement.amount, amount)),
     ];
+    // "-55" isn't the 55 of another row
+    const signed = given.filter((s) => s.statement.minus);
+    const minus = signed.length > 0 && saysMinus(text, amount);
+    if (minus) given.splice(0, given.length, ...signed);
     // An amount of the "Nova 8 Max" isn't one of the "Nova 8", when the
     // sources have both
     const another = ({ statement }) =>
@@ -607,7 +819,8 @@ function compareClaim(
         ? given.filter((s) => !another(s))
         : given;
     const holding =
-      words.length > (amount.unit === null ? 1 : 0)
+      words.length >
+      (amount.unit === null && !giving.some((g) => then.includes(g)) ? 1 : 0)
         ? giving.filter((s) => words.every((w) => s.statement.sure.includes(w)))
         : [];
     const extra = ({ statement }) =>
@@ -634,8 +847,13 @@ function compareClaim(
     }
     // A number without a unit ("open from 9 to 5") says little: only when
     // enough else is named
-    if (words.length === 0) continue;
-    const swapped = otherCode(words, amount, giving, byWord);
+    const swapped =
+      (then.length > 0 && atOtherTime(when, then, words, giving)) ||
+      exactCell(text, words, amount, giving, index.all, differs) ||
+      siblingCell(text, words, giving, index.all, differs) ||
+      (words.length > 0 &&
+        (otherCode(words, amount, giving, byWord) ||
+          unknownTier(text, giving, sources)));
     if (swapped) {
       return {
         ...none,
@@ -646,7 +864,30 @@ function compareClaim(
         },
       };
     }
-    if (amount.unit === null && (words.length < 2 || !amount.stated)) continue;
+    if (words.length === 0) continue;
+    if (
+      amount.unit === null &&
+      (words.length < 2 || !(amount.stated || minus))
+    ) {
+      continue;
+    }
+    // "On March 31, it insured 1,240 banks", for "It insured 1,240 banks on
+    // 31 March"
+    if (
+      amount.unit === 'dated' &&
+      giving.some(({ statement: { cell, text: said } }) => {
+        if (cell) return false;
+        const there = wordsOf(plain(said));
+        return (
+          words.every((w) => there.includes(w)) &&
+          amounts.every(({ amount: a }) =>
+            (byValue.get(a.value) || []).some((s) => s.statement.text === said),
+          )
+        );
+      })
+    ) {
+      continue;
+    }
     const most = Math.ceil(words.length * MOSTLY);
     const about = aboutMost(words, most, byWord);
     const held = giving.map((s) =>
@@ -658,6 +899,26 @@ function compareClaim(
           own.length <
             words.filter((w) => common.includes(w) || may.includes(w)).length &&
           own.every((w) => common.includes(w) || may.includes(w)),
+      );
+    // "Hiring one for two weeks costs $210": what it says is said of $210
+    const alone = amounts.every(
+      (a) => a.amount === stated || !alike(a.amount, stated),
+    );
+    // "3,337" in the column of the claim's "1,174 metric tons", also in
+    // another part of the table
+    const columnsOf = (s) => s.across.map((c) => c.header).join('|');
+    const inColumn = ({ statement: s }) =>
+      s.cell &&
+      s.amount.unit === null &&
+      !s.amount.of &&
+      s.amount.value !== amount.value &&
+      giving.length > 0 &&
+      giving.every(
+        ({ statement: g }) =>
+          g.cell &&
+          g.header === s.header &&
+          g.amount.unit === null &&
+          (g.place === s.place || columnsOf(g) === columnsOf(s)),
       );
     const other =
       about.find(({ statement }) => {
@@ -671,13 +932,24 @@ function compareClaim(
           words.includes(root(given.unit)) &&
           statement.sure.includes(root(amount.of)) &&
           given.value !== amount.value;
-        if (!given || !(counts || differs(given, amount))) return false;
+        if (
+          !given ||
+          !(counts || differs(given, amount) || inColumn({ statement }))
+        ) {
+          return false;
+        }
         if (another({ statement })) return false;
         const common = words.filter((w) => statement.sure.includes(w));
         return (
           // No source gives the amount: only a statement on all of it
           common.length >= (giving.length > 0 ? most : words.length) &&
-          fewer(common, statement.maybe)
+          fewer(common, statement.maybe) &&
+          // "The Student plan costs €19, plus the joining fee"
+          !(
+            alone &&
+            statement.across &&
+            giving.some((s) => saysHeader(text, s.statement, statement))
+          )
         );
       }) ||
       // "Storm damage: not covered", for an answer that gives a limit
@@ -695,6 +967,7 @@ function compareClaim(
       longerName(text, words, amount, holding, giving, about) ||
       shorterName(text, words, maybe, amount, given, index, sources) ||
       rival(words, giving, index) ||
+      (alone && anotherKind(text, words, amount, giving)) ||
       (amounts.length === 1 &&
         (outdone(text, words, amount, holding, index, sources) ||
           otherColumn(words, giving, about))) ||
@@ -784,6 +1057,26 @@ function otherColumn(words, giving, about) {
       giving.some((s) => sameTable(s, { statement, index })) &&
       words.every((w) => statement.sure.includes(w)),
   );
+}
+
+/**
+ * The cell a claim is about by what it says, when its amount is another
+ * column's: "Theft is covered up to 50 euros", with a limit of 500 and an
+ * excess of 50; "A bike costs 40 euros", which is the deposit.
+ */
+function anotherKind(text, words, amount, giving) {
+  // The entries on what the claim names, but for the column
+  // or, in a table on its side, for the row
+  const named = giving.map(({ statement: { sure, title = [] } }) => {
+    const held = words.filter((w) => sure.includes(w));
+    const inTitle = held.filter((w) => title.includes(w)).length;
+    return Math.max(inTitle, held.length - inTitle);
+  });
+  const most = Math.max(0, ...named);
+  if (most === 0) return undefined;
+  const from = giving.filter((_, i) => named[i] === most);
+  if (!from.every((s) => s.statement.cell)) return undefined;
+  return cellSaid(text, from, amount, differs);
 }
 
 /**
@@ -938,11 +1231,25 @@ function shorterName(claim, words, maybe, amount, given, index, sources) {
     words.every((w) => s.statement.sure.includes(w)),
   );
   if (holding.length === 0) return undefined;
+  const text = flat(claim);
+  const rowIn = (s) =>
+    s.code || (s.cell && /\p{L}{3}/u.test(s.label) ? flat(s.label) : null);
   const others = aboutMost(words, words.length, index.byWord).filter(
     ({ statement }) =>
       statement.amount &&
       differs(statement.amount, amount) &&
-      words.every((w) => statement.sure.includes(w)),
+      words.every((w) => statement.sure.includes(w)) &&
+      // Not the claim's own cell, counted in thousands, nor the row of "AHU#1"
+      // for a claim that names "AHU#2"
+      !holding.some(
+        ({ statement: own }) =>
+          (own.cell && own.text === statement.text) ||
+          // Nor another reading of "AHU#2"
+          (rowIn(own) &&
+            text.includes(rowIn(own)) &&
+            (rowIn(own) === rowIn(statement) ||
+              !(rowIn(statement) && text.includes(rowIn(statement))))),
+      ),
   );
   if (others.length === 0) return undefined;
   const longer = longerBy(claim, sources);

@@ -19,6 +19,10 @@ const {
 const { normalizeText } = require('../evaluate/normalize-text');
 const { readable } = require('./layouts');
 const { UNIT_WORDS, numberOf, root, stem } = require('./claim-words');
+const { whenOf, monthsIn, dayColumn } = require('./when');
+const { numberedColumns, isTime, withoutTime } = require('./numbered-columns');
+const { placeOf } = require('./sibling-tables');
+const { codeOf, flat, isNegative } = require('./exact-rows');
 
 const NUMBER_WORD =
   '(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)';
@@ -32,6 +36,46 @@ const UNIT =
 // "40 l/min", "120 kWh/m²": one unit, written as one word
 const RATE =
   /(\d\s?)([\p{L}]{1,4}[23]?)\s?\/\s?(min|h|hr|s|sec|l|ml|dl|g|kg|m2|m3|m|ha|cm2)(?![\p{L}\p{N}])/giu;
+const RATE_WORDS = [
+  ['milligrams?|mg', 'mg'],
+  ['micrograms?|[µμu]g|mcg', 'mcg'],
+  ['kilograms?|kg', 'kg'],
+  ['grams?|g', 'g'],
+];
+const PER_WORDS = [
+  ['lit(?:er|re)|l', 'l'],
+  ['cubic\\s+met(?:er|re)|m3|m³', 'm3'],
+  ['kilograms?|kg', 'kg'],
+  ['square\\s+met(?:er|re)|m2|m²', 'm2'],
+  ['hectare|ha', 'ha'],
+];
+const PER = new RegExp(
+  `(?<![\\p{L}])(?:${RATE_WORDS.map(([w]) => `(${w})`).join('|')})\\s*(?:/|per\\s)\\s*(?:${PER_WORDS.map(([w]) => `(${w})`).join('|')})(?![\\p{L}\\d])`,
+  'giu',
+);
+const asRate = (match) => {
+  const at = match.slice(1).findIndex((m) => m !== undefined);
+  const by = match
+    .slice(1 + RATE_WORDS.length)
+    .findIndex((m) => m !== undefined);
+  return `${RATE_WORDS[at][1]}per${PER_WORDS[by][1]}`;
+};
+const NUMBER_OF =
+  /(?<![\p{L}\p{N}])(\p{L}{3,})\s+(?:[Nn]o\.|N[Oo]\.|[Nn]r\.?)\s?(?=[\p{L}\d/-]*\d)([\p{L}\d][\p{L}\d/-]*)/gu;
+// "77-A", "4471-B"
+const CODE_FIRST =
+  /(?<![\p{L}\p{N}.,/-])(\d{1,6})-(\p{Lu}{1,2})(?![\p{L}\p{N}/-])/gu;
+// "RC/12"
+const SLASHED =
+  /(?<![\p{L}\p{N}/-]|\d\s)(\p{Lu}{2,6})\/(\d{1,6})(?![\p{L}\p{N}/-])/gu;
+// "42-KD-9", "GS-07F-1001", "MW-3B", not "9.9L" or "3.5-4M"
+const LONG_CODE =
+  /(?<![\p{L}\p{N}.,/$€£-])(?!\d+\.\d|\p{Lu}{1,8}-?\d{1,6}(?:-?\p{Lu}{0,3})(?![\p{L}\p{N}/-]|\.[\p{L}\p{N}]))(?=[\p{Lu}\d/.-]{0,30}\d)(?=[\d/.-]{0,30}\p{Lu})[\p{Lu}\d]{1,12}(?:[-/.][\p{Lu}\d]{1,12}){1,4}(?![\p{L}\p{N}/-]|\.\d)/gu;
+// Names of two capitals that are also small words, unless all is in capitals
+const CAPITALS =
+  /(?<!\p{Lu}{2}[\s,]{1,2})(?<![\p{L}\p{N}.'’-]|\d\s)(IT|US|AM|AS|AN|BE|DO|HE|WE|SO|AT|IF|UP)(?![\p{L}\p{N}'’]|-\p{L}|[\s,]{1,2}\p{Lu}{2})/gu;
+const ONE_OF =
+  /(?<![\p{L}\p{N}.,-])(?:one|1)-(?!(?:third|half|quarter|fifth|tenth|on|to|by|off|time|way)\b|\p{L}+no\b)(\p{L}{3,})(?=\s+\p{L})/giu;
 const IS_UNIT = new RegExp(`^${UNIT}$`, 'iu');
 const NUMBER = `(?:\\d+(?:[.,]\\d+)*(?:\\s+(?:thousand|million|billion)\\b)?|${NUMBER_WORD}(?:[\\s-]+(?:and\\s+)?${NUMBER_WORD})*)`;
 // A number, then its unit, with at most one word between ("ten working
@@ -197,8 +241,7 @@ const AGE_AFTER =
   /\b(?:aged\s+)?(\d{1,2})\s+(?:or|and)\s+(under|over|younger|older|above|below|less|more)\b/gi;
 const SIDE = { younger: 'under', below: 'under', less: 'under' };
 // "day trips", "night shifts": a kind of trip, not a length of time
-const TIME_KIND =
-  /\b(\S+\s+)?(\S+\s+)?(day|night|week|weekend)\s+(\p{L}{4,})/giu;
+const TIME_KIND = /\b(\S+\s+)?(\S+\s+)?(day|night|week)\s+(\p{L}{4,})/giu;
 
 /** Marks "day" in "a day trip" as part of a name. */
 function timeKind(whole, before = '', prior = '', unit, noun) {
@@ -233,6 +276,23 @@ const PREPOSITION_WORDS = new Set(
 // "the Plan Start Plus 40 euros"
 const NAMED_LIKE_WORDS =
   /(?<=\p{Lu}[\p{L}\d]*\s)(?<!^\s*\S+\s)(Plus|Max)\b(?=\s*[\d$€£])|(?<=\S\s?)\b(Plus|Max)\b(?!\s*(?:\d|[$€£:])|\.\s*\d)|\b(plus|max)\b(?=\s(?:policy|plan|tariff|package|members?|customers?)\b)|^\s?(Plus|Max)\b(?=\s*(?::|$)|\s(?:policy|plan|tariff|package|members?|customers?|limit|pays?|covers?|includes?|reimburses?|offers?|costs?|comes|is|has|gets?|do(?:es)?|leaves?|lacks?|won|isn|doesn)\b)/gu;
+
+// The heading "PLUS" or "PLUS PLAN"
+const IN_CAPITALS =
+  /(?<=^[\s#*]{0,8}(?:\p{Lu}[\p{Lu}\d]{0,30}\s)?)(PLUS|MAX)\b(?=[\s*:]{0,4}$|\s\p{Lu}{4,20}[\s*:]{0,4}$)/gu;
+
+const PLAN =
+  '(?:plan|polic(?:y|ies)|tariff|tier|package|subscription|edition|version|bundle|account|users?|members?|customers?|subscribers?)s?';
+// "The Free plan", a "Free" column and "Free: 5 GB". Not "it is free"
+const FREE_PLAN = new RegExp(
+  `\\b(?:[Ff]ree|FREE)(?=\\s+(?:${PLAN}|PLAN|TIER|VERSION|ACCOUNT|PACKAGE)\\b)|(?<=^[\\s#*•-]{0,8})(?:Free|FREE)(?=[\\s*]{0,4}(?:$|[:–—|]))`,
+  'g',
+);
+// "the Value plan", "on the One tier"
+const NAMED_PLAN = new RegExp(
+  `(?<=(?:\\b(?:[Tt]he|[Oo]n|[Ww]ith|[Uu]nder|[Ff]or|[Yy]our|[Oo]ur|and|or)\\s|^[\\s#*•-]{0,8}))\\p{Lu}(?:\\p{Ll}{1,30}|\\p{Lu}{1,30})(?=\\s(?:${PLAN}|PLAN|POLICY|TARIFF|TIER|PACKAGE)\\b)`,
+  'gu',
+);
 
 // "twice a day": an amount of its own
 const FREQUENCY = new RegExp(
@@ -274,6 +334,13 @@ function plain(text) {
             : whole,
       )
       .replace(/\s=\s/g, ': ')
+      .replace(IN_CAPITALS, '$1name')
+      .replace(FREE_PLAN, 'freename')
+      .replace(NAMED_PLAN, (name) =>
+        STOPWORDS.has(name.toLowerCase()) || GENERIC.has(name.toLowerCase())
+          ? `${name}name`
+          : name,
+      )
       .replace(NAMED_LIKE_WORDS, (_, a, b, c, d) => `${a || b || c || d}name`)
       // "AR_9" is "AR-9"
       .replace(/(?<=[\p{L}\p{N}])_(?=\p{N})|(?<=\p{N})_(?=[\p{L}\p{N}])/gu, '-')
@@ -350,6 +417,13 @@ function plain(text) {
           ? whole
           : `yearno${year}${after}`;
       })
+      // "Policy no. 1234", "policy no. 77-A"
+      .replace(NUMBER_OF, (_, name, n) =>
+        /^\d+$/.test(n) ? `${name}no${n}` : `${name} ${n}`,
+      )
+      .replace(CODE_FIRST, (_, digits, letters) => `codeno${digits}${letters}`)
+      .replace(SLASHED, '$1no$2')
+      .replace(LONG_CODE, (code) => `codeno${code.replace(/[-/.]/g, 'x')}`)
       .replace(CODE, (_, letters, digits) => `${letters}no${digits}`)
       .replace(THE_NAMED, (whole, the, name, n) =>
         NOT_A_NAME.test(name) ? whole : `${the}${name}no${n}`,
@@ -373,6 +447,12 @@ function plain(text) {
       )
       // "25 euros/night", "5 mg/kg", "50 km/h"
       .replace(/\bkm\s?\/\s?h\b/gi, 'kmh')
+      // "IT" and "US", not "it" and "us"
+      .replace(CAPITALS, (_, name) => `${name.toLowerCase()}name`)
+      // "A one-bedroom flat" isn't one with two
+      .replace(ONE_OF, (_, noun) => `one${noun.toLowerCase()} ${noun}`)
+      // "12.4 milligrams per liter"
+      .replace(PER, (...match) => asRate(match))
       .replace(RATE, '$1$2per$3')
       .replace(/\b(mg|ml)\s?\/\s?kg\b/gi, '$1perkg')
       .replace(/\b(m?g)\s?\/\s?l\b/gi, '$1perl')
@@ -1284,10 +1364,25 @@ function respectively(text, all) {
 function comparable(a, b) {
   return (
     a.unit === b.unit ||
-    (a.unit === null && (!a.of || a.of === b.unit || b.unit === null)) ||
-    (b.unit === null && (!b.of || b.of === a.unit))
+    (a.unit === null && (!a.of || isUnit(a.of, b.unit) || b.unit === null)) ||
+    (b.unit === null && (!b.of || isUnit(b.of, a.unit)))
   );
 }
+/** "metre", from a column "Depth (metres)", is the unit of "14 m". */
+const isUnit = (of, unit) =>
+  of === unit || UNIT_NAMES[of] === unit || isConcentration(unit);
+/** "43 mg/L" can stand in a column "Dissolved solids": those aren't counted. */
+const isConcentration = (unit) => /^(?:m[gl]perkg|m?gperl)$/.test(unit || '');
+
+// "Moss Lake (site 3)", "Fern Creek 2.5 kilometers above mouth"
+const IN_BRACKETS = /\s*\([^()]*\)\s*$/;
+const DISTANCE_FROM =
+  /\b\d+(?:\.\d+)?\s\p{L}+\s(?:above|below|from|upstream|downstream|north|south|east|west|off|outside|inside)\b/gu;
+/** Whether a row with a name only names a place, whose number is no amount. */
+const isPlace = (name) => {
+  const bare = name.replace(IN_BRACKETS, '').replace(DISTANCE_FROM, ' ');
+  return /^\p{Lu}\p{L}+\s\p{L}/u.test(bare) && !/[\d%$€£:]/.test(bare);
+};
 
 const NO_VALUE =
   '(?:[-–—✗✘✕✖❌×x]|no|none|nothing|closed|n\\/?a|nil|un(?:available|insured|paid)|excluded|(?:is\\s+|are\\s+)?not\\s+(?:part\\s+of\\s+(?:this|it|the\\s+(?:plan|policy|package))|(?:\\p{L}+ly\\s+)?(?:covered|included|insured|available|offered|provided|reimbursed|refunded|refundable|paid|applicable|allowed|eligible|entitled|possible|granted|given|permitted|supported|reimbursable))|no\\s+(?:cover|coverage|entitlement|allowance|reimbursement|refund|support|access|benefit|protection))';
@@ -1416,10 +1511,15 @@ function headingOf(line, before, after) {
   return null;
 }
 
+// "Marketing year 2003", "Week ending 05/18": when, not how many
+const OF_A_PERIOD =
+  /\b(?:market(?:ing)?|fiscal|financial|calendar|crop|tax|school|academic|current|previous|prior|last|this)\s+(?:year|month|week|quarter)\b|\b(?:year|month|week|day|quarter)s?\s+(?:end(?:ed|ing|s)?|begin(?:s|ning)?|to\s+date|ago)\b/gi;
 /** The unit a table's header or title gives its bare numbers. */
 function unitOf(title) {
   // "Walks per day" are no days
-  const text = title.replace(/\b(?:per|each|every)\s+\p{L}+/giu, ' ');
+  const text = title
+    .replace(/\b(?:per|each|every)\s+\p{L}+/giu, ' ')
+    .replace(OF_A_PERIOD, ' ');
   const match =
     /[$€£%]|\b(?:eur|usd|gbp|euros?|dollars?|pounds?|percent|days?|weeks?|months?|years?|hours?|minutes?|nights?|km|kg)\b/i.exec(
       text,
@@ -1477,46 +1577,336 @@ function lastCounted(title) {
   return last && last.length > 3 && last.endsWith('s') ? stem(last) : null;
 }
 
+// "(in thousands)", "millions of dollars", "$ thousands". Not "thousands of visitors"
+const SCALE_MONEY =
+  '(?:(?:us|u\\.s\\.|constant|current|\\d{4})\\s+)*(?:(?:dollars?|euros?|pounds?)\\b|[$€£])';
+const SCALE = new RegExp(
+  [
+    '\\b(?:in|expressed\\s+in|figures\\s+in)\\s+(?:(?:us|u\\.s\\.|constant|current|\\d{4})\\s+)*(?:(?:dollars?|euros?|pounds?)\\s+in\\s+)?(thousand|million|billion)s?\\b',
+    `\\b(thousand|million|billion)s?\\s+of\\s+${SCALE_MONEY}`,
+    '[$€£]\\s?(thousand|million|billion)s?\\b',
+    // "(Millions)", "(USD million)", "(thousands of metric tons)"
+    '[([]\\s*(?:[\\p{L}$€£.]+\\s+){0,2}(thousand|million|billion)s?(?:\\s+(?:of\\s+)?\\p{L}+(?:\\s+\\p{L}+)?)?\\s*\\*?[)\\]]',
+    // "($M)", "€ bn"
+    '[$€£]\\s?(m|mn|mln|bn|k)(?![\\p{L}\\d])',
+    // "($000)", "US$ 000s", "(000 omitted)", "($1,000)", "(1,000 tons)"
+    "([$€£]\\s?['’]?000(?:['’]?s)?(?![\\d,.])|[([]\\s*(?:us|usd|eur)?\\s?[$€£]?\\s?['’]?(?:1,?)?000(?:['’]?s)?(?:\\s+\\p{L}+){0,2}\\s*\\*?[)\\]])",
+  ].join('|'),
+  'iu',
+);
+const SCALES = {
+  thousand: 3,
+  k: 3,
+  million: 6,
+  m: 6,
+  mn: 6,
+  mln: 6,
+  billion: 9,
+  bn: 9,
+};
+/** The power of ten that a title gives the numbers of its table, or null. */
+function scaleOf(title) {
+  const match = SCALE.exec(title);
+  if (!match) return null;
+  const word = match.slice(1, 6).find(Boolean) || 'thousand';
+  return SCALES[word.toLowerCase()];
+}
+/** The same for the header of a column, also "Total million bushels". */
+function headerScale(cell) {
+  const [, word] =
+    /(?<!\d\s*)\b(thousand|million|billion)\s+\p{L}{3}/iu.exec(cell) || [];
+  return scaleOf(cell) || (word ? SCALES[word.toLowerCase()] : null);
+}
+/** The money that a title with a scale counts in: "(Dollars in Thousands)". */
+function moneyOf(title) {
+  if (scaleOf(title) === null) return null;
+  if (/\b(?:dollars?|usd)\b|\$/i.test(title)) return 'dollar';
+  if (/\beur(?:os?)?\b|€/i.test(title)) return 'euro';
+  return /\bpounds?\b|£/i.test(title) ? 'pound' : null;
+}
+/** "mgperl" for "milligrams per liter" or "(mg/L)". */
+function rateOf(title) {
+  const [match] = title.matchAll(PER);
+  return match ? asRate(match) : null;
+}
+// "(1,000 tons)" doesn't count the percents and years of its table
+const NOT_SCALED = new Set(
+  'percent year month week day night hour minute second degree celsius fahrenheit'.split(
+    ' ',
+  ),
+);
+/** An amount of a table "in thousands" written out, or null. */
+function scaledUp(amount, scale, cell, isOwn) {
+  if (
+    NOT_SCALED.has(amount.unit) ||
+    // "Loans", in a table in thousands of dollars
+    (amount.of && (!isOwn || NOT_SCALED.has(amount.of))) ||
+    !/^-?\d+(?:\.\d+)?$/.test(amount.value) ||
+    /\b(?:thousand|million|billion)\b|%/i.test(cell)
+  ) {
+    return null;
+  }
+  const value = Number(amount.value) * 10 ** scale;
+  return value === 0 ? null : { ...amount, value: String(Math.round(value)) };
+}
+
+/**
+ * The names in the sentence above a table: "What the Basic policy pays". Its
+ * other words would make this table fit a claim better than the rest of it
+ * on the next page. A list ("Basic, Plus and Premium") names no owner.
+ */
+function namesIn(lead) {
+  const text = plain(lead);
+  // "Budget by agency (dollars in thousands)": a title, not a sentence
+  if (scaleOf(lead) !== null && !VERB.test(text.replace(ARE_IN, ' '))) {
+    return wordsOf(text);
+  }
+  const isName = (w) => /^\p{Lu}[\p{L}\d]+$/u.test(w);
+  const words = text.match(/[\p{L}\d]+|[,;:.]/gu) || [];
+  const long = words.filter((w) => /^\p{L}{4,}$/u.test(w));
+  // "Prices And Deposits For City Bikes"
+  if (long.filter(isName).length > long.length / 2) {
+    // "Appendix - Grant Case No. XB12-501": its code is one all the same
+    return wordsOf(
+      words.filter((w) => /^(?:codeno|\p{L}{2,}no\d)/u.test(w)).join(' '),
+    );
+  }
+  const joins = (w) => /^(?:,|and|or|&)$/i.test(w || '');
+  const names = [];
+  for (let i = 1; i < words.length; i++) {
+    if (!isName(words[i]) || /^[.:]$/.test(words[i - 1])) continue;
+    let end = i;
+    while (isName(words[end + 1] || '')) end++;
+    // "the Basic and Plus policies", "the Basic policy and the Plus policy"
+    const listed =
+      [words[i - 1], words[i - 2], words[end + 1], words[end + 2]].some(
+        joins,
+      ) &&
+      words.some((w, k) => (k < i - 1 || k > end + 1) && k > 0 && isName(w));
+    if (!listed) names.push(...words.slice(i, end + 1));
+    i = end;
+  }
+  return wordsOf(names.join(' '));
+}
+
+/** What the lines right above a table say of all of it. */
+function leadWords(lead) {
+  const lines = lead.split('\n').filter((line) => !isScaleLine(line));
+  // A title: with a scale or a bracket below it, or "Table 12. …"
+  const titled = lead.includes('\n');
+  return lines.flatMap((line) =>
+    (titled && !VERB.test(plain(line).replace(ARE_IN, ' '))) ||
+    CAPTION.test(line.replace(/[*_]{2,}/g, ''))
+      ? wordsOf(plain(line))
+      : namesIn(line),
+  );
+}
+
+/**
+ * A header with a name above each of its groups of columns, written once
+ * ("2003 | | 2004 | ") or in each column, with the name in each. Or null.
+ */
+function spreadHeader(header, columns) {
+  const over = Array.from({ length: columns - 1 }, (_, c) => header[c + 1]);
+  const names = [];
+  for (const name of over) names.push(name || names.at(-1));
+  if (!names[0]) return null;
+  const starts = names.flatMap((n, i) => (n === names[i - 1] ? [] : [i]));
+  const width = columns > 3 && starts.length > 1 ? starts[1] : 0;
+  return width > 1 &&
+    names.length === starts.length * width &&
+    starts.every((start, i) => start === i * width)
+    ? [header[0], ...names]
+    : null;
+}
+
+/** "station" for "Stations, fathoms": what the title's rows are. */
+function kindIn(titles) {
+  const [, name] =
+    titles
+      .map((t) => /^[\s#*]*(\p{Lu}\p{Ll}{2,}s)(?=\s*(?:$|[,:(]))/u.exec(t))
+      .find(Boolean) || [];
+  return name ? name.toLowerCase().replace(/ies$/, 'y').replace(/s$/, '') : '';
+}
+
+const RANGE = /^\s*(\d+(?:\.\d+)?)\s*(?:[-–—]|to)\s*(\d+(?:\.\d+)?)\s*$/i;
+const TIMED = /\b(?:times?|hours?|clock)\b/i;
+/** "1201 Soybeans": a name behind its code, not an amount of anything. */
+const isCodedName = (cell) =>
+  /^\s*\d{4,}\s+\p{L}{3}[\p{L}\s,()'’-]*$/u.test(cell) &&
+  amountsIn(cellText(cell)).every((a) => a.unit === null || a.counted);
+
 /**
  * The statements of a table: each cell that isn't a name, with its row's
  * names and its column's header.
  */
-function tableStatements(rows, headings) {
+function tableStatements(rows, headings, lead = '') {
+  // A title in the first row, with the header below it
+  const [first, second] = rows;
+  if (
+    rows.length > 2 &&
+    first.length > 2 &&
+    first[0] &&
+    first.slice(1).every((c) => c === '') &&
+    second.slice(1).every((c) => c !== '')
+  ) {
+    const title = first[0].split(/<br\s*\/?>/i).join('\n');
+    return tableStatements(rows.slice(1), [...headings, title], lead);
+  }
   let header = rows[0];
   let body = rows.slice(1);
   const holds = (cell) =>
     amountsIn(cellText(cell)).length > 0 && !/^\s*(?:19|20)\d\d\s*$/.test(cell);
-  if (header.some(holds)) {
+  // "March 31, 2003 | March 31, 2002", above amounts
+  const dayOf = new Map();
+  const daily = header.map((h, c) =>
+    c > 0 && !body.some((r) => dayColumn(r[c] || '')) ? dayColumn(h) : null,
+  );
+  if (new Set(daily.filter(Boolean).map((d) => d.word)).size > 1) {
+    header = header.map((h, c) => {
+      if (!daily[c]) return h;
+      dayOf.set(daily[c].name, { ...daily[c], text: h });
+      return daily[c].name;
+    });
+  }
+  // "Model | 12 | 24 | 36"
+  const numbered = numberedColumns(header, body);
+  if (numbered) {
+    header = header.map((h, c) => (numbered[c] ? numbered[c].name : h));
+  }
+  // "1999 Old | 1999 New | Change". With another column between them, the
+  // header of a PDF was read wrongly
+  const years = header.flatMap((h, c) =>
+    /^\s*(?:19|20)\d\d\b/.test(h) ? [c] : [],
+  );
+  const together = years.length === years.at(-1) - years[0] + 1;
+  if (
+    header.some(
+      (cell, c) =>
+        holds(cell) &&
+        !(isColumnName(cell) && (together || !years.includes(c))),
+    )
+  ) {
     header = [];
     body = rows;
   }
   const columns = Math.max(...rows.map((r) => r.length));
+  if (header.length > 0) {
+    const spread = spreadHeader(header, columns);
+    const [below] = body;
+    // "2003 | | 2004 |" above "Imports | Exports | Imports | Exports"
+    if (
+      spread &&
+      body.length > 1 &&
+      (!below[0] || !header[0]) &&
+      below.length === columns &&
+      below
+        .slice(1)
+        .every((c) => /\p{L}/u.test(c) && !holds(c) && !CELL_NO.test(c)) &&
+      new Set(below.slice(1)).size < columns - 1
+    ) {
+      header = spread.map((h, c) => [h, below[c]].filter(Boolean).join(' '));
+      body = body.slice(1);
+    } else if (spread) header = spread;
+    // "2003: imports"
+    header = header.map((h) => h.replace(/^(\s*(?:19|20)\d\d)\s*:\s+/, '$1 '));
+  }
   // A column of names has no amount in it, and isn't yes or no
   const names = [];
   // One row of amounts under a caption has no name in it
   const unnamedRow =
     body.length === 1 && header.length > 1 && body[0].every((c) => holds(c));
   for (let c = 0; c < columns; c++) {
+    const plainNames = body.filter(
+      (r) => /\p{L}{3}/u.test(r[c] || '') && !holds(r[c]),
+    ).length;
     names[c] =
       (c === 0 && !unnamedRow) ||
       !body.some(
         (r) =>
-          holds(r[c] || '') ||
+          (holds(r[c] || '') &&
+            // "1201 SOYBEANS", beside "SUNFLOWER SEEDS"
+            !(plainNames * 2 >= body.length && isCodedName(r[c]))) ||
           (r[c] && (CELL_NO.test(r[c]) || /^(?:yes|✓|✔)$/i.test(r[c]))),
       );
   }
-  const inherited = headings.flatMap((h) => wordsOf(plain(h)));
-  const tableUnit =
+  // What a sentence above the table says it is about, without the names of
+  // its own rows and columns: "What Basic and Plus pay" tells neither apart
+  const inside = new Set(
+    rows.flatMap((row, i) =>
+      (i === 0 ? row : row.slice(0, 1)).flatMap((c) => wordsOf(plain(c))),
+    ),
+  );
+  const inherited = [
+    ...headings.flatMap((h) => wordsOf(plain(h))),
+    ...leadWords(lead).filter((word) => !inside.has(word)),
+  ];
+  // "(in US$ 000s) Country" can stand over the names too
+  const caption = [header[0] || '', lead, ...headings].join('\n');
+  const tableScale = scaleOf(caption);
+  const titleUnit =
     unitOf(header[0] || '') ||
+    // Not the year in "For the year 2004 (dollars in thousands)"
+    moneyOf(caption) ||
+    rateOf(caption) ||
     headings.map(unitOf).filter(Boolean).pop() ||
     null;
+  // "By forecast period in hours" is what the columns 12, 24 and 36 are
+  const tableUnit =
+    numbered && titleUnit && isTime(titleUnit)
+      ? unitOf(withoutTime(caption))
+      : titleUnit;
   const out = [];
+  // The cells of each row and of each column, beside which a cell stands
+  const titles = Array.from({ length: columns }, (_, c) =>
+    plain(header[c] || ''),
+  );
+  const columnCells = Array.from({ length: columns }, () => []);
   let group = [];
+  let groupName;
+  let groupText = '';
+  const place = placeOf([...headings, ...lead.split('\n')]);
+  // "14" in a table called "Stations, fathoms"
+  const kind =
+    !header[0] && body.length > 1 && body.every((r) => /^\s*\d+\s*$/.test(r[0]))
+      ? kindIn([...lead.split('\n'), ...headings.slice().reverse()])
+      : '';
+  const bare = (cell) => cell.replace(/[*_`]+/g, ' ').trim();
+  const months = monthsIn([lead, ...headings].join(' '));
+  // The first columns, as long as they hold only dates and times of day
+  const isTimed = (c) => TIMED.test(header[c] || '');
+  const isWhen = (cell, c) => {
+    const when = whenOf(bare(cell), { row: true, timed: isTimed(c), months });
+    return when !== null && !/[\p{L}\d]/u.test(when.rest);
+  };
+  let dated = 0;
+  while (
+    dated < columns - 1 &&
+    body.some((r) => r[dated]) &&
+    body.every((r) => !r[dated] || isWhen(r[dated], dated))
+  ) {
+    dated++;
+  }
+  const timed = header.some((_, c) => c < Math.max(dated, 1) && isTimed(c));
+  const datedBy = [];
   let above = [];
   for (const row of body) {
     const filled = row.filter((c) => c !== '');
-    if (filled.length === 1 && row[0] && columns > 2 && !holds(row[0])) {
-      group = wordsOf(row[0]);
+    const name = normalizeText(row[0] || '');
+    if (
+      filled.length === 1 &&
+      name &&
+      columns > 2 &&
+      (!holds(name) || isWhen(name, 0) || (columns > 3 && isPlace(name)))
+    ) {
+      // Another policy's rows are no neighbors of these
+      columnCells.forEach((_, c) => (columnCells[c] = []));
+      // As the claims are read: "Plus policy" is a name, not "plus"
+      group = wordsOf(plain(name));
+      groupName = holds(name)
+        ? flat(name.replace(IN_BRACKETS, ''))
+        : flat(plain(name));
+      groupText = bare(name);
       continue;
     }
     const labels = [];
@@ -1536,10 +1926,28 @@ function tableStatements(rows, headings) {
       bounds.push(...named.map(rowKey));
       extra.push(...wordsOf(plain(header[c] || '')));
     }
+    const across = [];
+    const code = names[0]
+      ? codeOf(plain(row[0] || ''), plain(header[0] || kind))
+      : null;
+    const label = row
+      .filter((_, c) => names[c])
+      .map(plain)
+      .join(' ');
+    // "8/14 | 0830", with the date only in the first of its rows
+    for (let c = 0; c < dated; c++) if (row[c]) datedBy[c] = bare(row[c]);
+    const when = whenOf(
+      [groupText, ...datedBy, dated ? '' : bare(row[0] || '')].join(' '),
+      {
+        row: true,
+        timed,
+        months,
+      },
+    );
     for (let c = 0; c < columns; c++) {
       if (names[c] || row[c] === undefined) continue;
       const cell = cellText(row[c]);
-      const title = plain(header[c] || '');
+      const title = titles[c];
       const about = [
         ...inherited,
         ...group,
@@ -1549,35 +1957,71 @@ function tableStatements(rows, headings) {
         ...numberLabels(title),
         ...periodOf(header[c]),
       ];
-      const unit = unitOf(header[c] || '') || unitOf(row[0] || '') || tableUnit;
-      const text = [...row.filter((_, i) => names[i]), header[c], row[c]]
+      const unit =
+        moneyOf(header[c] || '') ||
+        rateOf(header[c] || '') ||
+        unitOf(header[c] || '') ||
+        unitOf(row[0] || '') ||
+        tableUnit;
+      const day = dayOf.get(header[c]);
+      const text = [
+        ...row.filter((_, i) => names[i]),
+        day ? day.text : numbered && numbered[c] ? numbered[c].text : header[c],
+        row[c],
+      ]
         .filter(Boolean)
         .join(' | ');
       const amounts = amountsIn(cell, { bareUnit: unit });
+      // "27-28", as one amount too
+      const [, low, high] = RANGE.exec(cell) || [];
+      if (low && amounts.length > 0) {
+        amounts.push({ ...amounts.at(-1), value: `${low} to ${high}` });
+      }
       // "Books: 5" in a "Books" column is five books
       const counted = unit ? null : lastCounted(title);
       if (counted) {
         for (const a of amounts) if (a.unit === null) a.of = counted;
       }
+      // "In thousands of dollars": 145 is 145,000 too
+      const ownScale = headerScale(header[c] || '');
+      const scale = ownScale || tableScale;
+      if (scale) {
+        for (const a of [...amounts]) {
+          const scaled = scaledUp(a, scale, cell, ownScale !== null);
+          if (scaled) amounts.push(scaled);
+        }
+      }
       const isNo = CELL_NO.test(cell.trim());
       const sure = withRepeats([...about, ...(isNo ? [] : wordsOf(cell))]);
-      out.push(
-        ...(amounts.length > 0 ? amounts : [null]).map((amount) => ({
-          amount,
-          sure,
-          maybe: sure,
-          own: unique(labels),
-          cell: true,
-          title: wordsOf(title),
-          ...(bounds.length > 0 && { rows: bounds }),
-          negated: isNo,
-          denies: isNo,
-          holds:
-            amount !== null ||
-            /^(?:yes|✓|✔|covered|included|unlimited)\b/i.test(cell.trim()),
-          text,
-        })),
-      );
+      const cells = (amounts.length > 0 ? amounts : [null]).map((amount) => ({
+        amount,
+        sure,
+        maybe: sure,
+        own: unique(labels),
+        cell: true,
+        title: wordsOf(title),
+        header: title,
+        label,
+        ...(code && { code }),
+        ...(groupName && { group: groupName }),
+        ...(when && { when }),
+        ...(day && { day }),
+        ...(numbered && numbered[c] && { numbered: numbered[c] }),
+        place,
+        ...(isNegative(row[c]) && { minus: true }),
+        across,
+        down: columnCells[c],
+        ...(bounds.length > 0 && { rows: bounds }),
+        negated: isNo,
+        denies: isNo,
+        holds:
+          amount !== null ||
+          /^(?:yes|✓|✔|covered|included|unlimited)\b/i.test(cell.trim()),
+        text,
+      }));
+      across.push(...cells);
+      columnCells[c].push(...cells);
+      out.push(...cells);
     }
     if (names.every(Boolean)) {
       const sure = unique([...inherited, ...group, ...labels, ...extra]);
@@ -1635,6 +2079,75 @@ function clausesOf(sentence) {
     else out[out.length - 1] += `${parts[i - 1] || ''}${part}`;
   }
   return out;
+}
+
+// "the year ended June 30, 2004"
+const DATE =
+  /\b(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:,\s*\d{4})?\b|\b\d{1,2}\s+(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)[a-z]*\b|\b(?:19|20)\d\d\s*[-–/]\s*(?:(?:19|20)\d\d|\d\d)\b/gi;
+/** A paragraph of one sentence without amounts, which can name a table. */
+function leadOf(block) {
+  const text = block.join(' ').trim();
+  // "Table 12. Outlays by agency" is one sentence
+  const named = text.replace(/[*_]{2,}/g, '').replace(CAPTION, '');
+  return wordCount(text) <= 45 &&
+    !LIST_MARK.test(block[0]) &&
+    splitSentences(named).length === 1 &&
+    (scaleOf(text) !== null ||
+      amountsIn(plain(named.replace(DATE, ' '))).length === 0)
+    ? text
+    : '';
+}
+
+// "Outlays are in millions of dollars" names a table as "in millions" does
+const ARE_IN = /\b(?:is|are)\s+(?:(?:given|shown|stated)\s+)?in\b/gi;
+// What a scale line consists of, besides the scale and a bracket
+const OF_A_SCALE = new Set(
+  (
+    'all the are is of in and by as amount amounts figure figures value values number numbers ' +
+    'data budget expressed stated shown given reported thousand thousands million millions ' +
+    'billion billions dollar dollars euro euros pound pounds u.s us usd eur gbp s u ' +
+    'current constant nominal real unless otherwise noted'
+  ).split(' '),
+);
+/** The title that ends a paragraph: "It has two parts.\nAid by agency". */
+function titleOf(block) {
+  const last = splitSentences(block.join('\n')).at(-1) || '';
+  return leadOf(block) || leadOf(last.split('\n'));
+}
+
+/**
+ * Whether a cell of the first row names a column although it has a number:
+ * "1999 Old", "Total million bushels", "Exports (1,000 metric tons)".
+ */
+function isColumnName(cell) {
+  const words = cell.replace(/^\s*(?:19|20)\d\d\b/, '');
+  if (words !== cell) return /^\W*\p{L}{2}/u.test(words) && !/\d/.test(words);
+  return (
+    /\p{L}{3}/u.test(cell) &&
+    headerScale(cell) !== null &&
+    !/\d/.test(cell.replace(/\b1[, ]?000\b|(?<!\d)[,.]?000(?:s\b)?/g, '')) &&
+    !/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|a|half)\s+(?:thousand|million|billion)\b/i.test(
+      cell,
+    )
+  );
+}
+
+/**
+ * "Amounts in millions of dollars (unaudited)", between title and table. Not
+ * "Amounts in millions of dollars: foreign aid", which says what they are of.
+ */
+function isScaleLine(line) {
+  const text = plain(line)
+    .replace(/^#+\s*/, '')
+    .trim();
+  if (wordCount(text) > 14 || LIST_MARK.test(line) || scaleOf(text) === null) {
+    return false;
+  }
+  const words = text
+    .replace(/(\S\s*)\([^()]*\)\s*$/, '$1')
+    .toLowerCase()
+    .match(/\p{L}+/gu);
+  return words !== null && words.every((word) => OF_A_SCALE.has(word));
 }
 
 // A sentence that is only a name: "Crew shifts."
@@ -2008,6 +2521,7 @@ function readStatements(text, titles = []) {
   };
   const headings = () => stack.map((h) => h.text);
   const open = (heading) => {
+    lead = '';
     stack = [...stack.filter((h) => h.level < heading.level), heading];
     state = {
       topic: null,
@@ -2017,10 +2531,22 @@ function readStatements(text, titles = []) {
       pronounVerb: null,
     };
   };
+  // The sentence right above a table, when it is one: "The table below shows
+  // what the Premium policy pays in one year."
+  let lead = '';
   const flush = () => {
     if (paragraph.length === 0) return;
     const block = paragraph;
     paragraph = [];
+    // The title's last line can give the scale, below the title or text
+    const end = block.at(-1);
+    const own =
+      block.length > 1 && scaleOf(end) !== null && leadOf([end])
+        ? `${titleOf(block.slice(0, -1))}\n${end}`
+        : leadOf(block);
+    // "(unaudited)" on a line of its own, below the title or the scale
+    const adds = scaleOf(own) !== null || /^[([].{1,60}[)\]]$/.test(own);
+    lead = lead && adds ? `${lead}\n${own}` : own;
     // "Theft: 500 euros" on one line, "**Fire:** 700 euros" on the next
     const keyed = block.filter((l) => KEYED.test(l)).length;
     const units = [];
@@ -2098,17 +2624,36 @@ function readStatements(text, titles = []) {
           rows.push(next);
         }
         if (rows.length > 1) {
-          out.push(...tableStatements(rows, headings()));
+          out.push(...tableStatements(rows, headings(), lead));
+          lead = '';
           i = end - 1;
           continue;
         }
       }
       const flat = flatTableAt(lines, i);
       if (flat) {
-        out.push(...tableStatements(flat.rows, headings()));
+        out.push(...tableStatements(flat.rows, headings(), lead));
+        lead = '';
         i = flat.end - 1;
         continue;
       }
+    }
+    if (paragraph.length === 0 && isScaleLine(line)) {
+      lead = lead ? `${lead}\n${line}` : line;
+      continue;
+    }
+    // "Exports in millions of dollars (net)", below the title
+    if (
+      paragraph.length === 0 &&
+      lead &&
+      !HEADING_MARK.test(line) &&
+      wordCount(line) <= 14 &&
+      (lines[i + 1] || '').trim() === '' &&
+      scaleOf(line) !== null &&
+      leadOf([line])
+    ) {
+      lead = `${lead}\n${line}`;
+      continue;
     }
     const heading = headingOf(
       line,
@@ -2222,6 +2767,7 @@ module.exports = {
   readStatements,
   amountsIn,
   comparable,
+  isConcentration,
   plain,
   wordsOf,
   clashes,

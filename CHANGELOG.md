@@ -16,6 +16,114 @@ page.
 
 ## [Unreleased]
 
+### Added
+
+- **Two local models for ordinary paragraphs, as an option.**
+  `checkAnswer({ localModels: new LocalModels() })` finds wrong answers that
+  share their words with the sources, such as a wrong name, or "the documents
+  don't say" when they do. Off by default. The models run on your machine
+  (about 180 MB, downloaded once) and need `@huggingface/transformers`. They
+  read only sources without tables, lists and headings. See
+  [Evaluation](https://devilsdev.github.io/rag-pipeline-utils/docs/Evaluation#ordinary-paragraphs-two-local-models).
+
+### Fixed
+
+- **A weekday price given as the weekend price is unsupported** in any wording.
+  With the columns "Weekday price" and "Weekend price", "A student ticket costs
+  15 euros at the weekend" passed with the weekday's 15 euros: "weekend" was
+  read as another word before "price" than elsewhere. Right answers such as "On
+  weekends, students pay 19 euros" are no longer flagged for the same reason.
+- **An amount given for a policy, plan or tariff that no source names is
+  unsupported** when the sources give it for another one: "The Standard policy
+  has a storm limit of 3,000 euros", from a table under the heading "Premium
+  policy". It passed when no other source mentioned the Standard policy.
+- **More of a table's surroundings are read.** A long caption or sentence right
+  above a table now says whose amounts it holds, and so does a row such as
+  "Plus policy" on its own, so another policy's amount is unsupported.
+- **An amount is tied to its column, also when the answer words it another
+  way.** "Theft is covered up to 50 euros" is unsupported when 50 euros is the
+  excess and the limit is 500, and so is "The Condor weighs 3.2 kg", its
+  maximum load, or "The double room costs $25", its resort fee. This
+  covers common kinds of columns, such as limits, prices, deposits, weights,
+  times, budgets and results.
+- **Rows that only a code, a group or a sign tells apart**: an amount of
+  "AHU#2" for "AHU#1", of station 5 for station 4, of the "Morning" rows for
+  the afternoon, or 65 where the table says -65, is unsupported.
+- **Tables "in thousands" or "in millions"**: "$210,000" is no longer flagged
+  when the table says 210 and its title "dollars in thousands", "($000)" or
+  "(USD thousand)", and "4.3 million tons" when the title says "(1,000 tons)".
+  The scale can also stand on a line of its own between the title and the table.
+- **"The documents don't say" is unsupported when a table does say it**, also
+  for a row with a size in its name ("a price for two weeks"), a year, or
+  another word for the column ("how much it weighs").
+- **A code column before the names of the rows** no longer hides the names, so
+  an amount from another row is unsupported there too.
+- **Rows named by a date or a time of day**: an amount measured at 14:15 is
+  unsupported for 8:30, and so is one of another day. "August 14 at 8:30 am"
+  finds the row "8/14/2003 | 0830".
+- **Headers in two rows**, such as years that are each split into "Imports" and
+  "Exports", are read together, so an amount from the other half is
+  unsupported.
+- **Two numbers with a hyphen can't be swapped**: the night desk's phone number
+  given for reception, or order 4471-A given the contents of 4471-B.
+- **"9kg" is read like "9 kg"**, with and without the space, in answers and
+  sources, and so are other units such as m, cm, ml, GB and W. Another product's
+  "9kg" passed for one of "14 kg", and the right "14kg" was flagged when the
+  source had a space.
+- **"A one-bedroom flat" is another thing than one with two bedrooms**, and a
+  one-hour ticket another than a day ticket, so the price of one is unsupported
+  for the other. "10h" is read as 10 hours, and "12EUR" as 12 EUR.
+- **Columns whose names have a number in them**, such as "1999 Old | 1999 New"
+  or "Total million bushels": the first row was read as data, so amounts from
+  every other column passed. "9,915 million bushels" is no longer flagged for
+  9,915 in such a column.
+- **More codes are read as names**: "42-KD-9", "RC/12", "policy no. 77-A". A
+  sentence no longer ends after "no." before such a code.
+- **"IT" and "US" aren't "it" and "us"**, so the limit for HR is unsupported
+  for IT.
+- **The Free plan is a plan**: "The Free plan includes 50 GB of storage" passed
+  when 50 GB was the Pro plan's, in tables, lists, headings and sentences,
+  because "free" was skipped as an ordinary word. The same for a heading "PLUS"
+  or "MAX" in capitals.
+- **Columns named by a full date**, such as "March 31, 2003" in a balance
+  sheet: right answers were flagged, and an amount of the other date could pass.
+- **Another row's number in a table without units** no longer passes when a
+  paragraph beside the table has a word of the answer that the table lacks.
+- **The day of an amount in a sentence**: "On June 30, the fund insured 1,240
+  banks" passed when that was on March 31 and June 30 was the day of something
+  else. The right day after the amount ("on 31 March") could be flagged.
+- **Rows named by a day and a time**: under a title with "June 2011", the row
+  "14 / 1200" is 14 June at 12:00, so another row's number no longer passes.
+  "6/9/2004 1430" in a table is at 14:30.
+- **Readings under the name of a place with a number**, such as "Moss Lake
+  (site 3)" or "Moss River 2.5 kilometers above mouth", belong to that place.
+  "43 mg/L" is compared with a column "Dissolved solids".
+- **"Pty. Ltd." and "Co. KG" no longer end a sentence**, so the amount after
+  such a name is compared with the rest of its sentence.
+- **Codes in a list belong to their row**: with "41071 | Brinford | QBRI", the
+  answers "The code of Aldmoor is 41071" and "The unit of Aldmoor is QBRI"
+  passed. Codes of letters, short codes and codes before the name count too.
+- **Columns named by numbers or times**, such as "Model | 12 | 24 | 36" for
+  hours ahead or "Plan | 12 months | 24 months": an amount of another column
+  passed, or right answers were flagged.
+- **Columns such as "Market Year Begin: Jan 2007"**: their numbers were read as
+  years, so another column's number passed.
+- **Right answers flagged with their own cell**: in a table counted in
+  thousands, and for "AHU#2" beside "AHU#1".
+- **Columns in metres, litres, grams and other units written out**: with
+  "Depth (metres)", another row's or column's number passed.
+- **Tables that only their titles tell apart**: an amount from "Total tobacco"
+  given for "Flue-cured tobacco", or a morning reading for the afternoon, is
+  unsupported. A heading
+  above both tables no longer counts as the title of one.
+- **A date in a title with years as columns**: "On March 31, 2003, total assets
+  were $512 million" is no longer flagged when the title says "March 31" and
+  the column "2003".
+- **Ranges and concentrations**: "27-28 metres" is one amount, and "milligrams
+  per liter" is the same unit as "mg/L".
+- **"The documents don't mention how many people the tent sleeps" is
+  unsupported** when they say that it "sleeps two".
+
 ## [4.7.2] - 2026-12-31
 
 A patch release. No API is removed and no config needs to change. Some verdicts
