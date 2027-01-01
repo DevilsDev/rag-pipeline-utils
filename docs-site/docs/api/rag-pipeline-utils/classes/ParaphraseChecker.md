@@ -119,6 +119,27 @@ One probability, 0..1, per pair
 
 ---
 
+### inference()
+
+```ts
+inference(pairs): Promise<object[]>;
+```
+
+The same with the probability that the premise contradicts the
+hypothesis: 0 for a model without a "contradiction" label.
+
+#### Parameters
+
+| Parameter | Type                     | Description |
+| --------- | ------------------------ | ----------- |
+| `pairs`   | \[`string`, `string`\][] | -           |
+
+#### Returns
+
+`Promise`\<`object`[]\>
+
+---
+
 ### load()
 
 ```ts
